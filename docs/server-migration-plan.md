@@ -1,6 +1,6 @@
 # Server migration plan
 
-Status: **phases 1 and 2 are implemented**: the encryption library in [`src-tauri/crates/vault-crypto`](../src-tauri/crates/vault-crypto/README.md), and the database and server base in [`server`](../server/README.md). **The server side of phase 3, accounts, is implemented too**; its app side is next. The app doesn't use the server yet. The choices still open are in [Decisions to confirm](#decisions-to-confirm).
+Status: **phases 1–3 are implemented**: the encryption library in [`src-tauri/crates/vault-crypto`](../src-tauri/crates/vault-crypto/README.md), and the database and server base in [`server`](../server/README.md). The app can use a server account, through [`src-tauri/crates/server-client`](../src-tauri/crates/server-client/src/lib.rs) and **Tools > Server account**, but passwords are still kept only in `.pkd` files. Phase 4, the personal vault, is next. The choices still open are in [Decisions to confirm](#decisions-to-confirm).
 
 ## Goal
 
@@ -255,7 +255,13 @@ HTTPS and JSON, with encrypted values as Base64. The OpenAPI description is gene
 | No content security policy (`"csp": null`) | A strict policy, as shared notes can contain HTML written by others |
 
 - **New views:** sign-in, first-time setup, sharing, groups, admin and conflicts. All texts in English and Finnish.
-- The account key is stored in the operating system's credential store.
+- The account key is stored in the operating system's credential store. If that isn't possible, it is asked for at each sign-in.
+- The user types the end of the recovery key before the account is created, to show that it has been written down.
+- Recovering an account changes the recovery key and the account key too, as either may have been lost to someone else.
+- An invitation is one text with the address of the server and the token: `https://passwords.example.com/#token`.
+- A new master password must have at least 12 characters.
+- The session is kept only in memory. Closing the app signs out, and starting it needs the master password.
+- Only TLS 1.3 connections are accepted, except to the same computer, and redirects are not followed.
 - Only the Rust code talks to the server, so tokens and keys never reach the web view. Decrypted entries do, as they must be shown.
 - **Offline use:** the latest synchronized data is kept on the device in encrypted form and can be read without a connection, but not edited.
 

@@ -14,7 +14,7 @@ Run from the repository root unless noted. The package manager is npm.
 - Lint and format check (Biome, `src/**/*.{ts,tsx}` only): `npm run lint`; auto-fix: `npm run lint-fix`
 - Check only the Rust code: `cargo check --manifest-path src-tauri/Cargo.toml`
 - Release binary without installers: `npm run test-release`; with installers: `npm run release` (updater artifacts need `TAURI_SIGNING_PRIVATE_KEY`)
-- Test the Rust code: `cargo test --manifest-path src-tauri/Cargo.toml --workspace`. Needs `dist/`, so run `npm run build` first on a fresh clone
+- Test the Rust code: `cargo test --manifest-path src-tauri/Cargo.toml --workspace`. Needs `dist/`, so run `npm run build` first on a fresh clone. The test of `server-client` with a real server is run by `ClientTests.cs` of the server
 
 Server, run from `server/` (details in `server/README.md`):
 
@@ -37,15 +37,21 @@ Only the file encryption and the libraries in `src-tauri/crates` have unit tests
 
 **Encrypted file.** The backend treats file contents as an opaque JSON string; the data model lives entirely in the frontend. The layout on disk is salt (32 bytes), nonce (12), little-endian u64 length, then AES-256-GCM-SIV ciphertext, with the key derived by Argon2id. The format has no version header, so changing the layout or `argon2_config()` makes existing files unreadable. `test_data/current_format.pkd` must keep opening. Saving replaces the file only after everything has been written.
 
-**Server encryption (not used by the app yet).** `src-tauri/crates/vault-crypto` is phase 1 of `docs/server-migration-plan.md`; its README describes the formats and what callers must check. Its fixed values in `tests/vectors.json` must keep opening: for a format change, add a new version instead of regenerating them.
+**Server encryption.** `src-tauri/crates/vault-crypto` is phase 1 of `docs/server-migration-plan.md`; its README describes the formats and what callers must check. Its fixed values in `tests/vectors.json` must keep opening: for a format change, add a new version instead of regenerating them.
 
-**Server (not used by the app yet).** `docs/server-migration-plan.md` has the design and phases. It must never receive passwords, keys or readable password data.
+**Server (only accounts so far, no password data).** `docs/server-migration-plan.md` has the design and phases. It must never receive passwords, keys or readable password data.
 - The schema changes only through Flyway migrations in `server/database/migrations`; there are no EF Core migrations. Never edit a released migration. A new table needs its own `GRANT` to `password_keeper_app`.
 - `Context/` and `Entities/` in `PasswordKeeper.Data` are generated, and CI fails if they differ from the migrations. Put additions in `partial` classes in another folder.
 - Accounts: tokens and sign-in keys are random 256-bit values, stored only as SHA-256 hashes; the slow Argon2id runs in the app. The admin has no vault, so its key fields are always null. Add an audit event to each change, with no keys, tokens or typed text in it.
 - Every endpoint needs signing in by default and must be listed with its audience in `AccessTests.cs`.
 - Tests use the real test database as the server's own limited database user, and delete all its users. Tests that use it belong to the `DatabaseCollection`, which runs them one at a time.
 - Flyway's version is in both `flyway-downloads.txt` and `compose.yaml`; `dotnet-ef` must match the EF Core packages.
+
+**Server account in the app.** `src-tauri/crates/server-client` does the work, `src-tauri/src/server.rs` has the commands, `src/utilities/app/Server.ts` mirrors the types, and `ServerPopup` shows the views in `src/components/software/server`.
+- Tokens and opened keys stay in Rust. Never return them to the frontend. Only the new keys, the account key and invitations are, to be written down or copied.
+- These commands reject with `{ code, message }`. Each code, also from the server's `ApiProblem.cs`, needs an `error_<code>` text in the `server` localization, and each audit event an `event_<type>`. Call them through `useServerAction`.
+- `lockView` calls `server_lock`, which erases the keys. `lock_count` in the client makes a sign-in that was going on end up locked too.
+- Signing in needs the test server at `http://localhost:8080`. To try the app without touching the user's own settings, use `npm run tauri dev -- --config '{"identifier":"PasswordKeeperTest"}'`. Saved account keys are in the system's credential store regardless of it.
 
 **Data model** (`src/types/PasswordEntry.ts`, `src/misc/DataUtils.ts`, `src/utilities/app/Files.ts`):
 - Entries and categories are both `DataEntry` items in one flat array. Categories have `parentId === -1`; entries point at their category's `id`.

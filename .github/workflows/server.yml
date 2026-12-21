@@ -3,6 +3,8 @@ on:
   push:
     paths:
       - 'server/**'
+      # The client of the app is tested with the server
+      - 'src-tauri/crates/**'
       - '.github/workflows/server.yml'
   workflow_dispatch:
 

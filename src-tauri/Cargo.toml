@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/vault-crypto"]
+members = ["crates/server-client", "crates/vault-crypto"]
 
 [package]
 name = "password_keeper"
@@ -43,6 +43,7 @@ tauri-plugin-clipboard-manager = "2.2.2"
 tauri-plugin-os = "2.2.1"
 tauri-plugin = "2.1.1"
 tempfile = "3.27.0"
+server-client = { path = "crates/server-client" }
 
 [features]
 # by default Tauri runs in production mode
@@ -55,3 +56,10 @@ custom-protocol = ["tauri/custom-protocol"]
 [target."cfg(not(any(target_os = \"android\", target_os = \"ios\")))".dependencies]
 tauri-plugin-updater = "2.7.0"
 tauri-plugin-shell = "2.2.1"
+
+# Without optimization, deriving the keys from the master password takes several seconds
+[profile.dev.package.argon2]
+opt-level = 3
+
+[profile.dev.package.blake2]
+opt-level = 3

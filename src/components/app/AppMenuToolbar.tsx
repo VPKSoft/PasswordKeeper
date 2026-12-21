@@ -42,6 +42,8 @@ type AppMenuToolbarProps = Omit<AppMenuProps, "onItemClick"> &
         newFileClick: () => void;
         /** Occurs when the preferences item was clicked. */
         settingsClick: () => void;
+        /** Occurs when the server account item was clicked. */
+        serverClick: () => void;
         /** Occurs when the about item was clicked. */
         aboutShowClick: () => void;
         /** Occurs when the close file item was clicked. */
@@ -72,6 +74,7 @@ const AppMenuToolbar = ({
     deleteClick,
     newFileClick,
     settingsClick,
+    serverClick,
     aboutShowClick,
     lockViewClick,
     fileCloseClick,
@@ -118,6 +121,10 @@ const AppMenuToolbar = ({
                     settingsClick();
                     break;
                 }
+                case "server": {
+                    serverClick();
+                    break;
+                }
                 case "about": {
                     aboutShowClick();
                     break;
@@ -155,6 +162,7 @@ const AppMenuToolbar = ({
             onHelpClick,
             saveFileAsClick,
             saveFileClick,
+            serverClick,
             settingsClick,
         ]
     );

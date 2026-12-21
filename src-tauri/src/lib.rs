@@ -39,12 +39,15 @@ mod auth2fa;
 mod config;
 mod encryption;
 mod fonts;
+mod server;
 
 /// Run the Tauri application.
 #[tokio::main]
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub async fn run() {
+    let runtime = tokio::runtime::Handle::current();
     tauri::Builder::default()
+        .manage(server::create_client())
         .plugin(tauri_plugin_os::init())
         .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_shell::init())
@@ -61,9 +64,37 @@ pub async fn run() {
             gen_otpauth,
             clear_clipboard,
             load_image_file,
+            server::server_status,
+            server::server_is_setup_required,
+            server::server_open_invitation,
+            server::server_create_keys,
+            server::server_discard_keys,
+            server::server_create_admin,
+            server::server_accept_invitation,
+            server::server_sign_in,
+            server::server_recover,
+            server::server_lock,
+            server::server_unlock,
+            server::server_sign_out,
+            server::server_change_password,
+            server::server_account_key,
+            server::server_sessions,
+            server::server_revoke_session,
+            server::server_users,
+            server::server_invite_user,
+            server::server_renew_invitation,
+            server::server_update_user,
+            server::server_delete_user,
+            server::server_transfer_admin,
+            server::server_audit_log,
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running tauri application");
+        .build(tauri::generate_context!())
+        .expect("error while running tauri application")
+        .run(move |app_handle, event| {
+            if let tauri::RunEvent::Exit = event {
+                server::sign_out_on_exit(app_handle, &runtime);
+            }
+        });
 }
 
 /// Saves the specified JSON data into a file encrypted with the specified password.

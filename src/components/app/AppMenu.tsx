@@ -34,6 +34,7 @@ import {
     faFolderOpen,
     faGear,
     faPen,
+    faServer,
     faSliders,
     faSquarePlus,
     faTrashCan,
@@ -62,7 +63,8 @@ type ActionNames =
     | "about"
     | "close"
     | "help"
-    | "file_preferences";
+    | "file_preferences"
+    | "server";
 
 const makeKey = (action: ActionNames) => {
     return `"menu":${action}`;
@@ -156,6 +158,11 @@ const appMenuData = (
                     label: localize("menuSettings"),
                     key: makeKey("settings"),
                     icon: <FontAwesomeIcon icon={faGear} />,
+                },
+                {
+                    label: localize("serverAccount"),
+                    key: makeKey("server"),
+                    icon: <FontAwesomeIcon icon={faServer} />,
                 },
                 {
                     label: localize("help"),

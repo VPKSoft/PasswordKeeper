@@ -1,6 +1,6 @@
 # PasswordKeeper server
 
-The server for sharing passwords between devices and users: ASP.NET Core on .NET 10 with PostgreSQL 18. It is being built in the phases of the [server migration plan](../docs/server-migration-plan.md). **It has accounts but no password data yet, and the app doesn't use it.**
+The server for sharing passwords between devices and users: ASP.NET Core on .NET 10 with PostgreSQL 18. It is being built in the phases of the [server migration plan](../docs/server-migration-plan.md). **It has accounts but no password data yet.** In the app, they are in **Tools > Server account**.
 
 ## Install with Docker
 
@@ -32,7 +32,7 @@ docker compose cp https:/data/caddy/pki/authorities/local/root.crt .
 
 ## Create the admin account
 
-When there is no admin, the server writes a setup code to its log each time it starts. With Docker, see it with `docker compose logs server`. The code is used once, for creating the admin account. The app will ask for it when it supports the server.
+When there is no admin, the server writes a setup code to its log each time it starts. With Docker, see it with `docker compose logs server`. The code is used once, for creating the admin account. In the app, select **Tools > Server account > Set up a new server**.
 
 ## Install without Docker
 
@@ -64,7 +64,7 @@ The API description is at `/openapi/v1.json` in development.
 
 ## Development
 
-- **Tests:** run `./setup.ps1 -Test` or `./setup.sh --test` once to create a separate test database, then `dotnet test --solution PasswordKeeper.slnx` in this folder.
+- **Tests:** run `./setup.ps1 -Test` or `./setup.sh --test` once to create a separate test database, then `dotnet test --solution PasswordKeeper.slnx` in this folder. One of the tests runs the Rust client of the app against the server, and is skipped if Rust isn't installed.
 - **New endpoints:** need signing in unless they say otherwise. Add each one to the list in `AccessTests.cs` with who may use it; the tests then try it with every role.
 - **Changing the tables:** add a new file to `database/migrations`. Never edit a migration that has been released. A new table also needs its permissions for `password_keeper_app`. Then run the setup and scaffold scripts before using the new tables in code, as scaffolding needs a server that builds.
 - **Entities:** `scaffold.ps1` or `scaffold.sh` generates everything in `src/PasswordKeeper.Data/Context` and `Entities`, and deletes other files in `Entities`. Put additions in `partial` classes in another folder.

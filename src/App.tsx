@@ -48,6 +48,7 @@ import { FilePreferencesPopupStyled } from "./components/software/popups/FilePre
 import { StyledOpenSaveFilePopup } from "./components/software/popups/OpenSaveFilePopup";
 import { StyledPreferencesPopup } from "./components/software/popups/PreferencesPopup";
 import { StyledQueryPasswordPopup } from "./components/software/popups/QueryPasswordPopup";
+import { StyledServerPopup } from "./components/software/popups/ServerPopup";
 import { useAntdTheme, useAntdToken } from "./context/AntdThemeContext";
 import { useCaptureClipboardCopy } from "./hooks/UseCaptureClipboardCopy";
 import { useSecureStorage } from "./hooks/UseSecureStorage";
@@ -56,6 +57,7 @@ import { deleteEntryOrCategory, generalId, newEntry, updateDataSource } from "./
 import { DialogButtons, DialogResult, FileQueryMode, ModifyType, PopupType } from "./types/Enums";
 import type { DataEntry, FileData, FileOptions, GeneralEntry } from "./types/PasswordEntry";
 import { generateTags, loadFile, saveFile } from "./utilities/app/Files";
+import { serverCommands } from "./utilities/app/Server";
 import { type Settings, useSettings } from "./utilities/app/Settings";
 const appWindow = getCurrentWebviewWindow();
 
@@ -93,6 +95,7 @@ const App = ({ className }: AppProps) => {
     const [dialogVisible, setDialogVisible] = React.useState(false);
     const [preferencesVisible, setPreferencesVisible] = React.useState(false);
     const [aboutVisible, setAboutVisible] = React.useState(false);
+    const [serverVisible, setServerVisible] = React.useState(false);
     const [viewLocked, setViewLocked] = React.useState(false);
     const [lockPasswordQueryVisible, setLockPasswordQueryVisible] = React.useState(false);
     const [timeOut, setTimeOut] = React.useState(10);
@@ -152,6 +155,10 @@ const App = ({ className }: AppProps) => {
         setAboutVisible(false);
         setLockPasswordQueryVisible(false);
         setPreferencesVisible(false);
+        setServerVisible(false);
+
+        // Erase the keys of the server account from the memory. The master password is needed to continue.
+        void serverCommands.lock();
 
         // Collapse the tree. The categories are allowed to show.
         expandedKeysRef.current = expandedKeys;
@@ -536,6 +543,28 @@ const App = ({ className }: AppProps) => {
         setAboutVisible(true);
     }, []);
 
+    // Display the server account popup.
+    const serverClick = React.useCallback(() => {
+        setServerVisible(true);
+    }, []);
+
+    // Close the server account popup.
+    const serverClose = React.useCallback(() => {
+        setServerVisible(false);
+    }, []);
+
+    // The master password of the server account was given. Count the wrong ones like those of a file.
+    const serverUnlock = React.useCallback(
+        (succeeded: boolean) => {
+            if (succeeded) {
+                setPasswordFailedCount(0);
+            } else {
+                increaseFileLockFail();
+            }
+        },
+        [increaseFileLockFail]
+    );
+
     // Close the about popup.
     const aboutClose = React.useCallback(() => {
         setAboutVisible(false);
@@ -692,6 +721,7 @@ const App = ({ className }: AppProps) => {
                 addClick={addItem}
                 newFileClick={newClick}
                 settingsClick={settingsClick}
+                serverClick={serverClick}
                 exitClick={exitClick}
                 deleteClick={deleteClick}
                 lockViewClick={lockViewClick}
@@ -785,6 +815,13 @@ const App = ({ className }: AppProps) => {
                         updateSettings={updateSettings}
                     />
                 )}
+                <StyledServerPopup //
+                    visible={serverVisible}
+                    locale={settings.locale}
+                    darkMode={previewDarkMode ?? settings.dark_mode ?? false}
+                    onClose={serverClose}
+                    onUnlock={serverUnlock}
+                />
                 <StyledAboutPopup //
                     visible={aboutVisible}
                     onClose={aboutClose}
