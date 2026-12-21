@@ -8,6 +8,9 @@ $environment = $env:ASPNETCORE_ENVIRONMENT
 try {
     dotnet tool restore
     if ($LASTEXITCODE -ne 0) { throw 'Installing dotnet-ef failed.' }
+    # dotnet-ef can't read projects whose packages haven't been restored
+    dotnet restore PasswordKeeper.slnx
+    if ($LASTEXITCODE -ne 0) { throw 'Restoring the packages failed.' }
 
     $started = Get-Date
 
