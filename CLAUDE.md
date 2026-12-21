@@ -14,7 +14,7 @@ Run from the repository root unless noted. The package manager is npm.
 - Lint and format check (Biome, `src/**/*.{ts,tsx}` only): `npm run lint`; auto-fix: `npm run lint-fix`
 - Check only the Rust code: `cargo check --manifest-path src-tauri/Cargo.toml`
 - Release binary without installers: `npm run test-release`; with installers: `npm run release` (updater artifacts need `TAURI_SIGNING_PRIVATE_KEY`)
-- Test the Rust code: `cargo test --manifest-path src-tauri/Cargo.toml --workspace`
+- Test the Rust code: `cargo test --manifest-path src-tauri/Cargo.toml --workspace`. Needs `dist/`, so run `npm run build` first on a fresh clone
 
 Server, run from `server/` (details in `server/README.md`):
 
