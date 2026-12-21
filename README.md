@@ -67,7 +67,7 @@ If the installation fails you may need to install webview2, See: https://develop
 
 # Getting started with the source code
 * Install [rust](https://www.rust-lang.org) & cargo.
-* Install [Node.js](https://nodejs.org)
+* Install [Node.js](https://nodejs.org) 24 or later
 * Run the init script, `init.ps1` for Windows, `init.sh` for Linux & Mac.
 For linux Mint I needed to install the following packages for the rust build:
 ```sh
