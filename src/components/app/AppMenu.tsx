@@ -22,21 +22,28 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 */
 
+import type { IconDefinition } from "@fortawesome/fontawesome-svg-core";
 import { faFloppyDisk as faFloppyDiskSave } from "@fortawesome/free-regular-svg-icons";
 import {
     //
     faCircleInfo,
     faCircleQuestion,
     faCircleXmark,
+    faClockRotateLeft,
     faDoorOpen,
     faFile,
+    faFileExport,
+    faFileImport,
     faFloppyDisk,
     faFolderOpen,
+    faFolderPlus,
     faGear,
     faPen,
+    faRotate,
     faServer,
     faSliders,
     faSquarePlus,
+    faTrashArrowUp,
     faTrashCan,
 } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
@@ -49,6 +56,9 @@ import { useLocalize } from "../../I18n";
 import type { DataEntry } from "../../types/PasswordEntry";
 import type { CommonProps } from "../Types";
 import { darkModeMenuBackground, lightModeMenuBackground } from "./AntdConstants";
+
+/** The actions that are available only when the vault on the server is displayed. */
+type VaultActionNames = "sync" | "import" | "export" | "add_directory" | "history" | "deleted_entries";
 
 type ActionNames =
     | "new"
@@ -64,7 +74,8 @@ type ActionNames =
     | "close"
     | "help"
     | "file_preferences"
-    | "server";
+    | "server"
+    | VaultActionNames;
 
 const makeKey = (action: ActionNames) => {
     return `"menu":${action}`;
@@ -76,56 +87,83 @@ const makeKey = (action: ActionNames) => {
  * @param entry The currently selected item.
  * @param isNewFile A value indicating whether the file is a new file.
  * @param isfileChanged A value indicating whether the file has been changed.
+ * @param localizeVault The localization function for the vault.
+ * @param isVault A value indicating whether the vault on the server is displayed instead of a file.
+ * @param readOnly A value indicating whether nothing can be changed.
  * @returns A localized menu structure for the application.
  */
 const appMenuData = (
     localize: (entryName: string, defaultValue?: string | undefined) => string,
     entry: DataEntry | undefined,
-    isfileChanged: boolean
+    isfileChanged: boolean,
+    localizeVault: (entryName: string) => string,
+    isVault: boolean,
+    readOnly: boolean
 ): MenuProps["items"] => {
+    const vaultItem = (action: VaultActionNames, text: string, icon: IconDefinition, disabled: boolean) => ({
+        label: localizeVault(text),
+        key: makeKey(action),
+        icon: <FontAwesomeIcon icon={icon} />,
+        disabled,
+    });
+    const exitItem = {
+        label: localize("appExit"),
+        key: makeKey("exit"),
+        icon: <FontAwesomeIcon icon={faDoorOpen} />,
+    };
+    const vaultFileItems = [
+        vaultItem("sync", "sync", faRotate, readOnly),
+        vaultItem("import", "importFile", faFileImport, readOnly),
+        vaultItem("export", "exportFile", faFileExport, false),
+        {
+            label: localizeVault("notePreferences"),
+            key: makeKey("file_preferences"),
+            icon: <FontAwesomeIcon icon={faSliders} />,
+            disabled: readOnly,
+        },
+        exitItem,
+    ];
     const result: MenuProps["items"] = [
         {
             label: localize("menuFile"),
             key: "menu:menuFile",
-            children: [
-                {
-                    label: localize("fileNew"),
-                    key: makeKey("new"),
-                    icon: <FontAwesomeIcon icon={faFile} />,
-                },
-                {
-                    key: makeKey("open"),
-                    label: localize("fileOpen"),
-                    icon: <FontAwesomeIcon icon={faFolderOpen} />,
-                    disabled: isfileChanged,
-                },
-                {
-                    label: localize("filePreferences"),
-                    key: makeKey("file_preferences"),
-                    icon: <FontAwesomeIcon icon={faSliders} />,
-                },
-                {
-                    label: localize("fileClose"),
-                    key: makeKey("close"),
-                    icon: <FontAwesomeIcon icon={faCircleXmark} />,
-                },
-                {
-                    label: localize("fileSave"),
-                    key: makeKey("save"),
-                    icon: <FontAwesomeIcon icon={faFloppyDiskSave} />,
-                    disabled: isfileChanged !== true,
-                },
-                {
-                    label: localize("fileSaveAs"),
-                    key: makeKey("saveas"),
-                    icon: <FontAwesomeIcon icon={faFloppyDisk} />,
-                },
-                {
-                    label: localize("appExit"),
-                    key: makeKey("exit"),
-                    icon: <FontAwesomeIcon icon={faDoorOpen} />,
-                },
-            ],
+            children: isVault
+                ? vaultFileItems
+                : [
+                      {
+                          label: localize("fileNew"),
+                          key: makeKey("new"),
+                          icon: <FontAwesomeIcon icon={faFile} />,
+                      },
+                      {
+                          key: makeKey("open"),
+                          label: localize("fileOpen"),
+                          icon: <FontAwesomeIcon icon={faFolderOpen} />,
+                          disabled: isfileChanged,
+                      },
+                      {
+                          label: localize("filePreferences"),
+                          key: makeKey("file_preferences"),
+                          icon: <FontAwesomeIcon icon={faSliders} />,
+                      },
+                      {
+                          label: localize("fileClose"),
+                          key: makeKey("close"),
+                          icon: <FontAwesomeIcon icon={faCircleXmark} />,
+                      },
+                      {
+                          label: localize("fileSave"),
+                          key: makeKey("save"),
+                          icon: <FontAwesomeIcon icon={faFloppyDiskSave} />,
+                          disabled: isfileChanged !== true,
+                      },
+                      {
+                          label: localize("fileSaveAs"),
+                          key: makeKey("saveas"),
+                          icon: <FontAwesomeIcon icon={faFloppyDisk} />,
+                      },
+                      exitItem,
+                  ],
         },
         {
             label: localize("menuItems"),
@@ -135,19 +173,32 @@ const appMenuData = (
                     label: localize("itemAdd"),
                     key: makeKey("additem"),
                     icon: <FontAwesomeIcon icon={faSquarePlus} />,
+                    disabled: readOnly,
                 },
+                ...(isVault ? [vaultItem("add_directory", "addDirectory", faFolderPlus, readOnly)] : []),
                 {
                     label: localize("itemEdit"),
                     key: makeKey("edit"),
                     icon: <FontAwesomeIcon icon={faPen} />,
-                    disabled: entry === undefined,
+                    disabled: entry === undefined || readOnly || entry.vault?.isDamaged,
                 },
                 {
                     label: localize("itemDelete"),
                     key: makeKey("delete"),
                     icon: <FontAwesomeIcon icon={faTrashCan} />,
-                    disabled: entry === undefined,
+                    disabled: entry === undefined || readOnly,
                 },
+                ...(isVault
+                    ? [
+                          vaultItem(
+                              "history",
+                              "history",
+                              faClockRotateLeft,
+                              readOnly || entry === undefined || entry.parentId === -1
+                          ),
+                          vaultItem("deleted_entries", "deletedEntries", faTrashArrowUp, readOnly),
+                      ]
+                    : []),
             ],
         },
         {
@@ -191,6 +242,10 @@ export type AppMenuProps = {
     isNewFile: boolean;
     /** A value indicating whether the current file has been changed. */
     isfileChanged: boolean;
+    /** A value indicating whether the vault on the server is displayed instead of a file. */
+    isVault: boolean;
+    /** A value indicating whether nothing can be changed. */
+    readOnly: boolean;
     /** The mode of the application menu. */
     mode?: MenuMode;
     /** A value indicating whether to use dark mode with the application. */
@@ -208,15 +263,18 @@ const AppMenu = ({
     className, //
     entry,
     isfileChanged,
+    isVault,
+    readOnly,
     mode = "horizontal",
     onItemClick,
 }: AppMenuProps) => {
     const lm = useLocalize("menu");
+    const lv = useLocalize("vault");
 
     // Memoize the menu to prevent re-rendering all the time.
     const menuData = React.useMemo(() => {
-        return appMenuData(lm, entry, isfileChanged);
-    }, [entry, isfileChanged, lm]);
+        return appMenuData(lm, entry, isfileChanged, lv, isVault, readOnly);
+    }, [entry, isVault, isfileChanged, lm, lv, readOnly]);
 
     const onClick: MenuProps["onClick"] = React.useCallback(
         (e: MenuInfo) => {
@@ -247,4 +305,4 @@ const StyledAppMenu = styled(AppMenu)`
 
 export { StyledAppMenu };
 
-export type { ActionNames };
+export type { ActionNames, VaultActionNames };

@@ -34,8 +34,11 @@ use crate::{
 };
 use reqwest::Method;
 use serde_json::json;
-use std::sync::Arc;
-use vault_crypto::{open_settings, seal_settings};
+use std::{
+    sync::{atomic::Ordering, Arc},
+    time::{SystemTime, UNIX_EPOCH},
+};
+use vault_crypto::seal_settings;
 
 impl ServerClient {
     /// Gets the latest changes from the server. The first time that is everything.
@@ -149,28 +152,23 @@ impl ServerClient {
         .await
     }
 
-    /// Gets the settings of the user.
+    /// Gets the settings of the user, or the latest known ones if the server doesn't answer.
     pub async fn settings(&self) -> Result<UserSettings> {
         let session = self.unlocked_session()?;
-        let sealed: SealedSettings = self
+        let answer: Result<SealedSettings> = self
             .send_authorized(&session, Method::GET, "/api/me/settings", NO_BODY)
-            .await?;
-        with_vault(&session, move |vault, _| {
-            let content = match &sealed.content {
-                Some(content) => {
-                    let content = open_settings(&vault.user_key, sealed.revision, &content.0)?;
-                    let content = String::from_utf8(content.to_vec())
-                        .map_err(|_| vault_crypto::Error::InvalidFormat)?;
-                    Some(content)
+            .await;
+        match answer {
+            Ok(settings) => {
+                let is_changed = lock(&session.data).apply_settings(settings)?;
+                if is_changed {
+                    self.save_copy(&session).await;
                 }
-                None => None,
-            };
-            Ok(UserSettings {
-                revision: sealed.revision,
-                content,
-            })
-        })
-        .await
+            }
+            Err(error) if error.is(codes::OFFLINE) || error.is(codes::CONNECTION_FAILED) => {}
+            Err(error) => return Err(error),
+        }
+        with_vault(&session, |vault, data| data.open_settings(vault)).await
     }
 
     /// Saves the settings of the user. The revision is the one they were read with.
@@ -188,15 +186,25 @@ impl ServerClient {
             )?)
         })
         .await?;
-        let body = json!({ "revision": revision, "content": Bytes(sealed) });
-        self.send_authorized(&session, Method::PUT, "/api/me/settings", Some(&body))
-            .await
+        let content = Bytes(sealed);
+        let body = json!({ "revision": revision, "content": content });
+        let _: () = self
+            .send_authorized(&session, Method::PUT, "/api/me/settings", Some(&body))
+            .await?;
+        lock(&session.data).apply_settings(SealedSettings {
+            revision,
+            content: Some(content),
+        })?;
+        self.save_copy(&session).await;
+        Ok(())
     }
 
     /// Gets the changes to the encrypted data, a part at a time.
     async fn pull(&self, session: &Arc<Session>) -> Result<()> {
         // One at a time, as the parts belong together
         let _guard = session.sync.lock().await;
+        // The first time also the keys may have changed
+        let mut is_changed = !session.has_synced.swap(true, Ordering::Relaxed);
         loop {
             let known = lock(&session.data).known();
             let body = json!({ "directories": known });
@@ -204,18 +212,28 @@ impl ServerClient {
                 .send_authorized(session, Method::POST, "/api/sync", Some(&body))
                 .await?;
             let has_more = result.has_more;
-            let mut data = lock(&session.data);
-            data.apply(result)?;
-            if !has_more {
-                return Ok(());
+            {
+                let mut data = lock(&session.data);
+                is_changed |= data.apply(result)?;
+                if has_more && data.known() == known {
+                    return Err(Error::new(
+                        codes::SERVER_ERROR,
+                        "The server doesn't give the rest of the data.",
+                    ));
+                }
+                if !has_more {
+                    let now = SystemTime::now().duration_since(UNIX_EPOCH);
+                    data.synced_at = now.ok().and_then(|time| time.as_millis().try_into().ok());
+                }
             }
-            if data.known() == known {
-                return Err(Error::new(
-                    codes::SERVER_ERROR,
-                    "The server doesn't give the rest of the data.",
-                ));
+            if !has_more {
+                break;
             }
         }
+        if is_changed {
+            self.save_copy(session).await;
+        }
+        Ok(())
     }
 
     /// Gets the changes after something has been saved. A failure here must not look like the saving failed.

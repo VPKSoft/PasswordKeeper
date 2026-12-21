@@ -22,7 +22,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 */
 
-import { Button, type InputRef, Modal } from "antd";
+import { Button, type InputRef, Modal, Select } from "antd";
 import classNames from "classnames";
 import * as React from "react";
 import { styled } from "styled-components";
@@ -43,6 +43,10 @@ type EditEntryPopupProps = {
     mode: ModifyType;
     /** A value indicating whether this popup is visible. */
     visible: boolean;
+    /** The directories of the vault to choose from. A file has none, as the first tag is the category. */
+    directories?: DataEntry[];
+    /** A value indicating whether the entry is being saved. */
+    busy?: boolean;
     /** All the tags contained within the current file. */
     allTags?: string[];
     /** A value indicating whether to use Markdown by default in the notes editor. */
@@ -71,6 +75,8 @@ const EditEntryPopup = ({
     entry,
     mode,
     visible,
+    directories,
+    busy = false,
     allTags,
     defaultUseMarkdown,
     defaultUseMonospacedFont,
@@ -86,6 +92,7 @@ const EditEntryPopup = ({
 
     const le = useLocalize("entries");
     const lu = useLocalize("ui");
+    const lv = useLocalize("vault");
 
     // Memoize the title for the popup based on the mode.
     const title = React.useMemo(
@@ -110,6 +117,10 @@ const EditEntryPopup = ({
     const onOkClick = React.useCallback(() => {
         onClose(true, entryInternal);
     }, [entryInternal, onClose]);
+
+    const onDirectoryChanged = React.useCallback((parentId: number) => {
+        setEntryInternal(current => current && { ...current, parentId });
+    }, []);
 
     // The Cancel button was clicked.
     const onCancelClick = React.useCallback(() => {
@@ -136,6 +147,24 @@ const EditEntryPopup = ({
             afterOpenChange={afterOpenChange}
         >
             <div className={classNames(EditEntryPopup.name, className)}>
+                {directories && (
+                    <div className="Popup-directory">
+                        <span>{lv("directory")}</span>
+                        <Select
+                            value={entryInternal?.parentId}
+                            onChange={onDirectoryChanged}
+                            options={directories
+                                .filter(f => !f.vault?.isDamaged || f.id === entryInternal?.parentId)
+                                .map(f => ({ value: f.id, label: f.name }))
+                                .sort((a, b) => a.label.localeCompare(b.label, locale))}
+                            showSearch
+                            optionFilterProp="label"
+                        />
+                        {mode === ModifyType.Edit && entryInternal?.parentId !== entry?.parentId && (
+                            <span>{lv("movedHint")}</span>
+                        )}
+                    </div>
+                )}
                 <StyledEntryEditor //
                     className="Popup-entryEditor"
                     entry={entryInternal}
@@ -156,6 +185,7 @@ const EditEntryPopup = ({
                 <div className="Popup-ButtonRow">
                     <Button //
                         onClick={onOkClick}
+                        loading={busy}
                     >
                         {lu("ok")}
                     </Button>
@@ -178,6 +208,15 @@ const StyledEditEntryPopup = styled(EditEntryPopup)`
     .Popup-entryEditor {
         height: 100%;
         min-height: 0px;
+    }
+    .Popup-directory {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin-bottom: 6px;
+        .ant-select {
+            width: 220px;
+        }
     }
     .Popup-ButtonRow {
         display: flex;

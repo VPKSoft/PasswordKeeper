@@ -48,15 +48,21 @@ Only the file encryption and the libraries in `src-tauri/crates` have unit tests
 - Tests use the real test database as the server's own limited database user, and delete all its users. Tests that use it belong to the `DatabaseCollection`, which runs them one at a time.
 - Flyway's version is in both `flyway-downloads.txt` and `compose.yaml`; `dotnet-ef` must match the EF Core packages.
 
-**Server account in the app.** The app has no views or commands for the vault yet, only `server-client` does (`client/vault.rs` and `data.rs`). `src-tauri/crates/server-client` does the work, `src-tauri/src/server.rs` has the commands, `src/utilities/app/Server.ts` mirrors the types, and `ServerPopup` shows the views in `src/components/software/server`.
+**Server account in the app.** `src-tauri/crates/server-client` does the work, `src-tauri/src/server.rs` has the commands, `src/utilities/app/Server.ts` mirrors the types, and `ServerPopup` shows the views in `src/components/software/server`.
 - Tokens and opened keys stay in Rust. Never return them to the frontend. Only the new keys, the account key and invitations are, to be written down or copied.
 - These commands reject with `{ code, message }`. Each code, also from the server's `ApiProblem.cs`, needs an `error_<code>` text in the `server` localization, and each audit event an `event_<type>`. Call them through `useServerAction`.
-- `lockView` calls `server_lock`, which erases the keys. `lock_count` in the client makes a sign-in that was going on end up locked too.
+- `lockView` calls `server_lock` through `useVault`, which erases the keys. `lock_count` in the client makes a sign-in that was going on end up locked too.
 - Signing in needs the test server at `http://localhost:8080`. To try the app without touching the user's own settings, use `npm run tauri dev -- --config '{"identifier":"PasswordKeeperTest"}'`. Saved account keys are in the system's credential store regardless of it.
+
+**Vault in the app.** `App.tsx` shows either a file or the vault of the signed-in user (`isVault`) in the same views. `src/hooks/UseVault.ts` has the state and saves each change at once, and `src/utilities/app/Vault.ts` converts between the server's items and `DataEntry`, and imports and exports `.pkd` files.
+- In the vault the folder is chosen separately and `tags` doesn't affect it. Don't use `updateDataSource` or `deleteEntryOrCategory` there.
+- The server's commands tell each change only once, so all of them go through the queue (`run`) of `useVault`. Results that arrive after locking or signing out must be dropped.
+- Nothing of the vault may stay in the view or its state after locking or signing out.
+- `server-client/src/offline.rs` keeps the encrypted copy for reading without a connection in the `vaults` folder of the app's local data. It must never contain readable data. The copy also remembers what has been received, so that older data from the server is refused.
 
 **Data model** (`src/types/PasswordEntry.ts`, `src/misc/DataUtils.ts`, `src/utilities/app/Files.ts`):
 - Entries and categories are both `DataEntry` items in one flat array. Categories have `parentId === -1`; entries point at their category's `id`.
-- `tags` is a `|`-separated string, and the first tag determines an entry's category. `updateDataSource` and `deleteEntryOrCategory` keep `parentId` in sync and create missing categories, so change data through them.
+- `tags` is a `|`-separated string, and in a file the first tag determines an entry's category. `updateDataSource` and `deleteEntryOrCategory` keep `parentId` in sync and create missing categories, so change data through them.
 - Uncategorized entries belong to the special category with id `generalId` (-1000) and name `#NO_CATEGORY#`, which cannot be deleted.
 - `loadFile` migrates older data: a bare array, then an unversioned `FileData`, then `version: 1`. Keep these paths working when changing the model.
 

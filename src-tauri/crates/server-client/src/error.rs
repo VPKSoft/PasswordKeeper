@@ -81,6 +81,10 @@ pub mod codes {
     pub const ENCRYPTION_FAILED: &str = "encryption_failed";
     /// The server returned older data than before, so it may be hiding changes.
     pub const OLDER_DATA: &str = "older_data";
+    /// The vault was opened without a connection, so it can only be read.
+    pub const OFFLINE: &str = "offline";
+    /// The copy of the vault could not be removed from this device.
+    pub const COPY_NOT_REMOVED: &str = "copy_not_removed";
     /// The changes were saved, but the latest data couldn't be received after that.
     pub const SAVED_NOT_SYNCHRONIZED: &str = "saved_not_synchronized";
     /// The entry is larger than the server accepts.

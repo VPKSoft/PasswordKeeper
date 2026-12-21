@@ -27,7 +27,10 @@ SOFTWARE.
 use crate::{
     error::codes,
     keys::Vault,
-    models::{Bytes, EntryChanges, OpenedDirectory, OpenedEntry, VaultContents},
+    models::{
+        Bytes, EntryChanges, OpenedDirectory, OpenedEntry, SealedSettings, UserSettings,
+        VaultContents,
+    },
     Error, Result,
 };
 use serde::{Deserialize, Serialize};
@@ -37,9 +40,9 @@ use std::{
 };
 use uuid::Uuid;
 use vault_crypto::{
-    open_directory_key, open_directory_properties, open_entry, seal_directory_properties,
-    seal_entry, share_directory_key, DirectoryKey, KeyShare, PrivateRecipient, PublicRecipient,
-    UserPublicKeys,
+    open_directory_key, open_directory_properties, open_entry, open_settings,
+    seal_directory_properties, seal_entry, share_directory_key, DirectoryKey, KeyShare,
+    PrivateRecipient, PublicRecipient, UserPublicKeys,
 };
 
 /// The largest entry the server accepts: 1 MiB after padding, and what the encryption adds.
@@ -49,7 +52,7 @@ const MAX_ENTRY_LEN: usize = 1024 * 1024 + 81;
 const MAX_CHANGES: usize = 100;
 
 /// Whose key signed something.
-#[derive(Clone, Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct Signer {
     user_id: Uuid,
@@ -57,7 +60,7 @@ struct Signer {
 }
 
 /// A version of a directory key, encrypted for the user.
-#[derive(Clone, Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct SharedKey {
     version: u32,
@@ -67,7 +70,7 @@ struct SharedKey {
     signed_by: Signer,
 }
 
-#[derive(Clone, Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct SealedDirectory {
     id: Uuid,
@@ -82,7 +85,7 @@ pub(crate) struct SealedDirectory {
 }
 
 /// An encrypted entry. A deleted one has no content when synchronizing.
-#[derive(Clone, Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct SealedEntry {
     id: Uuid,
@@ -194,13 +197,17 @@ fn to_text(content: &[u8]) -> Result<String> {
 }
 
 /// Everything received from the server, still encrypted.
-#[derive(Default)]
+#[derive(Default, Serialize, Deserialize)]
 pub(crate) struct SyncedData {
     directories: BTreeMap<Uuid, SealedDirectory>,
     /// Includes the deleted ones, so that the server can't bring them back unnoticed.
     entries: BTreeMap<Uuid, SealedEntry>,
     /// The entries that have changed or disappeared since the app last got them.
+    #[serde(skip)]
     changed: BTreeSet<Uuid>,
+    settings: Option<SealedSettings>,
+    /// When everything was last received, in milliseconds since 1970.
+    pub(crate) synced_at: Option<u64>,
 }
 
 impl SyncedData {
@@ -215,8 +222,8 @@ impl SyncedData {
             .collect()
     }
 
-    /// Takes in the changes, unless they are older than what is already here.
-    pub(crate) fn apply(&mut self, result: SyncResult) -> Result<()> {
+    /// Takes in the changes, unless they are older than what is already here. Tells if there were any.
+    pub(crate) fn apply(&mut self, result: SyncResult) -> Result<bool> {
         let directories: BTreeMap<_, _> = result
             .directories
             .into_iter()
@@ -249,6 +256,16 @@ impl SyncedData {
             }
         }
 
+        let is_same = |(new, old): (&SealedDirectory, &SealedDirectory)| {
+            (new.id, new.change_number, new.revision) == (old.id, old.change_number, old.revision)
+        };
+        let is_changed = !result.entries.is_empty()
+            || directories.len() != self.directories.len()
+            || !directories
+                .values()
+                .zip(self.directories.values())
+                .all(is_same);
+
         self.directories = directories;
         let changed = &mut self.changed;
         let known_directories = &self.directories;
@@ -263,7 +280,39 @@ impl SyncedData {
             changed.insert(entry.id);
             self.entries.insert(entry.id, entry);
         }
-        Ok(())
+        Ok(is_changed)
+    }
+
+    /// Takes in the settings, unless they are older than what is already here. Tells if they changed.
+    pub(crate) fn apply_settings(&mut self, settings: SealedSettings) -> Result<bool> {
+        if let Some(known) = &self.settings {
+            if settings.revision < known.revision {
+                return Err(older());
+            }
+        }
+        let is_changed = self.settings.as_ref() != Some(&settings);
+        self.settings = Some(settings);
+        Ok(is_changed)
+    }
+
+    pub(crate) fn open_settings(&self, vault: &Vault) -> Result<UserSettings> {
+        let Some(sealed) = &self.settings else {
+            return Ok(UserSettings {
+                revision: 0,
+                content: None,
+            });
+        };
+        let content = match &sealed.content {
+            Some(content) => {
+                let content = open_settings(&vault.user_key, sealed.revision, &content.0)?;
+                Some(to_text(&content)?)
+            }
+            None => None,
+        };
+        Ok(UserSettings {
+            revision: sealed.revision,
+            content,
+        })
     }
 
     fn directory(&self, id: Uuid) -> Result<&SealedDirectory> {

@@ -38,6 +38,7 @@ mod data;
 mod error;
 mod keys;
 mod models;
+mod offline;
 
 pub use account_keys::{AccountKeyStore, MemoryStore, SystemStore};
 pub use client::{ServerClient, MIN_PASSWORD_LEN};
@@ -47,3 +48,4 @@ pub use models::{
     NewKeys, OpenedDirectory, OpenedEntry, SessionInfo, State, Status, UserChanges, UserInfo,
     UserSettings, VaultContents,
 };
+pub use offline::{FolderStore, NoOfflineStore, OfflineStore};

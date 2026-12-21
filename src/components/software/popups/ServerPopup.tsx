@@ -48,6 +48,10 @@ type ServerPopupProps = {
     darkMode: boolean;
     /** Occurs when the popup is closed. */
     onClose: () => void;
+    /** Occurs when the state of the connection has been loaded or changed. */
+    onStatusChange: (status: ServerStatus) => void;
+    /** Occurs when the user has signed in, or has opened the keys. */
+    onSignedIn: (status: ServerStatus) => void;
     /** Occurs when the user has given the master password to open the keys. */
     onUnlock: (succeeded: boolean) => void;
 } & CommonProps;
@@ -57,7 +61,15 @@ type ServerPopupProps = {
  * @param param0 The component props: {@link ServerPopupProps}.
  * @returns A component.
  */
-const ServerPopup = ({ className, visible, locale, onClose, onUnlock }: ServerPopupProps) => {
+const ServerPopup = ({
+    className,
+    visible,
+    locale,
+    onClose,
+    onStatusChange,
+    onSignedIn: onSignedInCallback,
+    onUnlock,
+}: ServerPopupProps) => {
     const [status, setStatus] = React.useState<ServerStatus>();
     const [sessionEnded, setSessionEnded] = React.useState(false);
     const [busy, error, run] = useServerAction();
@@ -75,10 +87,20 @@ const ServerPopup = ({ className, visible, locale, onClose, onUnlock }: ServerPo
         }
     }, [loadStatus, run, visible]);
 
-    const onSignedIn = React.useCallback((newStatus: ServerStatus) => {
-        setSessionEnded(false);
-        setStatus(newStatus);
-    }, []);
+    React.useEffect(() => {
+        if (status) {
+            onStatusChange(status);
+        }
+    }, [onStatusChange, status]);
+
+    const onSignedIn = React.useCallback(
+        (newStatus: ServerStatus) => {
+            setSessionEnded(false);
+            setStatus(newStatus);
+            onSignedInCallback(newStatus);
+        },
+        [onSignedInCallback]
+    );
 
     const onSessionLost = React.useCallback(
         (lost: ServerError) => {
@@ -97,16 +119,25 @@ const ServerPopup = ({ className, visible, locale, onClose, onUnlock }: ServerPo
         [loadStatus, run]
     );
 
+    const onRemoveCopy = React.useCallback(
+        () =>
+            void run(async () => {
+                await serverCommands.removeCopy();
+                await loadStatus();
+            }),
+        [loadStatus, run]
+    );
+
     const onUnlockClick = React.useCallback(
         async ({ password }: { password: string }) => {
-            const failed = await run(async () => setStatus(await serverCommands.unlock(password)));
+            const failed = await run(async () => onSignedIn(await serverCommands.unlock(password)));
             if (!failed) {
                 onUnlock(true);
             } else if (failed.code === "wrong_password") {
                 onUnlock(false);
             }
         },
-        [onUnlock, run]
+        [onSignedIn, onUnlock, run]
     );
 
     const accountView = status?.state === "unlocked" && (
@@ -114,6 +145,7 @@ const ServerPopup = ({ className, visible, locale, onClose, onUnlock }: ServerPo
             status={status}
             locale={locale}
             onSignOut={onSignOut}
+            onRemoveCopy={onRemoveCopy}
             onSessionLost={onSessionLost}
         />
     );

@@ -23,6 +23,7 @@ SOFTWARE.
 */
 
 import { use } from "i18next";
+import * as React from "react";
 import { initReactI18next, useTranslation } from "react-i18next";
 
 // Import all translation files
@@ -53,6 +54,9 @@ import localizationFiUpdates from "./localization/fi/updates/localization.json";
 import localizationEnServer from "./localization/en/server/localization.json";
 import localizationFiServer from "./localization/fi/server/localization.json";
 
+import localizationEnVault from "./localization/en/vault/localization.json";
+import localizationFiVault from "./localization/fi/vault/localization.json";
+
 // Create a structure for the localization data: LocaleCode.CategoryName.
 const resources = {
     en: {
@@ -65,6 +69,7 @@ const resources = {
         settings: localizationEnSettings,
         updates: localizationEnUpdates,
         server: localizationEnServer,
+        vault: localizationEnVault,
     },
     fi: {
         ui: localizationFiMainUI,
@@ -76,6 +81,7 @@ const resources = {
         settings: localizationFiSettings,
         updates: localizationFiUpdates,
         server: localizationFiServer,
+        vault: localizationFiVault,
     },
 };
 
@@ -121,7 +127,8 @@ type TranslationComponents =
     | "app"
     | "common"
     | "updates"
-    | "server";
+    | "server"
+    | "vault";
 
 /**
  * Custom hook for the i18next {@link useTranslation} hook.
@@ -138,11 +145,15 @@ const useLocalize = (component: TranslationComponents) => {
      * @param params The interpolation parameters for the localization function. E.g. `{ interpolationName: interpolationValue }`.
      * @param escapeValue A value indicating whether the special characters should be escaped with interpolation. The default value is `true`.
      */
-    const localize = (entryName: string, defaultValue?: string, params?: unknown, escapeValue?: boolean) => {
-        const options = { interpolation: { escapeValue: escapeValue === undefined ? true : escapeValue } };
-        const paramsNew = { ...(params as object), ...options };
-        return t(entryName, defaultValue ?? entryName, paramsNew) as unknown as string;
-    };
+    // The function must stay the same until the language changes, as many effects depend on it.
+    const localize = React.useCallback(
+        (entryName: string, defaultValue?: string, params?: unknown, escapeValue?: boolean) => {
+            const options = { interpolation: { escapeValue: escapeValue === undefined ? true : escapeValue } };
+            const paramsNew = { ...(params as object), ...options };
+            return t(entryName, defaultValue ?? entryName, paramsNew) as unknown as string;
+        },
+        [t]
+    );
 
     return localize;
 };

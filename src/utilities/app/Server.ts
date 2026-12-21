@@ -52,6 +52,10 @@ type ServerStatus = {
     fingerprint: string | null;
     /** A value indicating whether this device has the account key for the next time. */
     isAccountKeySaved: boolean;
+    /** A value indicating whether the vault was opened from the copy on this device, without a connection. */
+    isOffline: boolean;
+    /** When the vault was last received from the server, in milliseconds since 1970. */
+    syncedAt: number | null;
 };
 
 /** The new keys of an account, for the user to write down. */
@@ -111,6 +115,51 @@ type AuditEvent = {
     targetId: string | null;
     /** More information as JSON. */
     details: string;
+};
+
+/** A directory of the vault. */
+type OpenedDirectory = {
+    id: string;
+    revision: number;
+    /** What the app has saved as JSON, or `null` if it could not be opened. */
+    properties: string | null;
+};
+
+/** An entry of the vault. */
+type OpenedEntry = {
+    id: string;
+    directoryId: string;
+    revision: number;
+    /** What the app has saved as JSON, or `null` if it could not be opened. */
+    content: string | null;
+    createdAt: string;
+    savedAt: string;
+    deletedAt: string | null;
+};
+
+/** The vault, or what has changed in it. */
+type VaultContents = {
+    /** All directories. */
+    directories: OpenedDirectory[];
+    entries: OpenedEntry[];
+    /** The identifiers of the entries that no longer exist. */
+    removed: string[];
+};
+
+/** An entry to save. */
+type EntryToSave = {
+    /** Left out for a new entry. */
+    id?: string;
+    directoryId: string;
+    /** The revision that was changed, or 0 for a new entry. */
+    revision: number;
+    content: string;
+};
+
+/** The entries to save and delete. */
+type EntryChanges = {
+    saved: EntryToSave[];
+    deleted: { id: string; revision: number }[];
 };
 
 /** The error of the commands below. The texts for the codes are in the `server` localization. */
@@ -177,6 +226,19 @@ const serverCommands = {
     transferAdmin: (values: { password: string; userName: string; displayName: string }) =>
         invoke<Invitation>("server_transfer_admin", values),
     auditLog: (before?: number) => invoke<AuditEvent[]>("server_audit_log", { before }),
+    removeCopy: () => invoke<void>("server_remove_copy"),
+    syncVault: () => invoke<VaultContents>("server_vault_sync"),
+    vaultContents: () => invoke<VaultContents>("server_vault_contents"),
+    createDirectory: (properties: string) =>
+        invoke<[id: string, changes: VaultContents]>("server_create_directory", { properties }),
+    updateDirectory: (id: string, revision: number, properties: string) =>
+        invoke<VaultContents>("server_update_directory", { id, revision, properties }),
+    deleteDirectory: (id: string) => invoke<VaultContents>("server_delete_directory", { id }),
+    changeEntries: (changes: EntryChanges) => invoke<VaultContents>("server_change_entries", { changes }),
+    entryRevisions: (id: string) => invoke<OpenedEntry[]>("server_entry_revisions", { id }),
+    deletedEntries: (directoryId: string) => invoke<OpenedEntry[]>("server_deleted_entries", { directoryId }),
+    settings: () => invoke<{ revision: number; content: string | null }>("server_settings"),
+    saveSettings: (revision: number, content: string) => invoke<void>("server_save_settings", { revision, content }),
 };
 
 const lastSignInKey = "serverLastSignIn";
@@ -214,12 +276,17 @@ export { getLastSignIn, minPasswordLength, serverCommands, setLastSignIn, toServ
 export type {
     AssignableRole,
     AuditEvent,
+    EntryChanges,
+    EntryToSave,
     Invitation,
     Invitee,
     ManagedUser,
     NewKeys,
+    OpenedDirectory,
+    OpenedEntry,
     ServerError,
     ServerSession,
     ServerStatus,
     UserChanges,
+    VaultContents,
 };

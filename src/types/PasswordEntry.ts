@@ -82,6 +82,18 @@ const makeFont = (font?: CssFont) => {
 };
 
 /**
+ * An entry or a directory of the vault on the server.
+ */
+type VaultItem = {
+    /** The identifier on the server. */
+    id: string;
+    /** The version of the item, which grows each time it is saved. */
+    revision: number;
+    /** A value indicating whether the item could not be opened. */
+    isDamaged: boolean;
+};
+
+/**
  * The entry / category data format for the program.
  */
 type DataEntry = {
@@ -109,6 +121,8 @@ type DataEntry = {
     useMarkdown?: boolean;
     /** A value indicating whether to use monospaced font for the {@link DataEntry.notes} rendering. */
     useMonospacedFont?: boolean;
+    /** What the vault on the server knows of the item. This is never saved with the item. */
+    vault?: VaultItem;
 };
 
 /**

@@ -38,6 +38,8 @@ import { darkModeMenuBackground, lightModeMenuBackground } from "../../app/AntdC
 type FilePreferencesPopupProps = {
     /** A value indicating whether this popup is visible. */
     visible: boolean;
+    /** An optional title to use instead of the default one. */
+    title?: string;
     /** The file options to modify. */
     fileOptions: FileOptions | undefined;
     /** A value indicating whether to use dark mode with the application. */
@@ -59,6 +61,7 @@ type FilePreferencesPopupProps = {
 const FilePreferencesPopup = ({
     className, //
     visible,
+    title,
     fileOptions,
     onClose,
 }: FilePreferencesPopupProps) => {
@@ -95,7 +98,7 @@ const FilePreferencesPopup = ({
 
     return (
         <Modal //
-            title={ls("filePreferences")}
+            title={title ?? ls("filePreferences")}
             open={visible}
             width={600}
             centered

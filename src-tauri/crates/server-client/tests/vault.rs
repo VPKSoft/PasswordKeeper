@@ -28,9 +28,21 @@ mod common;
 
 use common::{assert_fails, client, end_of, text, PASSWORD};
 use server_client::{
-    codes, EntryChanges, EntryToDelete, EntryToSave, OpenedEntry, ServerClient, VaultContents,
+    codes, EntryChanges, EntryToDelete, EntryToSave, FolderStore, MemoryStore, OpenedEntry,
+    ServerClient, State, VaultContents,
 };
-use std::{collections::BTreeMap, env};
+use std::{
+    collections::BTreeMap,
+    env,
+    net::SocketAddr,
+    path::Path,
+    sync::{
+        atomic::{AtomicBool, Ordering},
+        Arc,
+    },
+    time::Duration,
+};
+use tokio::net::{TcpListener, TcpStream};
 
 fn new_entry(directory_id: &str, content: &str) -> EntryToSave {
     EntryToSave {
@@ -79,6 +91,48 @@ fn texts(entries: &[OpenedEntry]) -> Vec<&str> {
         .collect();
     texts.sort_unstable();
     texts
+}
+
+/// A connection to the server that can be cut.
+async fn start_proxy(server: &str) -> (String, Arc<AtomicBool>) {
+    let target: SocketAddr = server
+        .trim_end_matches('/')
+        .rsplit("//")
+        .next()
+        .and_then(|address| address.replace("localhost", "127.0.0.1").parse().ok())
+        .expect("the address of the server");
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = format!("http://{}", listener.local_addr().unwrap());
+    let is_cut = Arc::new(AtomicBool::new(false));
+    let cut = is_cut.clone();
+    tokio::spawn(async move {
+        while let Ok((mut incoming, _)) = listener.accept().await {
+            let cut = cut.clone();
+            tokio::spawn(async move {
+                if cut.load(Ordering::Relaxed) {
+                    return;
+                }
+                let Ok(mut outgoing) = TcpStream::connect(target).await else {
+                    return;
+                };
+                let until_cut = async {
+                    while !cut.load(Ordering::Relaxed) {
+                        tokio::time::sleep(Duration::from_millis(10)).await;
+                    }
+                };
+                tokio::select! {
+                    _ = tokio::io::copy_bidirectional(&mut incoming, &mut outgoing) => {}
+                    () = until_cut => {}
+                }
+            });
+        }
+    });
+    (address, is_cut)
+}
+
+/// The app after a restart. The account key is given each time.
+fn restarted(folder: &Path) -> ServerClient {
+    ServerClient::new(MemoryStore::default(), FolderStore::new(folder), "offline")
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -278,6 +332,84 @@ async fn vault_works_on_two_devices() {
     let left = computer.vault_contents().await.unwrap();
     assert_eq!(texts(&left.entries), ["mail 🔑"]);
 
+    // Reading without a connection, after restarting the app
+    let folder = tempfile::tempdir().unwrap();
+    let (proxy, is_cut) = start_proxy(&server).await;
+    let set_cut = async |value| {
+        is_cut.store(value, Ordering::Relaxed);
+        // The open connections notice it after a moment
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    };
+    let key = || Some(text(&keys.account_key));
+    let sign_in = async |password: &str| {
+        let device = restarted(folder.path());
+        let result = device.sign_in(&proxy, "Alice", text(password), key()).await;
+        result.map(|status| (device, status))
+    };
+    set_cut(true).await;
+    assert_fails(sign_in(PASSWORD).await, codes::CONNECTION_FAILED);
+    set_cut(false).await;
+    let (device, status) = sign_in(PASSWORD).await.unwrap();
+    assert!(!status.is_offline && status.synced_at.is_none());
+    device.sync().await.unwrap();
+    device.settings().await.unwrap();
+    set_cut(true).await;
+    assert_fails(device.sync().await, codes::CONNECTION_FAILED);
+    assert_eq!(
+        texts(&device.vault_contents().await.unwrap().entries),
+        ["mail 🔑"]
+    );
+    drop(device);
+
+    assert_fails(sign_in("wrong horse battery").await, codes::WRONG_PASSWORD);
+    let (device, status) = sign_in(PASSWORD).await.unwrap();
+    assert!(status.is_offline && status.synced_at.is_some());
+    assert_eq!(status.state, State::Unlocked);
+    let copied = device.vault_contents().await.unwrap();
+    assert_eq!(texts(&copied.entries), ["mail 🔑"]);
+    assert_eq!(
+        device.settings().await.unwrap().content.as_deref(),
+        Some("b")
+    );
+    device.lock();
+    assert_fails(device.vault_contents().await, codes::LOCKED);
+    device.unlock(text(PASSWORD)).await.unwrap();
+    assert_fails(device.sync().await, codes::OFFLINE);
+    assert_fails(
+        device.change_entries(delete(&copied.entries[0])).await,
+        codes::OFFLINE,
+    );
+    for file in std::fs::read_dir(folder.path()).unwrap() {
+        let copy = std::fs::read_to_string(file.unwrap().path()).unwrap();
+        for secret in ["mail", "Koti", PASSWORD, &keys.account_key] {
+            assert!(!copy.contains(secret), "{secret}");
+        }
+    }
+
+    // The next sign-in gets only what has changed after the copy
+    set_cut(false).await;
+    save(&computer, vec![new_entry(&home, "phone")])
+        .await
+        .unwrap();
+    let (device, status) = sign_in(PASSWORD).await.unwrap();
+    assert!(!status.is_offline && status.synced_at.is_some());
+    assert_eq!(texts(&device.sync().await.unwrap().entries), ["phone"]);
+    let all = device.vault_contents().await.unwrap();
+    assert_eq!(texts(&all.entries), ["mail 🔑", "phone"]);
+
+    // The copy opens with a changed password, and not at all after removing it
+    let other = "another horse battery";
+    device
+        .change_password(text(PASSWORD), text(other))
+        .await
+        .unwrap();
+    set_cut(true).await;
+    assert_fails(sign_in(PASSWORD).await, codes::WRONG_PASSWORD);
+    let (device, _) = sign_in(other).await.unwrap();
+    device.remove_copy().await.unwrap();
+    assert_eq!(device.status().state, State::SignedOut);
+    assert_fails(sign_in(other).await, codes::CONNECTION_FAILED);
+
     // The data survives recovering the account
     let recovered = client("new computer");
     let new_keys = recovered.create_keys().unwrap();
@@ -292,7 +424,7 @@ async fn vault_works_on_two_devices() {
         .await
         .unwrap();
     let contents = recovered.sync().await.unwrap();
-    assert_eq!(texts(&contents.entries), ["mail 🔑"]);
+    assert_eq!(texts(&contents.entries), ["mail 🔑", "phone"]);
 
     // Another user sees nothing of it
     let invitation = admin.invite_user("bob", "Bob", "manager").await.unwrap();

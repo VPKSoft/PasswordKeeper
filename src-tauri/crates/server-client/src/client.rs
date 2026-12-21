@@ -29,12 +29,16 @@ use crate::{
     error::codes,
     keys::{self, PasswordCheck, Vault},
     models::*,
+    offline::{OfflineCopy, OfflineStore},
     Error, Result,
 };
 use reqwest::Method;
 use serde::{de::DeserializeOwned, Serialize};
 use serde_json::json;
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::{
+    mem,
+    sync::{atomic::AtomicBool, Arc, Mutex, MutexGuard, PoisonError},
+};
 use vault_crypto::{AccountKey, DerivedKeys, RecoveryKey, UserKey};
 use zeroize::Zeroizing;
 
@@ -66,6 +70,11 @@ struct Session {
     data: Mutex<SyncedData>,
     /// Held while synchronizing.
     sync: tokio::sync::Mutex<()>,
+    has_synced: AtomicBool,
+    /// Whether the vault was opened from the copy on this device. Then there are no tokens.
+    is_offline: bool,
+    /// Whether to keep a copy on this device. Held while saving or removing it.
+    keeps_copy: Mutex<bool>,
 }
 
 struct Secrets {
@@ -99,6 +108,7 @@ struct Shared {
 /// The connection to a server, and the keys of the signed-in user.
 pub struct ServerClient {
     store: Arc<dyn AccountKeyStore>,
+    offline: Arc<dyn OfflineStore>,
     device_name: String,
     shared: Mutex<Shared>,
 }
@@ -163,10 +173,11 @@ fn parse_invitation(text: &str) -> Result<(Api, &str)> {
 
 impl ServerClient {
     /// Creates a client. The name tells the user which device a session belongs to.
-    pub fn new(store: impl AccountKeyStore, device_name: &str) -> Self {
+    pub fn new(store: impl AccountKeyStore, offline: impl OfflineStore, device_name: &str) -> Self {
         let device_name: String = device_name.trim().chars().take(100).collect();
         Self {
             store: Arc::new(store),
+            offline: Arc::new(offline),
             device_name: if device_name.is_empty() {
                 "PasswordKeeper".to_owned()
             } else {
@@ -185,8 +196,11 @@ impl ServerClient {
                 user: None,
                 fingerprint: None,
                 is_account_key_saved: false,
+                is_offline: false,
+                synced_at: None,
             };
         };
+        let synced_at = lock(&session.data).synced_at;
         let secrets = lock(&session.secrets);
         let vault = secrets.unlocked.as_ref().and_then(|u| u.vault.as_ref());
         Status {
@@ -199,6 +213,8 @@ impl ServerClient {
             user: Some(session.user.clone()),
             fingerprint: vault.and_then(Vault::fingerprint),
             is_account_key_saved: session.is_account_key_saved,
+            is_offline: session.is_offline,
+            synced_at,
         }
     }
 
@@ -343,6 +359,8 @@ impl ServerClient {
     }
 
     /// Signs in. The account key is needed only if this device doesn't have it.
+    ///
+    /// If the server doesn't answer, the copy of the vault on this device is opened for reading.
     pub async fn sign_in(
         &self,
         server: &str,
@@ -355,9 +373,19 @@ impl ServerClient {
         let user_name = normalize_user_name(user_name);
         // First, so that a wrong address is noticed before asking for the account key
         let body = json!({ "userName": user_name });
-        let kdf: KdfSettings = api
+        let answer: Result<KdfSettings> = api
             .send(Method::POST, "/api/auth/prelogin", Some(&body), None)
-            .await?;
+            .await;
+        let (kdf, copy) = match answer {
+            Ok(kdf) => (kdf, None),
+            // A proxy in front of the server answers with an error if the server is down
+            Err(error) if error.is(codes::CONNECTION_FAILED) || error.is(codes::SERVER_ERROR) => {
+                let copy = self.load_copy(api.address(), &user_name).await;
+                let copy = copy.ok_or(error)?;
+                (copy.kdf.clone(), Some(copy))
+            }
+            Err(error) => return Err(error),
+        };
         let account_key = match account_key {
             Some(text) => AccountKey::from_text(&text)
                 .map_err(|error| Error::new(codes::INVALID_ACCOUNT_KEY, error.to_string()))?,
@@ -371,6 +399,11 @@ impl ServerClient {
                     )
                 })?,
         };
+        if let Some(copy) = copy {
+            return self
+                .open_copy(api, copy, password, account_key, lock_count)
+                .await;
+        }
         let derived = keys::derive(password, account_key.clone(), &kdf).await?;
         let body = json!({
             "userName": user_name,
@@ -442,6 +475,62 @@ impl ServerClient {
         let is_account_key_saved = self
             .save_account_key(api.address(), &signed_in.user.user_name, &login.account_key)
             .await;
+        // Synchronizing continues from the copy on this device
+        let data = self
+            .load_copy(api.address(), &signed_in.user.user_name)
+            .await
+            .filter(|copy| signed_in.vault.is_some() && copy.user.id == signed_in.user.id)
+            .map(|copy| copy.data)
+            .unwrap_or_default();
+        self.set_session(api, signed_in, login, is_account_key_saved, data, false)
+    }
+
+    /// Opens the vault from the copy on this device.
+    async fn open_copy(
+        &self,
+        api: Api,
+        copy: OfflineCopy,
+        password: Zeroizing<String>,
+        account_key: AccountKey,
+        lock_count: u64,
+    ) -> Result<Status> {
+        let derived = keys::derive(password, account_key.clone(), &copy.kdf).await?;
+        let user_id = keys::parse_user_id(&copy.user.id)?;
+        let vault = Vault::open(user_id, &derived.wrapping_key, &copy.keys).map_err(|_| {
+            Error::new(
+                codes::WRONG_PASSWORD,
+                "The master password or the account key is wrong.",
+            )
+        })?;
+        let is_account_key_saved = self
+            .save_account_key(api.address(), &copy.user.user_name, &account_key)
+            .await;
+        let login = Login {
+            account_key,
+            password: PasswordCheck::new(copy.kdf, &derived),
+            vault: Some(vault),
+            lock_count,
+        };
+        let signed_in = SignedIn {
+            user: copy.user,
+            tokens: Tokens {
+                access_token: String::new(),
+                refresh_token: String::new(),
+            },
+            vault: Some(copy.keys),
+        };
+        Ok(self.set_session(api, signed_in, login, is_account_key_saved, copy.data, true))
+    }
+
+    fn set_session(
+        &self,
+        api: Api,
+        signed_in: SignedIn,
+        login: Login,
+        is_account_key_saved: bool,
+        data: SyncedData,
+        is_offline: bool,
+    ) -> Status {
         let mut secrets = Secrets {
             password: login.password,
             sealed: signed_in.vault,
@@ -460,8 +549,11 @@ impl ServerClient {
                 account_key: login.account_key,
                 is_account_key_saved,
                 secrets: Mutex::new(secrets),
-                data: Mutex::default(),
+                data: Mutex::new(data),
                 sync: tokio::sync::Mutex::default(),
+                has_synced: AtomicBool::new(false),
+                is_offline,
+                keeps_copy: Mutex::new(!is_offline),
             }));
         }
         self.status()
@@ -482,6 +574,38 @@ impl ServerClient {
         tokio::task::spawn_blocking(move || store.save(&server, &user_name, &key))
             .await
             .unwrap_or(false)
+    }
+
+    async fn load_copy(&self, server: &str, user_name: &str) -> Option<OfflineCopy> {
+        let offline = self.offline.clone();
+        let (server, user_name) = (server.to_owned(), normalize_user_name(user_name));
+        tokio::task::spawn_blocking(move || OfflineCopy::read(&offline.load(&server, &user_name)?))
+            .await
+            .ok()
+            .flatten()
+    }
+
+    /// Saves the encrypted vault on this device. Nothing else depends on it, so a failure is not an error.
+    async fn save_copy(&self, session: &Arc<Session>) {
+        let (offline, session) = (self.offline.clone(), session.clone());
+        let _ = tokio::task::spawn_blocking(move || {
+            let keeps_copy = lock(&session.keeps_copy);
+            if !*keeps_copy {
+                return;
+            }
+            let copy = {
+                let secrets = lock(&session.secrets);
+                secrets.sealed.as_ref().and_then(|keys| {
+                    let data = lock(&session.data);
+                    OfflineCopy::write(&session.user, &secrets.password.kdf, keys, &data)
+                })
+            };
+            if let Some(copy) = copy {
+                let user_name = normalize_user_name(&session.user.user_name);
+                offline.save(session.api.address(), &user_name, &copy);
+            }
+        })
+        .await;
     }
 
     fn lock_count(&self) -> u64 {
@@ -525,10 +649,38 @@ impl ServerClient {
         let session = lock(&self.shared).session.take();
         if let Some(session) = session {
             lock(&session.secrets).unlocked = None;
+            if session.is_offline {
+                return;
+            }
             let _: Result<()> = self
                 .send_authorized(&session, Method::POST, "/api/auth/logout", NO_BODY)
                 .await;
         }
+    }
+
+    /// Removes the copy of the vault from this device and ends the session. The next sign-in gets everything again.
+    ///
+    /// This is also the way to continue if the server has been restored from a backup and its data is therefore older.
+    pub async fn remove_copy(&self) -> Result<()> {
+        let session = self.session().ok_or_else(signed_out)?;
+        let is_removed = {
+            let mut keeps_copy = lock(&session.keeps_copy);
+            let kept = mem::replace(&mut *keeps_copy, false);
+            let user_name = normalize_user_name(&session.user.user_name);
+            let is_removed = self.offline.remove(session.api.address(), &user_name);
+            if !is_removed {
+                *keeps_copy = kept;
+            }
+            is_removed
+        };
+        if !is_removed {
+            return Err(Error::new(
+                codes::COPY_NOT_REMOVED,
+                "The copy could not be removed.",
+            ));
+        }
+        self.sign_out().await;
+        Ok(())
     }
 
     /// Changes the master password. Other devices are signed out.
@@ -555,11 +707,16 @@ impl ServerClient {
         let _: () = self
             .send_authorized(&session, Method::POST, "/api/auth/password", Some(&body))
             .await?;
-        let mut secrets = lock(&session.secrets);
-        secrets.password = PasswordCheck::new(kdf, &derived);
-        if let (Some(sealed), Some(wrapped)) = (&mut secrets.sealed, password.wrapped_user_key) {
-            sealed.wrapped_user_key = wrapped;
+        {
+            let mut secrets = lock(&session.secrets);
+            secrets.password = PasswordCheck::new(kdf, &derived);
+            if let (Some(sealed), Some(wrapped)) = (&mut secrets.sealed, password.wrapped_user_key)
+            {
+                sealed.wrapped_user_key = wrapped;
+            }
         }
+        // So that the new password also opens the copy
+        self.save_copy(&session).await;
         Ok(())
     }
 
@@ -709,6 +866,12 @@ impl ServerClient {
         path: &str,
         body: Option<&impl Serialize>,
     ) -> Result<T> {
+        if session.is_offline {
+            return Err(Error::new(
+                codes::OFFLINE,
+                "The vault was opened without a connection.",
+            ));
+        }
         let token = session.tokens.lock().await.access_token.clone();
         let mut result = session
             .api
@@ -790,7 +953,7 @@ fn locked() -> Error {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::MemoryStore;
+    use crate::{MemoryStore, NoOfflineStore};
 
     #[test]
     fn confirmation_needs_the_end_of_the_recovery_key() {
@@ -812,7 +975,7 @@ mod tests {
 
     #[test]
     fn new_keys_stay_the_same_until_discarded_or_locked() {
-        let client = ServerClient::new(MemoryStore::default(), "test");
+        let client = ServerClient::new(MemoryStore::default(), NoOfflineStore, "test");
         let first = client.create_keys().unwrap().recovery_key;
         assert_eq!(client.create_keys().unwrap().recovery_key, first);
         client.discard_keys();
