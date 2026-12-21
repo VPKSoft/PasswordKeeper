@@ -1,6 +1,6 @@
 # Server migration plan
 
-Status: **phase 1, the encryption library, is implemented** in [`src-tauri/crates/vault-crypto`](../src-tauri/crates/vault-crypto/README.md). The app doesn't use it yet. The choices still open are in [Decisions to confirm](#decisions-to-confirm).
+Status: **phases 1 and 2 are implemented**: the encryption library in [`src-tauri/crates/vault-crypto`](../src-tauri/crates/vault-crypto/README.md), and the database and server base in [`server`](../server/README.md). The app doesn't use them yet. The choices still open are in [Decisions to confirm](#decisions-to-confirm).
 
 ## Goal
 
@@ -53,21 +53,22 @@ User and group names must stay readable, or the admin couldn't manage them. The 
 **With Docker (recommended for servers):** one command starts everything.
 
 ```sh
-docker compose up -d
+./server/setup.sh --docker
 ```
 
-`compose.yaml` contains three services: `db` (PostgreSQL), `flyway` (updates the tables, then exits) and `server` (starts after Flyway succeeds). A setup script creates random database passwords first. The database port is not opened outside the Docker network.
+On Windows the command is `./server/setup.ps1 -Docker`. It creates random database passwords and starts the three services of `compose.yaml`: `db` (PostgreSQL), `flyway` (updates the tables, then exits) and `server` (starts after Flyway succeeds). The database port is not opened outside the Docker network. The server port is open only to the same computer until encrypted connections are added in phase 3.
 
 **Without Docker (Windows, development):**
 
 ```powershell
-winget install PostgreSQL.PostgreSQL.18
+winget install --interactive PostgreSQL.PostgreSQL.18
+winget install Microsoft.DotNet.SDK.10
 ./server/setup.ps1
 ```
 
-`setup.ps1` creates the database and its users, runs Flyway and stores the connection string outside the repository. `setup.sh` does the same on Linux and macOS.
+`setup.ps1` creates the database and its users, downloads Flyway if it isn't installed, runs it and stores the connection string outside the repository. `setup.sh` does the same on Linux and macOS.
 
-On first start, the server writes a one-time code to its log. The code is used to create the admin account.
+From phase 3, the server writes a one-time code to its log on first start. The code is used to create the admin account.
 
 ## Encryption
 
@@ -160,7 +161,7 @@ Each shared directory should have at least two people with `manage`. If the only
 | `entries`, `entry_revisions`, `user_settings` | Encrypted data |
 | `audit_log` | Who did what and when, never password data |
 
-The full draft is in the [appendix](#appendix-draft-of-the-first-migration).
+The tables are created in [`V1__create_schema.sql`](../server/database/migrations/V1__create_schema.sql), and the permissions of the server's database user in [`V2__grant_permissions.sql`](../server/database/migrations/V2__grant_permissions.sql).
 
 ### Flyway
 
@@ -177,7 +178,7 @@ After a new migration, `server/scaffold.ps1` or `scaffold.sh` runs:
 dotnet ef dbcontext scaffold "Name=ConnectionStrings:PasswordKeeper" Npgsql.EntityFrameworkCore.PostgreSQL --schema password_keeper --context PasswordKeeperContext --context-dir Context --output-dir Entities --no-onconfiguring --force
 ```
 
-- Generated files are committed but never edited by hand. Additions go into separate `partial` class files.
+- Generated files are committed but never edited by hand. Additions go into `partial` class files in another folder, as the scripts delete entities whose table no longer exists.
 - CI scaffolds again and fails if the result differs from the committed files.
 - EF Core can't scaffold indexes on expressions, such as `lower(user_name)`. The schema avoids them.
 - Table names must not produce entity names that clash with .NET types. That is why the table is `vault_directories`: `Directory` clashes with `System.IO.Directory`.
@@ -274,11 +275,11 @@ The app imports a `.pkd` file after sign-in, on the user's own computer. The fil
 
 ```text
 server/
-  compose.yaml
+  compose.yaml, Dockerfile
   setup.ps1, setup.sh, scaffold.ps1, scaffold.sh
   database/
-    .sqlfluff
-    migrations/V1__create_schema.sql
+    .sqlfluff, flyway.toml, create_database.psql
+    migrations/V1__create_schema.sql, V2__grant_permissions.sql
   src/
     PasswordKeeper.Server/     API, sign-in, permissions
     PasswordKeeper.Data/       Scaffolded entities and partial classes
@@ -296,7 +297,7 @@ Each phase ends with something that works and is merged on its own. The current 
    *Done when* fixed test values pass, and changed, swapped or replayed data is rejected.
 2. **Database and server base.** Compose file, setup scripts, Flyway, SQLFluff, scaffolding and CI.
    *Done when* a clean computer has a running server after the installation steps above.
-3. **Accounts.** First-time setup, invitations, sign-in, sessions, roles, audit log and the admin view.
+3. **Accounts.** Encrypted connections (TLS), first-time setup, invitations, sign-in, sessions, roles, audit log and the admin view.
    *Done when* the admin can manage users, and tests show that the admin gets no encrypted data from any endpoint.
 4. **Personal data.** Directories, entries, revisions, synchronizing, offline reading and `.pkd` import and export.
    *Done when* an imported file matches the original on two devices.
@@ -313,7 +314,7 @@ Each phase ends with something that works and is merged on its own. The current 
 - **Leaks:** a test saves known texts and then searches the database, the logs and the network traffic for them.
 - **App:** the existing WebdriverIO tests, extended to sign-in and sharing.
 
-GitHub Actions is currently turned off for this repository. It must be turned on before phase 2, or none of the CI checks above will run.
+The [server workflow](../.github/workflows/server.yml) lints the SQL, compares the entities with the migrations, runs the tests and tries the Docker installation. The WebdriverIO workflow is still disabled in GitHub's settings.
 
 ## Risks
 
@@ -335,211 +336,3 @@ The plan assumes the first option in each that is still open.
 4. **Offline use:** read only, or also editing? Editing needs merging of changes and is much more work.
 5. **File mode:** removed in phase 6 and kept only for import and export, or kept as an alternative to the server?
 6. **.NET version:** 10 (long-term support), or 11?
-
-## Appendix: draft of the first migration
-
-This draft was run on a PostgreSQL 19 engine (PGlite) and passes the SQLFluff rules above. Scaffolding it with EF Core 10 gives 17 entities that compile. It hasn't been run with Flyway or on PostgreSQL 18 yet. Database users and their permissions will be added in phase 2.
-
-```sql
-CREATE SCHEMA IF NOT EXISTS password_keeper;
-
-SET search_path TO password_keeper;
-
-CREATE TABLE roles (
-    id SMALLINT PRIMARY KEY,
-    role_name TEXT NOT NULL UNIQUE
-);
-
-INSERT INTO roles (id, role_name)
-VALUES
-    (1, 'admin'),
-    (2, 'manager'),
-    (3, 'member');
-
-CREATE TABLE users (
-    id UUID PRIMARY KEY DEFAULT uuidv7(),
-    -- Always lower case, so that names differing only by case can't both exist
-    user_name TEXT NOT NULL UNIQUE CHECK (user_name = lower(user_name)),
-    display_name TEXT NOT NULL,
-    role_id SMALLINT NOT NULL REFERENCES roles (id),
-    status TEXT NOT NULL DEFAULT 'invited' CHECK (status IN ('invited', 'active', 'disabled')),
-    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-    updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-
--- Allows only one admin
-CREATE UNIQUE INDEX ux_users_single_admin ON users (role_id) WHERE role_id = 1;
-
-CREATE TABLE user_credentials (
-    user_id UUID PRIMARY KEY REFERENCES users (id) ON DELETE CASCADE,
-    kdf_salt BYTEA NOT NULL,
-    kdf_memory_kib INTEGER NOT NULL,
-    kdf_iterations INTEGER NOT NULL,
-    kdf_parallelism INTEGER NOT NULL,
-    auth_key_hash TEXT NOT NULL,
-    -- The admin has no vault, so no user key either
-    wrapped_user_key BYTEA,
-    recovery_wrapped_user_key BYTEA,
-    recovery_auth_key_hash TEXT,
-    totp_secret_protected BYTEA,
-    updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-
-CREATE TABLE user_keys (
-    id UUID PRIMARY KEY DEFAULT uuidv7(),
-    user_id UUID NOT NULL REFERENCES users (id) ON DELETE CASCADE,
-    key_version INTEGER NOT NULL,
-    kem_public_key BYTEA NOT NULL,
-    signing_public_key BYTEA NOT NULL,
-    wrapped_private_keys BYTEA NOT NULL,
-    signature BYTEA NOT NULL,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-    UNIQUE (user_id, key_version)
-);
-
-CREATE TABLE user_groups (
-    id UUID PRIMARY KEY DEFAULT uuidv7(),
-    group_name TEXT NOT NULL UNIQUE,
-    current_key_version INTEGER NOT NULL DEFAULT 1,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-
-CREATE TABLE group_members (
-    group_id UUID NOT NULL REFERENCES user_groups (id) ON DELETE CASCADE,
-    user_id UUID NOT NULL REFERENCES users (id) ON DELETE CASCADE,
-    is_manager BOOLEAN NOT NULL DEFAULT FALSE,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-    PRIMARY KEY (group_id, user_id)
-);
-
-CREATE TABLE group_keys (
-    id UUID PRIMARY KEY DEFAULT uuidv7(),
-    group_id UUID NOT NULL REFERENCES user_groups (id) ON DELETE CASCADE,
-    key_version INTEGER NOT NULL,
-    kem_public_key BYTEA NOT NULL,
-    signed_by_key_id UUID NOT NULL REFERENCES user_keys (id),
-    signature BYTEA NOT NULL,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-    UNIQUE (group_id, key_version)
-);
-
--- The private key of a group, wrapped separately for each member
-CREATE TABLE group_key_shares (
-    group_key_id UUID NOT NULL REFERENCES group_keys (id) ON DELETE CASCADE,
-    user_key_id UUID NOT NULL REFERENCES user_keys (id) ON DELETE CASCADE,
-    wrapped_private_key BYTEA NOT NULL,
-    signed_by_key_id UUID NOT NULL REFERENCES user_keys (id),
-    signature BYTEA NOT NULL,
-    PRIMARY KEY (group_key_id, user_key_id)
-);
-
-CREATE TABLE vault_directories (
-    id UUID PRIMARY KEY DEFAULT uuidv7(),
-    -- Set for a personal directory, NULL for a shared one
-    owner_user_id UUID REFERENCES users (id) ON DELETE CASCADE,
-    current_key_version INTEGER NOT NULL DEFAULT 1,
-    encrypted_properties BYTEA NOT NULL,
-    signed_by_key_id UUID NOT NULL REFERENCES user_keys (id),
-    signature BYTEA NOT NULL,
-    revision BIGINT NOT NULL DEFAULT 1,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-    updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-
-CREATE INDEX ix_vault_directories_owner_user_id ON vault_directories (owner_user_id);
-
-CREATE TABLE directory_permissions (
-    id UUID PRIMARY KEY DEFAULT uuidv7(),
-    directory_id UUID NOT NULL REFERENCES vault_directories (id) ON DELETE CASCADE,
-    user_id UUID REFERENCES users (id) ON DELETE CASCADE,
-    group_id UUID REFERENCES user_groups (id) ON DELETE CASCADE,
-    directory_key_version INTEGER NOT NULL,
-    permission TEXT NOT NULL CHECK (permission IN ('read', 'write', 'manage')),
-    signed_by_key_id UUID NOT NULL REFERENCES user_keys (id),
-    signature BYTEA NOT NULL,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-    CHECK (num_nonnulls(user_id, group_id) = 1),
-    UNIQUE NULLS NOT DISTINCT (directory_id, user_id, group_id)
-);
-
--- The key of a directory, wrapped separately for each user or group
-CREATE TABLE directory_key_shares (
-    id UUID PRIMARY KEY DEFAULT uuidv7(),
-    directory_id UUID NOT NULL REFERENCES vault_directories (id) ON DELETE CASCADE,
-    key_version INTEGER NOT NULL,
-    user_key_id UUID REFERENCES user_keys (id) ON DELETE CASCADE,
-    group_key_id UUID REFERENCES group_keys (id) ON DELETE CASCADE,
-    wrapped_directory_key BYTEA NOT NULL,
-    signed_by_key_id UUID NOT NULL REFERENCES user_keys (id),
-    signature BYTEA NOT NULL,
-    CHECK (num_nonnulls(user_key_id, group_key_id) = 1),
-    UNIQUE NULLS NOT DISTINCT (directory_id, key_version, user_key_id, group_key_id)
-);
-
-CREATE TABLE entries (
-    id UUID PRIMARY KEY DEFAULT uuidv7(),
-    directory_id UUID NOT NULL REFERENCES vault_directories (id) ON DELETE CASCADE,
-    directory_key_version INTEGER NOT NULL,
-    revision BIGINT NOT NULL DEFAULT 1,
-    wrapped_entry_key BYTEA NOT NULL,
-    encrypted_content BYTEA NOT NULL,
-    signed_by_key_id UUID NOT NULL REFERENCES user_keys (id),
-    signature BYTEA NOT NULL,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-    updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-    deleted_at TIMESTAMPTZ
-);
-
-CREATE INDEX ix_entries_directory_id ON entries (directory_id, updated_at);
-
-CREATE TABLE entry_revisions (
-    entry_id UUID NOT NULL REFERENCES entries (id) ON DELETE CASCADE,
-    revision BIGINT NOT NULL,
-    directory_key_version INTEGER NOT NULL,
-    wrapped_entry_key BYTEA NOT NULL,
-    encrypted_content BYTEA NOT NULL,
-    signed_by_key_id UUID NOT NULL REFERENCES user_keys (id),
-    signature BYTEA NOT NULL,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-    PRIMARY KEY (entry_id, revision)
-);
-
-CREATE TABLE user_settings (
-    user_id UUID PRIMARY KEY REFERENCES users (id) ON DELETE CASCADE,
-    encrypted_settings BYTEA NOT NULL,
-    revision BIGINT NOT NULL DEFAULT 1,
-    updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-
-CREATE TABLE invitations (
-    id UUID PRIMARY KEY DEFAULT uuidv7(),
-    user_id UUID NOT NULL REFERENCES users (id) ON DELETE CASCADE,
-    token_hash BYTEA NOT NULL UNIQUE,
-    expires_at TIMESTAMPTZ NOT NULL,
-    used_at TIMESTAMPTZ
-);
-
-CREATE TABLE sessions (
-    id UUID PRIMARY KEY DEFAULT uuidv7(),
-    user_id UUID NOT NULL REFERENCES users (id) ON DELETE CASCADE,
-    access_token_hash BYTEA NOT NULL UNIQUE,
-    refresh_token_hash BYTEA NOT NULL UNIQUE,
-    device_name TEXT NOT NULL,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-    access_expires_at TIMESTAMPTZ NOT NULL,
-    refresh_expires_at TIMESTAMPTZ NOT NULL,
-    revoked_at TIMESTAMPTZ
-);
-
-CREATE INDEX ix_sessions_user_id ON sessions (user_id);
-
-CREATE TABLE audit_log (
-    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    occurred_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-    actor_user_id UUID,
-    event_type TEXT NOT NULL,
-    target_type TEXT,
-    target_id UUID,
-    details JSONB NOT NULL DEFAULT '{}'
-);
-```

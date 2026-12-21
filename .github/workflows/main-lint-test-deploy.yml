@@ -3,6 +3,8 @@ on:
   push:
     paths-ignore:
       - '**.md'
+      - 'server/**'
+      - '.github/workflows/server.yml'
   workflow_dispatch:
   
 jobs:

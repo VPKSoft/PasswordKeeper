@@ -2,7 +2,7 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-PasswordKeeper is a cross-platform desktop password manager: a Tauri 2 app with a Rust backend (`src-tauri/`) and a React 19 / TypeScript / Ant Design frontend (`src/`), built with Vite. Data is stored in a single encrypted `.pkd` file.
+PasswordKeeper is a cross-platform desktop password manager: a Tauri 2 app with a Rust backend (`src-tauri/`) and a React 19 / TypeScript / Ant Design frontend (`src/`), built with Vite. Data is stored in a single encrypted `.pkd` file. A server version is being built in `server/` (ASP.NET Core and PostgreSQL).
 
 ## Commands
 
@@ -15,6 +15,14 @@ Run from the repository root unless noted. The package manager is npm.
 - Check only the Rust code: `cargo check --manifest-path src-tauri/Cargo.toml`
 - Release binary without installers: `npm run test-release`; with installers: `npm run release` (updater artifacts need `TAURI_SIGNING_PRIVATE_KEY`)
 - Test the encryption library: `cargo test --manifest-path src-tauri/Cargo.toml -p vault-crypto`
+
+Server, run from `server/` (details in `server/README.md`):
+
+- Create or update the databases: `./setup.ps1 -Test` or `./setup.sh --test`; needs PostgreSQL 18. It changes the database passwords, so restart a running server
+- Generate the entities after a new migration: `./scaffold.ps1` or `./scaffold.sh`
+- Build and test: `dotnet test --solution PasswordKeeper.slnx`
+- Format: `dotnet format PasswordKeeper.slnx --exclude src/PasswordKeeper.Data/Context src/PasswordKeeper.Data/Entities`
+- Lint the SQL: `sqlfluff lint migrations` in `server/database`
 
 The app itself has no unit tests, in Rust or TypeScript. Its only tests are WebdriverIO E2E tests in `webdriver/webdriverio`, which run against the release binary:
 
@@ -30,6 +38,12 @@ The app itself has no unit tests, in Rust or TypeScript. Its only tests are Webd
 **Encrypted file.** The backend treats file contents as an opaque JSON string; the data model lives entirely in the frontend. The layout on disk is salt (32 bytes), nonce (12), little-endian u64 length, then AES-256-GCM-SIV ciphertext, with the key derived by Argon2id. The format has no version header, so changing the layout or `argon2_config()` makes existing files unreadable.
 
 **Server encryption (not used by the app yet).** `src-tauri/crates/vault-crypto` is phase 1 of `docs/server-migration-plan.md`; its README describes the formats and what callers must check. Its fixed values in `tests/vectors.json` must keep opening: for a format change, add a new version instead of regenerating them.
+
+**Server (not used by the app yet).** `docs/server-migration-plan.md` has the design and phases. It must never receive passwords, keys or readable password data.
+- The schema changes only through Flyway migrations in `server/database/migrations`; there are no EF Core migrations. Never edit a released migration. A new table needs its own `GRANT` to `password_keeper_app`.
+- `Context/` and `Entities/` in `PasswordKeeper.Data` are generated, and CI fails if they differ from the migrations. Put additions in `partial` classes in another folder.
+- Tests use the real test database as the server's own limited database user, inside transactions that are rolled back.
+- Flyway's version is in both `flyway-downloads.txt` and `compose.yaml`; `dotnet-ef` must match the EF Core packages.
 
 **Data model** (`src/types/PasswordEntry.ts`, `src/misc/DataUtils.ts`, `src/utilities/app/Files.ts`):
 - Entries and categories are both `DataEntry` items in one flat array. Categories have `parentId === -1`; entries point at their category's `id`.
