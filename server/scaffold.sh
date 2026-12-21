@@ -4,6 +4,8 @@ set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")"
 
 dotnet tool restore
+# dotnet-ef can't read projects whose packages haven't been restored
+dotnet restore PasswordKeeper.slnx
 
 started="$(mktemp)"
 trap 'rm -f "$started"' EXIT
