@@ -58,8 +58,8 @@ jobs:
       - name: Lint
         run:  npm run lint
         
-      - name: Test the encryption library
-        run: cargo test --manifest-path src-tauri/Cargo.toml -p vault-crypto
+      - name: Test the Rust code
+        run: cargo test --manifest-path src-tauri/Cargo.toml --workspace
 
       - name: Test deploy
         run: npm run tauri build

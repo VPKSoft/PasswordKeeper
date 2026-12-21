@@ -1,2 +1,3 @@
 # Keep LF line endings everywhere so Biome formatting matches on every OS
 * text=auto eol=lf
+*.pkd binary

@@ -14,7 +14,7 @@ Run from the repository root unless noted. The package manager is npm.
 - Lint and format check (Biome, `src/**/*.{ts,tsx}` only): `npm run lint`; auto-fix: `npm run lint-fix`
 - Check only the Rust code: `cargo check --manifest-path src-tauri/Cargo.toml`
 - Release binary without installers: `npm run test-release`; with installers: `npm run release` (updater artifacts need `TAURI_SIGNING_PRIVATE_KEY`)
-- Test the encryption library: `cargo test --manifest-path src-tauri/Cargo.toml -p vault-crypto`
+- Test the Rust code: `cargo test --manifest-path src-tauri/Cargo.toml --workspace`
 
 Server, run from `server/` (details in `server/README.md`):
 
@@ -24,7 +24,7 @@ Server, run from `server/` (details in `server/README.md`):
 - Format: `dotnet format PasswordKeeper.slnx --exclude src/PasswordKeeper.Data/Context src/PasswordKeeper.Data/Entities`
 - Lint the SQL: `sqlfluff lint migrations` in `server/database`
 
-The app itself has no unit tests, in Rust or TypeScript. Its only tests are WebdriverIO E2E tests in `webdriver/webdriverio`, which run against the release binary:
+Only the file encryption and the libraries in `src-tauri/crates` have unit tests. The user interface has only WebdriverIO E2E tests in `webdriver/webdriverio`, which run against the release binary:
 
 - Everything, including installing `tauri-driver` and building the release binary: `npm i`, then `./run_e2e.ps1` or `./run_e2e.sh` from `webdriver/webdriverio`. Windows needs Microsoft Edge WebDriver on the path, Linux needs `webkit2gtk-driver`, and macOS is not supported.
 - One spec, with the binary already built: `npx wdio run wdio.conf.ts --spec test/specs/main_initial.e2e.ts`
@@ -35,7 +35,7 @@ The app itself has no unit tests, in Rust or TypeScript. Its only tests are Webd
 
 **Rust/TypeScript boundary.** All Tauri commands are in `src-tauri/src/lib.rs` and delegate to `encryption.rs`, `config.rs`, `auth2fa.rs` and `fonts.rs`. A new command must be added to `generate_handler!`; a new Tauri plugin needs both a `.plugin(...)` registration in `run()` and permissions in `src-tauri/capabilities/`. Commands generally report failure in their return value (a `bool`, or a struct with an `error`/`success` flag) rather than by rejecting. Result types are mirrored by hand in TypeScript, e.g. `AppConfig` in `config.rs` and `Settings` in `src/utilities/app/Settings.ts`, which both use snake_case fields.
 
-**Encrypted file.** The backend treats file contents as an opaque JSON string; the data model lives entirely in the frontend. The layout on disk is salt (32 bytes), nonce (12), little-endian u64 length, then AES-256-GCM-SIV ciphertext, with the key derived by Argon2id. The format has no version header, so changing the layout or `argon2_config()` makes existing files unreadable.
+**Encrypted file.** The backend treats file contents as an opaque JSON string; the data model lives entirely in the frontend. The layout on disk is salt (32 bytes), nonce (12), little-endian u64 length, then AES-256-GCM-SIV ciphertext, with the key derived by Argon2id. The format has no version header, so changing the layout or `argon2_config()` makes existing files unreadable. `test_data/current_format.pkd` must keep opening. Saving replaces the file only after everything has been written.
 
 **Server encryption (not used by the app yet).** `src-tauri/crates/vault-crypto` is phase 1 of `docs/server-migration-plan.md`; its README describes the formats and what callers must check. Its fixed values in `tests/vectors.json` must keep opening: for a format change, add a new version instead of regenerating them.
 
