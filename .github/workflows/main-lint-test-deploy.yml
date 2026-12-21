@@ -58,6 +58,10 @@ jobs:
       - name: Lint
         run:  npm run lint
         
+      # The Rust code of the app doesn't compile without the built frontend
+      - name: Build the frontend
+        run: npm run build
+
       - name: Test the Rust code
         run: cargo test --manifest-path src-tauri/Cargo.toml --workspace
 
