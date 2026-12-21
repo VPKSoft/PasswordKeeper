@@ -32,6 +32,8 @@ public partial class PasswordKeeperContext : DbContext
 
     public virtual DbSet<Role> Roles { get; set; }
 
+    public virtual DbSet<ServerSecret> ServerSecrets { get; set; }
+
     public virtual DbSet<Session> Sessions { get; set; }
 
     public virtual DbSet<User> Users { get; set; }
@@ -304,10 +306,13 @@ public partial class PasswordKeeperContext : DbContext
 
             entity.HasIndex(e => e.TokenHash, "invitations_token_hash_key").IsUnique();
 
+            entity.HasIndex(e => e.UserId, "ix_invitations_user_id");
+
             entity.Property(e => e.Id)
                 .HasDefaultValueSql("uuidv7()")
                 .HasColumnName("id");
             entity.Property(e => e.ExpiresAt).HasColumnName("expires_at");
+            entity.Property(e => e.GrantsAdmin).HasColumnName("grants_admin");
             entity.Property(e => e.TokenHash).HasColumnName("token_hash");
             entity.Property(e => e.UsedAt).HasColumnName("used_at");
             entity.Property(e => e.UserId).HasColumnName("user_id");
@@ -331,6 +336,16 @@ public partial class PasswordKeeperContext : DbContext
             entity.Property(e => e.RoleName).HasColumnName("role_name");
         });
 
+        modelBuilder.Entity<ServerSecret>(entity =>
+        {
+            entity.HasKey(e => e.SecretName).HasName("server_secrets_pkey");
+
+            entity.ToTable("server_secrets", "password_keeper");
+
+            entity.Property(e => e.SecretName).HasColumnName("secret_name");
+            entity.Property(e => e.SecretValue).HasColumnName("secret_value");
+        });
+
         modelBuilder.Entity<Session>(entity =>
         {
             entity.HasKey(e => e.Id).HasName("sessions_pkey");
@@ -340,6 +355,8 @@ public partial class PasswordKeeperContext : DbContext
             entity.HasIndex(e => e.UserId, "ix_sessions_user_id");
 
             entity.HasIndex(e => e.AccessTokenHash, "sessions_access_token_hash_key").IsUnique();
+
+            entity.HasIndex(e => e.PreviousRefreshTokenHash, "sessions_previous_refresh_token_hash_key").IsUnique();
 
             entity.HasIndex(e => e.RefreshTokenHash, "sessions_refresh_token_hash_key").IsUnique();
 
@@ -352,6 +369,7 @@ public partial class PasswordKeeperContext : DbContext
                 .HasDefaultValueSql("now()")
                 .HasColumnName("created_at");
             entity.Property(e => e.DeviceName).HasColumnName("device_name");
+            entity.Property(e => e.PreviousRefreshTokenHash).HasColumnName("previous_refresh_token_hash");
             entity.Property(e => e.RefreshExpiresAt).HasColumnName("refresh_expires_at");
             entity.Property(e => e.RefreshTokenHash).HasColumnName("refresh_token_hash");
             entity.Property(e => e.RevokedAt).HasColumnName("revoked_at");

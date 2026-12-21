@@ -25,6 +25,7 @@ SOFTWARE.
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.Configuration;
+using Npgsql;
 using PasswordKeeper.Data.Context;
 
 namespace PasswordKeeper.Server.Tests;
@@ -37,14 +38,22 @@ internal static class TestDatabase
     /// <summary>
     /// The connection string of the test database, for the same database user as the server uses.
     /// </summary>
-    public static string ConnectionString { get; } =
-        new ConfigurationBuilder()
+    public static string ConnectionString { get; } = GetConnectionString();
+
+    private static string GetConnectionString()
+    {
+        var connectionString = new ConfigurationBuilder()
             .AddUserSecrets(typeof(TestDatabase).Assembly)
             .AddEnvironmentVariables()
             .Build()
             .GetConnectionString("PasswordKeeperTest")
         ?? throw new InvalidOperationException(
             "The test database is missing. Run \"setup.ps1 -Test\" or \"setup.sh --test\" in the server folder.");
+        // The tests delete all users
+        return new NpgsqlConnectionStringBuilder(connectionString).Database!.EndsWith("_test", StringComparison.Ordinal)
+            ? connectionString
+            : throw new InvalidOperationException("The name of the test database must end with \"_test\".");
+    }
 
     /// <summary>
     /// Creates a context for the test database.

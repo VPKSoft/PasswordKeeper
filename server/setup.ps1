@@ -10,12 +10,17 @@ users, so restart the server afterwards.
 psql asks for the password of the PostgreSQL superuser, unless it is in pgpass.conf or PGPASSWORD.
 .PARAMETER Docker
 Creates the passwords and starts everything with Docker Compose instead.
+.PARAMETER Domain
+With Docker, also accepts encrypted connections (HTTPS) from other computers to this address, such as
+passwords.example.com. The address is remembered for the next time.
 .PARAMETER Test
 Also creates the database for the automatic tests.
 #>
 [CmdletBinding()]
 param(
     [switch]$Docker,
+    [ValidatePattern('^[A-Za-z0-9.-]+$')]
+    [string]$Domain,
     [switch]$Test,
     [string]$HostName = 'localhost',
     [int]$Port = 5432,
@@ -82,6 +87,8 @@ function Get-ConnectionString([string]$name, [string]$password) {
     "Host=$HostName;Port=$Port;Database=$name;Username=password_keeper_app;Password=$password"
 }
 
+if ($Domain -and -not $Docker) { throw 'Use -Domain together with -Docker.' }
+
 if ($Docker) {
     $secrets = Join-Path $PSScriptRoot 'secrets'
     # The database keeps the passwords it was created with, so existing ones are not replaced
@@ -98,10 +105,17 @@ if ($Docker) {
             [IO.File]::WriteAllText((Join-Path $secrets $name), $files[$name])
         }
     }
+    if ($Domain) {
+        # Docker Compose reads this file by itself
+        [IO.File]::WriteAllText((Join-Path $PSScriptRoot '.env'),
+            "COMPOSE_PROFILES=https`nPASSWORD_KEEPER_DOMAIN=$Domain`n")
+    }
     docker compose --project-directory $PSScriptRoot up --detach --build
     Assert-Success 'Docker Compose'
     $serverPort = if ($env:PASSWORD_KEEPER_PORT) { $env:PASSWORD_KEEPER_PORT } else { 8080 }
     Write-Host "The server is running at http://localhost:$serverPort"
+    if ($Domain) { Write-Host "Other computers can use https://$Domain" }
+    Write-Host 'The code for creating the admin account is in the log: docker compose logs server'
     return
 }
 

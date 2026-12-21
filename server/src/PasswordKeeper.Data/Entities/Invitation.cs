@@ -15,5 +15,7 @@ public partial class Invitation
 
     public DateTime? UsedAt { get; set; }
 
+    public bool GrantsAdmin { get; set; }
+
     public virtual User User { get; set; } = null!;
 }

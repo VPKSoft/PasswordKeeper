@@ -42,7 +42,9 @@ The app itself has no unit tests, in Rust or TypeScript. Its only tests are Webd
 **Server (not used by the app yet).** `docs/server-migration-plan.md` has the design and phases. It must never receive passwords, keys or readable password data.
 - The schema changes only through Flyway migrations in `server/database/migrations`; there are no EF Core migrations. Never edit a released migration. A new table needs its own `GRANT` to `password_keeper_app`.
 - `Context/` and `Entities/` in `PasswordKeeper.Data` are generated, and CI fails if they differ from the migrations. Put additions in `partial` classes in another folder.
-- Tests use the real test database as the server's own limited database user, inside transactions that are rolled back.
+- Accounts: tokens and sign-in keys are random 256-bit values, stored only as SHA-256 hashes; the slow Argon2id runs in the app. The admin has no vault, so its key fields are always null. Add an audit event to each change, with no keys, tokens or typed text in it.
+- Every endpoint needs signing in by default and must be listed with its audience in `AccessTests.cs`.
+- Tests use the real test database as the server's own limited database user, and delete all its users. Tests that use it belong to the `DatabaseCollection`, which runs them one at a time.
 - Flyway's version is in both `flyway-downloads.txt` and `compose.yaml`; `dotnet-ef` must match the EF Core packages.
 
 **Data model** (`src/types/PasswordEntry.ts`, `src/misc/DataUtils.ts`, `src/utilities/app/Files.ts`):

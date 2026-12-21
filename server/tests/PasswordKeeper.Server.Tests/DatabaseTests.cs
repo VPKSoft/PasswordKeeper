@@ -32,6 +32,7 @@ namespace PasswordKeeper.Server.Tests;
 /// <summary>
 /// Tests the rules that the database itself enforces, and what the server's database user may do.
 /// </summary>
+[Collection(DatabaseCollection.Name)]
 public class DatabaseTests
 {
     private const short AdminRole = 1;
@@ -64,7 +65,7 @@ public class DatabaseTests
         await using var context = TestDatabase.CreateContext();
         var tables = context.Model.GetEntityTypes().Select(type => type.GetSchemaQualifiedTableName()).ToList();
 
-        Assert.Equal(17, tables.Count);
+        Assert.Equal(18, tables.Count);
         foreach (var table in tables)
         {
 #pragma warning disable EF1002 // The names come from the model
@@ -91,6 +92,7 @@ public class DatabaseTests
     [Fact]
     public async Task Only_one_admin_is_allowed()
     {
+        await TestServer.DeleteUsersAsync();
         await using var context = TestDatabase.CreateContext();
         await using var transaction = await TestDatabase.BeginDiscardedAsync(context);
         context.Users.Add(CreateUser("first", AdminRole));
@@ -133,6 +135,8 @@ public class DatabaseTests
     [InlineData("TRUNCATE password_keeper.audit_log")]
     [InlineData("INSERT INTO password_keeper.roles (id, role_name) VALUES (4, 'superuser')")]
     [InlineData("UPDATE password_keeper.roles SET role_name = 'member' WHERE id = 1")]
+    [InlineData("UPDATE password_keeper.server_secrets SET secret_value = ''")]
+    [InlineData("DELETE FROM password_keeper.server_secrets")]
     [InlineData("ALTER TABLE password_keeper.users DROP COLUMN status")]
     [InlineData("CREATE TABLE password_keeper.extra (id INTEGER)")]
     [InlineData("CREATE TABLE public.extra (id INTEGER)")]

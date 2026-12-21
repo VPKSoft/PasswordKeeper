@@ -1,6 +1,6 @@
 # Server migration plan
 
-Status: **phases 1 and 2 are implemented**: the encryption library in [`src-tauri/crates/vault-crypto`](../src-tauri/crates/vault-crypto/README.md), and the database and server base in [`server`](../server/README.md). The app doesn't use them yet. The choices still open are in [Decisions to confirm](#decisions-to-confirm).
+Status: **phases 1 and 2 are implemented**: the encryption library in [`src-tauri/crates/vault-crypto`](../src-tauri/crates/vault-crypto/README.md), and the database and server base in [`server`](../server/README.md). **The server side of phase 3, accounts, is implemented too**; its app side is next. The app doesn't use the server yet. The choices still open are in [Decisions to confirm](#decisions-to-confirm).
 
 ## Goal
 
@@ -56,7 +56,7 @@ User and group names must stay readable, or the admin couldn't manage them. The 
 ./server/setup.sh --docker
 ```
 
-On Windows the command is `./server/setup.ps1 -Docker`. It creates random database passwords and starts the three services of `compose.yaml`: `db` (PostgreSQL), `flyway` (updates the tables, then exits) and `server` (starts after Flyway succeeds). The database port is not opened outside the Docker network. The server port is open only to the same computer until encrypted connections are added in phase 3.
+On Windows the command is `./server/setup.ps1 -Docker`. It creates random database passwords and starts the three services of `compose.yaml`: `db` (PostgreSQL), `flyway` (updates the tables, then exits) and `server` (starts after Flyway succeeds). The database port is not opened outside the Docker network. The server port is open only to the same computer. With `--domain`, a fourth service, Caddy, accepts encrypted connections from others and gets the certificate by itself.
 
 **Without Docker (Windows, development):**
 
@@ -68,7 +68,7 @@ winget install Microsoft.DotNet.SDK.10
 
 `setup.ps1` creates the database and its users, downloads Flyway if it isn't installed, runs it and stores the connection string outside the repository. `setup.sh` does the same on Linux and macOS.
 
-From phase 3, the server writes a one-time code to its log on first start. The code is used to create the admin account.
+When there is no admin, the server writes a one-time code to its log on each start. The code is used to create the admin account.
 
 ## Encryption
 
@@ -110,7 +110,7 @@ flowchart TD
 ```
 
 - **Account key:** a random 256-bit key created on the user's first device. It is needed with the master password when signing in on a new device. If the database is stolen, weak master passwords can't be guessed without it.
-- **Sign-in key:** proves the user knows the password. The server stores only an Argon2id hash of it, and it can't be used to decrypt anything.
+- **Sign-in key:** proves the user knows the password. The server stores only a SHA-256 hash of it, and it can't be used to decrypt anything. A slow hash would add nothing, because the key can't be guessed without the random account key, and the app has already run Argon2id on the password.
 - **User key:** random. Changing the master password only wraps this key again, so the entries don't need to be encrypted again.
 - **Recovery key:** shown once, to be printed or saved. It unlocks the user key if the master password or the account key is lost. A separate sign-in key is derived from it, so recovery works without the password.
 
@@ -136,7 +136,8 @@ A group has its own key pair, and its private key is encrypted separately for ea
 | `manager` | Create groups and shared directories, in addition to everything a member can do |
 | `member` | Keep personal directories and use the directories shared with them |
 
-- There is exactly one admin, enforced by the database. The role can be transferred.
+- There is exactly one admin, enforced by the database. To transfer the role, the admin invites the next one, whose account replaces the current admin's when the invitation is accepted.
+- User names contain only basic letters, numbers and `._@-`, because many other letters look the same and could be used to pose as someone else. Display names can contain anything.
 - The admin account can't hold password data or receive shares. An admin who also needs passwords uses a separate member account.
 - When the admin adds someone to a group, the membership shows as *waiting* until a group manager's app has shared the group key.
 
@@ -160,6 +161,7 @@ Each shared directory should have at least two people with `manage`. If the only
 | `vault_directories`, `directory_permissions`, `directory_key_shares` | Directories, permissions and encrypted directory keys |
 | `entries`, `entry_revisions`, `user_settings` | Encrypted data |
 | `audit_log` | Who did what and when, never password data |
+| `server_secrets` | Random values the server creates for itself |
 
 The tables are created in [`V1__create_schema.sql`](../server/database/migrations/V1__create_schema.sql), and the permissions of the server's database user in [`V2__grant_permissions.sql`](../server/database/migrations/V2__grant_permissions.sql).
 
@@ -226,17 +228,17 @@ HTTPS and JSON, with encrypted values as Base64. The OpenAPI description is gene
 
 | Area | Endpoints |
 | --- | --- |
-| Sign-in | `POST /api/auth/prelogin`, `/login`, `/refresh`, `/logout`; `POST /api/auth/password`, `/recover` |
-| Setup | `POST /api/setup/admin`, `POST /api/invitations/accept` |
-| Own account | `GET` and `PUT /api/me/keys`, `/api/me/settings`; `GET` and `DELETE /api/me/sessions` |
-| Admin | `/api/admin/users`, `/api/admin/groups`, `/api/admin/audit-log` |
+| Sign-in | `POST /api/auth/prelogin`, `/login`, `/refresh`, `/logout`; `POST /api/auth/password`, `/recover/open`, `/recover` |
+| Setup | `GET /api/setup`, `POST /api/setup/admin`, `POST /api/invitations/open`, `/accept` |
+| Own account | `GET /api/me`; `GET` and `PUT /api/me/keys`, `/api/me/settings`; `GET` and `DELETE /api/me/sessions` |
+| Admin | `/api/admin/users`, `/api/admin/users/{id}/invitation`, `/api/admin/transfer`, `/api/admin/groups`, `/api/admin/audit-log` |
 | Groups | `/api/groups/{id}/members`, `/api/groups/{id}/keys` |
 | Directories | `/api/directories`, `/api/directories/{id}/permissions`, `/api/directories/{id}/keys` |
 | Entries | `/api/directories/{id}/entries`, `/api/entries/{id}`, `/api/entries/{id}/revisions` |
 | Synchronizing | `GET /api/sync?since=...` returns only what has changed |
 
-- Access tokens last 15 minutes and refresh tokens 30 days. Both are random values, stored only as hashes, and can be revoked at once.
-- Sign-in attempts are limited per user and per address, and can also require a 2FA code.
+- Access tokens last 15 minutes and refresh tokens 30 days. Both are random values, stored only as hashes, and can be revoked at once. Each refresh replaces both, and using an old refresh token again ends the session.
+- Sign-in attempts are limited per address, and per user from each address, so that no one can block another user from signing in. The account key already works as a second factor. A 2FA code can be added later; the table has a place for it.
 - `prelogin` returns believable settings for unknown user names too, so it doesn't reveal who has an account.
 - Logs never contain request bodies, tokens or keys.
 
@@ -275,11 +277,11 @@ The app imports a `.pkd` file after sign-in, on the user's own computer. The fil
 
 ```text
 server/
-  compose.yaml, Dockerfile
+  compose.yaml, Caddyfile, Dockerfile
   setup.ps1, setup.sh, scaffold.ps1, scaffold.sh
   database/
     .sqlfluff, flyway.toml, create_database.psql
-    migrations/V1__create_schema.sql, V2__grant_permissions.sql
+    migrations/V1__create_schema.sql, V2__..., V3__...
   src/
     PasswordKeeper.Server/     API, sign-in, permissions
     PasswordKeeper.Data/       Scaffolded entities and partial classes
@@ -297,7 +299,7 @@ Each phase ends with something that works and is merged on its own. The current 
    *Done when* fixed test values pass, and changed, swapped or replayed data is rejected.
 2. **Database and server base.** Compose file, setup scripts, Flyway, SQLFluff, scaffolding and CI.
    *Done when* a clean computer has a running server after the installation steps above.
-3. **Accounts.** Encrypted connections (TLS), first-time setup, invitations, sign-in, sessions, roles, audit log and the admin view.
+3. **Accounts.** Encrypted connections (TLS), first-time setup, invitations, sign-in, sessions, roles, audit log and the admin view. Done in two parts: the server, then the app.
    *Done when* the admin can manage users, and tests show that the admin gets no encrypted data from any endpoint.
 4. **Personal data.** Directories, entries, revisions, synchronizing, offline reading and `.pkd` import and export.
    *Done when* an imported file matches the original on two devices.

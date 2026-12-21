@@ -8,6 +8,9 @@
 #                        restart the server afterwards.
 #   ./setup.sh --test    Also creates the database for the automatic tests.
 #   ./setup.sh --docker  Creates the passwords and starts everything with Docker Compose instead.
+#   ./setup.sh --docker --domain passwords.example.com
+#                        Also accepts encrypted connections (HTTPS) from other computers to that
+#                        address. The address is remembered for the next time.
 #
 # PGHOST, PGPORT, PGUSER and PGPASSWORD can be used to choose the PostgreSQL server and superuser.
 set -euo pipefail
@@ -18,14 +21,22 @@ host="${PGHOST:-localhost}"
 port="${PGPORT:-5432}"
 use_docker=false
 use_test=false
+domain=
 
-for argument in "$@"; do
-    case "$argument" in
+while [ $# -gt 0 ]; do
+    case "$1" in
         --docker) use_docker=true ;;
         --test) use_test=true ;;
-        *) echo "Unknown option: $argument" >&2; exit 2 ;;
+        --domain) domain="${2:-}"; shift ;;
+        *) echo "Unknown option: $1" >&2; exit 2 ;;
     esac
+    shift || { echo "--domain needs an address." >&2; exit 2; }
 done
+
+if [ -n "$domain" ] && { ! $use_docker || ! [[ "$domain" =~ ^[A-Za-z0-9.-]+$ ]]; }; then
+    echo "Use --domain together with --docker, and give only the name, such as passwords.example.com." >&2
+    exit 2
+fi
 
 # Only letters and numbers, so the password needs no quoting anywhere
 new_password() { od -An -N32 -tx1 /dev/urandom | tr -d ' \n'; }
@@ -93,8 +104,14 @@ if $use_docker; then
                 > "$secrets/app_connection_string"
         )
     fi
+    if [ -n "$domain" ]; then
+        # Docker Compose reads this file by itself
+        printf 'COMPOSE_PROFILES=https\nPASSWORD_KEEPER_DOMAIN=%s\n' "$domain" > "$root/.env"
+    fi
     docker compose --project-directory "$root" up --detach --build
     echo "The server is running at http://localhost:${PASSWORD_KEEPER_PORT:-8080}"
+    if [ -n "$domain" ]; then echo "Other computers can use https://$domain"; fi
+    echo "The code for creating the admin account is in the log: docker compose logs server"
     exit 0
 fi
 

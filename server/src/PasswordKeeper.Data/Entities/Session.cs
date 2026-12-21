@@ -23,5 +23,7 @@ public partial class Session
 
     public DateTime? RevokedAt { get; set; }
 
+    public byte[]? PreviousRefreshTokenHash { get; set; }
+
     public virtual User User { get; set; } = null!;
 }

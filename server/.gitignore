@@ -5,3 +5,5 @@ TestResults/
 secrets/
 # Flyway downloaded by the setup scripts
 .tools/
+# The address chosen in the Docker setup
+.env
