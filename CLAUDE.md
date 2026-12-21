@@ -1,0 +1,61 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+PasswordKeeper is a cross-platform desktop password manager: a Tauri 2 app with a Rust backend (`src-tauri/`) and a React 19 / TypeScript / Ant Design frontend (`src/`), built with Vite. Data is stored in a single encrypted `.pkd` file.
+
+## Commands
+
+Run from the repository root unless noted. The package manager is npm.
+
+- First-time setup: `./init.ps1` (Windows) or `./init.sh` (Linux/macOS)
+- Run the app in development: `npm run tauri dev`. This starts Vite on fixed port 1420. `npm run dev` alone serves only the frontend, which needs the Tauri runtime to work.
+- Type-check and build the frontend: `npm run build`
+- Lint and format check (Biome, `src/**/*.{ts,tsx}` only): `npm run lint`; auto-fix: `npm run lint-fix`
+- Check only the Rust code: `cargo check --manifest-path src-tauri/Cargo.toml`
+- Release binary without installers: `npm run test-release`; with installers: `npm run release` (updater artifacts need `TAURI_SIGNING_PRIVATE_KEY`)
+
+There are no unit tests, in Rust or TypeScript. The only tests are WebdriverIO E2E tests in `webdriver/webdriverio`, which run against the release binary:
+
+- Everything, including installing `tauri-driver` and building the release binary: `npm i`, then `./run_e2e.ps1` or `./run_e2e.sh` from `webdriver/webdriverio`. Windows needs Microsoft Edge WebDriver on the path, Linux needs `webkit2gtk-driver`, and macOS is not supported.
+- One spec, with the binary already built: `npx wdio run wdio.conf.ts --spec test/specs/main_initial.e2e.ts`
+
+`PasswordKeeper-help/` is a separate Docusaurus site with its own `package.json` (`npm start`, `npm run build`). Pushes to `develop` that touch it deploy to GitHub Pages.
+
+## Architecture
+
+**Rust/TypeScript boundary.** All Tauri commands are in `src-tauri/src/lib.rs` and delegate to `encryption.rs`, `config.rs`, `auth2fa.rs` and `fonts.rs`. A new command must be added to `generate_handler!`; a new Tauri plugin needs both a `.plugin(...)` registration in `run()` and permissions in `src-tauri/capabilities/`. Commands generally report failure in their return value (a `bool`, or a struct with an `error`/`success` flag) rather than by rejecting. Result types are mirrored by hand in TypeScript, e.g. `AppConfig` in `config.rs` and `Settings` in `src/utilities/app/Settings.ts`, which both use snake_case fields.
+
+**Encrypted file.** The backend treats file contents as an opaque JSON string; the data model lives entirely in the frontend. The layout on disk is salt (32 bytes), nonce (12), little-endian u64 length, then AES-256-GCM-SIV ciphertext, with the key derived by Argon2id. The format has no version header, so changing the layout or `argon2_config()` makes existing files unreadable.
+
+**Data model** (`src/types/PasswordEntry.ts`, `src/misc/DataUtils.ts`, `src/utilities/app/Files.ts`):
+- Entries and categories are both `DataEntry` items in one flat array. Categories have `parentId === -1`; entries point at their category's `id`.
+- `tags` is a `|`-separated string, and the first tag determines an entry's category. `updateDataSource` and `deleteEntryOrCategory` keep `parentId` in sync and create missing categories, so change data through them.
+- Uncategorized entries belong to the special category with id `generalId` (-1000) and name `#NO_CATEGORY#`, which cannot be deleted.
+- `loadFile` migrates older data: a bare array, then an unversioned `FileData`, then `version: 1`. Keep these paths working when changing the model.
+
+**App state.** `src/App.tsx` owns nearly all state (data source, tags, current file, dirty flag, lock state, popup visibility) and passes it down as props; the only context is `AntdThemeContext`. Closing a file resets state by reloading the window.
+
+**Security behavior** that changes should preserve:
+- `lockView` clears the selected entry, search and popups after the inactivity timeout. A new popup that shows sensitive data must be closed there too.
+- Copied values are cleared from the clipboard after 15 seconds, if the clipboard still holds them. Copies made from code (not a user copy event) must call `clipboardNotifyOther()` to trigger this.
+- The file password is kept in `react-secure-storage` so the file can be saved without asking again. Finish every file-close path through `reloadAsClosed` in `App.tsx`, which clears it, and exit the app through `exitApp`, not `exit(0)` directly. Window closing is handled only in the `onCloseRequested` listener in `App.tsx`, which asks about unsaved changes and then clears the password; UI that closes the window should just call `appWindow.close()`.
+- HTML notes are sanitized with DOMPurify before rendering.
+
+**Settings** are stored in `config.json` in the app config directory, but `loadSettings` prefers the copy cached in `localStorage`. Hand edits to `config.json` are therefore ignored until that cache is cleared.
+
+**Components.** `src/components/reusable` holds generic components, `software` holds PasswordKeeper-specific ones, and `app` holds the window title, menu and toolbar.
+
+**Localization.** Use `useLocalize("<namespace>")` from `src/I18n.ts` for UI strings. They live in `src/localization/<en|fi>/<namespace>/localization.json`; a new namespace or locale must also be registered in `I18n.ts`. Translations are managed in Crowdin.
+
+## Conventions
+
+- TypeScript file names must be PascalCase, including hooks (`UseTimeout.ts`); Biome enforces this.
+- Import React as `import * as React from "react"`. The `jsx: "react"` setting requires `React` in scope.
+- Components are typically wrapped in styled-components, take `CommonProps`, set `className={classNames(Component.name, className)}`, and export the styled version.
+- Source files start with the MIT license header, and types, props and functions have doc comments. Templates are in `.vscode/passwordKeeper.code-snippets`.
+- Biome requires LF line endings.
+
+## Releases
+
+Bump the version in `package.json`, `src-tauri/Cargo.toml` and `src-tauri/tauri.conf.json` together. Pushing to a `release/**` branch runs the release publishing workflow. The main development branch is `develop`.
