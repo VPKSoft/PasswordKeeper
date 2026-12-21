@@ -175,6 +175,25 @@ const App = ({ className }: AppProps) => {
         }
     }, [setTheme, setTimeoutEnabled, settings]);
 
+    // No file is open when the view loads. Clear a password possibly left behind by an exit that
+    // bypassed the application, e.g. an update installation or a crash.
+    React.useEffect(() => {
+        clearFilePassword();
+    }, [clearFilePassword]);
+
+    // Clear the stored file password and exit the application.
+    const exitApp = React.useCallback(() => {
+        clearFilePassword();
+        void exit(0);
+    }, [clearFilePassword]);
+
+    // Finish closing the file: clear the stored file password and reset the application state.
+    const reloadAsClosed = React.useCallback(() => {
+        clearFilePassword();
+        // Reloading the window will do the same as re-setting multiple state variables.
+        globalThis.location.reload();
+    }, [clearFilePassword]);
+
     // The file was requested to be closed. If the file has changes display a query popup
     // for to select the action what to do with the changes, otherwise just reload the view.
     const closeFile = React.useCallback(() => {
@@ -184,10 +203,8 @@ const App = ({ className }: AppProps) => {
             return;
         }
 
-        clearFilePassword();
-        // Reloading the window will do the same as re-setting multiple state variables.
-        globalThis.location.reload();
-    }, [clearFilePassword, fileChanged]);
+        reloadAsClosed();
+    }, [fileChanged, reloadAsClosed]);
 
     // Enable the time out hook if the view was unlocked.
     React.useEffect(() => {
@@ -224,9 +241,8 @@ const App = ({ className }: AppProps) => {
                         setCurrentFile(f.fileName);
                         setFileChanged(false);
                         if (fileCloseRequested) {
-                            // File was requested to be closed after saving,
-                            // reloading the window will do the same as re-setting multiple state variables.
-                            globalThis.location.reload();
+                            // File was requested to be closed after saving.
+                            reloadAsClosed();
                         }
                     } else {
                         // Something went wrong with the file save. Display the error message.
@@ -245,6 +261,7 @@ const App = ({ className }: AppProps) => {
         isNewFile,
         lm,
         notification,
+        reloadAsClosed,
         saveFileAsCallback,
     ]);
 
@@ -288,6 +305,9 @@ const App = ({ className }: AppProps) => {
             if (confirmed) {
                 // User did not confirm closing the window; let's prevent it.
                 event.preventDefault();
+            } else {
+                // The window is closing. The password can't be cleared any earlier as saving the file requires it.
+                clearFilePassword();
             }
         });
 
@@ -295,7 +315,7 @@ const App = ({ className }: AppProps) => {
         return () => {
             void unlisten.then(f => f());
         };
-    }, [fileSaveQueryAbortCloseCallback]);
+    }, [clearFilePassword, fileSaveQueryAbortCloseCallback]);
 
     // The entry editor popup was closed. Handle the possible changes.
     const onEditClose = React.useCallback(
@@ -349,9 +369,9 @@ const App = ({ className }: AppProps) => {
             notification("warning", lm("passwordFailLockWarning", undefined, { lockAfter: lockAfter }), 5);
         } else {
             // The count exceeded, exit the software.
-            void exit(0);
+            exitApp();
         }
-    }, [lm, notification, passwordFailedCount, settings]);
+    }, [exitApp, lm, notification, passwordFailedCount, settings]);
 
     // The file popup was closed. If the user accepted the popup.
     // Depending on the popup mode and user input either open an existing file or save new file.
@@ -386,6 +406,7 @@ const App = ({ className }: AppProps) => {
                     const data: FileData = {
                         entries: dataSource,
                         metaData: [dataTags],
+                        dataOptions: fileOptions,
                         version: 1,
                     };
                     void saveFile(data, password, fileName).then(f => {
@@ -397,9 +418,8 @@ const App = ({ className }: AppProps) => {
                             setFileChanged(false);
 
                             if (fileCloseRequested) {
-                                // File was requested to be closed after saving,
-                                // reloading the window will do the same as re-setting multiple state variables.
-                                globalThis.location.reload();
+                                // File was requested to be closed after saving.
+                                reloadAsClosed();
                             }
                         } else {
                             // Some error occurred saving the file, report the save failure.
@@ -414,10 +434,12 @@ const App = ({ className }: AppProps) => {
             dataSource,
             dataTags,
             fileCloseRequested,
+            fileOptions,
             filePopupMode,
             increaseFileLockFail,
             lm,
             notification,
+            reloadAsClosed,
             setFilePassword,
         ]
     );
@@ -429,10 +451,10 @@ const App = ({ className }: AppProps) => {
             if (!result) {
                 // If the exit is authorized or there are no changes to the current file,
                 // exit the application.
-                void exit(0);
+                exitApp();
             }
         });
-    }, [fileSaveQueryAbortCloseCallback]);
+    }, [exitApp, fileSaveQueryAbortCloseCallback]);
 
     // The delete item was selected either for a category or an entry.
     const deleteClick = React.useCallback(() => {
@@ -502,11 +524,11 @@ const App = ({ className }: AppProps) => {
                 setSaveChangedFileQueryVisible(false);
                 setFileCloseRequested(false);
             } else {
-                // Reloading the window will do the same as re-setting multiple state variables.
-                globalThis.location.reload();
+                // The changes were discarded.
+                reloadAsClosed();
             }
         },
-        [saveFileCallback]
+        [reloadAsClosed, saveFileCallback]
     );
 
     // Display the about popup.
@@ -656,7 +678,6 @@ const App = ({ className }: AppProps) => {
             {contextHolder}
             <StyledTitle //
                 title={title}
-                onClose={fileSaveQueryAbortCloseCallback}
                 onUserInteraction={resetTimeOut}
                 darkMode={previewDarkMode ?? settings.dark_mode ?? false}
             />
@@ -784,6 +805,7 @@ const App = ({ className }: AppProps) => {
                         verifyMode={false}
                         initialShowPassword={false}
                         onClose={queryUnlockPassword}
+                        onExitRequested={exitApp}
                         visible={lockPasswordQueryVisible}
                         disableCloseViaKeyboard={true}
                         darkMode={previewDarkMode ?? settings.dark_mode ?? false}

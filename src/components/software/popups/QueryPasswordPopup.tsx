@@ -24,7 +24,6 @@ SOFTWARE.
 
 import { faTriangleExclamation } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { exit } from "@tauri-apps/plugin-process";
 import { Button, type InputRef, Modal } from "antd";
 import classNames from "classnames";
 import * as React from "react";
@@ -57,6 +56,8 @@ type QueryPasswordPopupProps = {
      * @returns {void} void.
      */
     onClose: (userAccepted: boolean, password?: string) => void;
+    /** A callback when the user requested to exit the application from the popup. */
+    onExitRequested: () => void;
 } & CommonProps;
 
 /**
@@ -72,6 +73,7 @@ const QueryPasswordPopup = ({
     showCloseButton,
     disableCloseViaKeyboard = false,
     onClose,
+    onExitRequested,
 }: QueryPasswordPopupProps) => {
     const [password1, setPassword1] = React.useState("");
     const [password2, setPassword2] = React.useState("");
@@ -122,10 +124,6 @@ const QueryPasswordPopup = ({
     const onOkClick = React.useCallback(() => {
         onClose(true, password1);
     }, [onClose, password1]);
-
-    const forceCloseClick = React.useCallback(() => {
-        void exit(0);
-    }, []);
 
     // The Cancel button was clicked.
     const onCancelClick = React.useCallback(() => {
@@ -205,7 +203,7 @@ const QueryPasswordPopup = ({
                         {lu("cancel")}
                     </Button>
                     <Button //
-                        onClick={forceCloseClick}
+                        onClick={onExitRequested}
                         icon={<FontAwesomeIcon icon={faTriangleExclamation} />}
                     >
                         {lu("close", "Close")}

@@ -29,8 +29,6 @@ type WindowTitleProps = {
     colorConfigDark?: TitleColorConfig;
     /** The color configuration for light mode. */
     colorConfigLight?: TitleColorConfig;
-    /** Occurs when the close button of the title bar was clicked. */
-    onClose?: () => Promise<boolean> | boolean;
     /**
      * Occurs when user interaction occurs within the component. E.g. the mouse is moved.
      * This is for tracking the application idle status.
@@ -50,7 +48,6 @@ const WindowTitle = ({
     darkMode,
     colorConfigDark = titleColorConfigDark,
     colorConfigLight = titleColorConfigLight,
-    onClose,
     onUserInteraction,
 }: WindowTitleProps) => {
     const lu = useLocalize("ui");
@@ -63,16 +60,10 @@ const WindowTitle = ({
         void appWindow.toggleMaximize();
     }, []);
 
-    // Close the application if the onClose callback returned false.
+    // Request the window to close. The onCloseRequested event listener of the application decides whether to allow it.
     const closeClick = React.useCallback(() => {
-        if (onClose) {
-            void Promise.resolve(onClose()).then(result => {
-                if (!result) {
-                    void appWindow.close();
-                }
-            });
-        }
-    }, [onClose]);
+        void appWindow.close();
+    }, []);
 
     // Memoize the display title.
     const displayTitle = React.useMemo(() => {
