@@ -237,3 +237,83 @@ pub struct AuditEvent {
     /// More information as JSON.
     pub details: String,
 }
+
+#[derive(Deserialize)]
+pub(crate) struct SealedSettings {
+    pub(crate) revision: u64,
+    pub(crate) content: Option<Bytes>,
+}
+
+/// The opened vault, or the part of it that has changed.
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct VaultContents {
+    /// All directories, also those that haven't changed.
+    pub directories: Vec<OpenedDirectory>,
+    pub entries: Vec<OpenedEntry>,
+    /// The IDs of the entries that no longer exist.
+    pub removed: Vec<String>,
+}
+
+/// A directory. The app decides what the properties contain.
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OpenedDirectory {
+    pub id: String,
+    pub revision: u64,
+    /// Missing if the data has been damaged or changed by someone else.
+    pub properties: Option<String>,
+}
+
+/// An entry. The app decides what the content is.
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OpenedEntry {
+    pub id: String,
+    pub directory_id: String,
+    pub revision: u64,
+    /// Missing if the data has been damaged or changed by someone else.
+    pub content: Option<String>,
+    pub created_at: String,
+    /// When this revision was saved.
+    pub saved_at: String,
+    pub deleted_at: Option<String>,
+}
+
+/// The entries to save and delete. Moving an entry means saving a new one and deleting the old one.
+#[derive(Clone, Default, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct EntryChanges {
+    pub saved: Vec<EntryToSave>,
+    pub deleted: Vec<EntryToDelete>,
+}
+
+/// An entry to save.
+#[derive(Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct EntryToSave {
+    /// If missing, a new entry gets a new ID.
+    pub id: Option<String>,
+    pub directory_id: String,
+    /// The revision the user has changed, or 0 for a new entry.
+    pub revision: u64,
+    pub content: String,
+}
+
+/// An entry to delete.
+#[derive(Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct EntryToDelete {
+    pub id: String,
+    /// The latest revision the user has seen.
+    pub revision: u64,
+}
+
+/// The settings of the user, which are the same on all devices.
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UserSettings {
+    /// 0 if nothing has been saved yet.
+    pub revision: u64,
+    pub content: Option<String>,
+}

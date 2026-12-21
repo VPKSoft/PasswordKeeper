@@ -23,9 +23,11 @@ SOFTWARE.
 */
 
 using System.Collections.Concurrent;
+using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Security.Cryptography;
+using System.Text.Json;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
@@ -90,6 +92,7 @@ public sealed class TestServer : WebApplicationFactory<Program>
     {
         await using var context = TestDatabase.CreateContext();
         await context.UserGroups.ExecuteDeleteAsync(Cancellation);
+        await context.VaultDirectories.ExecuteDeleteAsync(Cancellation);
         await context.Users.ExecuteDeleteAsync(Cancellation);
     }
 
@@ -126,6 +129,16 @@ public sealed class TestServer : WebApplicationFactory<Program>
         Assert.True(response.IsSuccessStatusCode,
             $"{path}: {response.StatusCode} {await response.Content.ReadAsStringAsync(Cancellation)}");
         return (await response.Content.ReadFromJsonAsync<T>(Cancellation))!;
+    }
+
+    /// <summary>
+    /// Checks that a request failed for the right reason.
+    /// </summary>
+    public static async Task AssertProblemAsync(HttpResponseMessage response, HttpStatusCode status, string code)
+    {
+        var text = await response.Content.ReadAsStringAsync(Cancellation);
+        Assert.True(response.StatusCode == status, $"{response.StatusCode}: {text}");
+        Assert.Equal(code, JsonDocument.Parse(text).RootElement.GetProperty("code").GetString());
     }
 
     private sealed class QueueLoggerProvider(ConcurrentQueue<string> log) : ILoggerProvider, ILogger

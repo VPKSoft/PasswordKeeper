@@ -23,6 +23,8 @@ public partial class VaultDirectory
 
     public DateTime UpdatedAt { get; set; }
 
+    public long ChangeNumber { get; set; }
+
     public virtual ICollection<DirectoryKeyShare> DirectoryKeyShares { get; set; } = new List<DirectoryKeyShare>();
 
     public virtual ICollection<DirectoryPermission> DirectoryPermissions { get; set; } = new List<DirectoryPermission>();

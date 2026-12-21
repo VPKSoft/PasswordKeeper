@@ -25,6 +25,7 @@ SOFTWARE.
 use crate::{
     account_keys::AccountKeyStore,
     api::Api,
+    data::SyncedData,
     error::codes,
     keys::{self, PasswordCheck, Vault},
     models::*,
@@ -36,6 +37,8 @@ use serde_json::json;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use vault_crypto::{AccountKey, DerivedKeys, RecoveryKey, UserKey};
 use zeroize::Zeroizing;
+
+mod vault;
 
 /// The shortest accepted new master password, in characters.
 pub const MIN_PASSWORD_LEN: usize = 12;
@@ -59,6 +62,10 @@ struct Session {
     account_key: AccountKey,
     is_account_key_saved: bool,
     secrets: Mutex<Secrets>,
+    /// Still encrypted, so locking doesn't erase it.
+    data: Mutex<SyncedData>,
+    /// Held while synchronizing.
+    sync: tokio::sync::Mutex<()>,
 }
 
 struct Secrets {
@@ -453,6 +460,8 @@ impl ServerClient {
                 account_key: login.account_key,
                 is_account_key_saved,
                 secrets: Mutex::new(secrets),
+                data: Mutex::default(),
+                sync: tokio::sync::Mutex::default(),
             }));
         }
         self.status()

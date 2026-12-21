@@ -74,6 +74,18 @@ public static class ApiProblem
     public static ProblemHttpResult SessionNotFound() =>
         Create(StatusCodes.Status404NotFound, "session_not_found", "There is no such session.");
 
+    public static ProblemHttpResult DirectoryNotFound() =>
+        Create(StatusCodes.Status404NotFound, "directory_not_found", "There is no such directory.");
+
+    public static ProblemHttpResult EntryNotFound() =>
+        Create(StatusCodes.Status404NotFound, "entry_not_found", "There is no such entry.");
+
+    public static ProblemHttpResult RevisionConflict() =>
+        Create(StatusCodes.Status409Conflict, "revision_conflict", "The data has changed. Synchronize first.");
+
+    public static ProblemHttpResult KeysChanged() =>
+        Create(StatusCodes.Status409Conflict, "keys_changed", "The keys have changed. Synchronize first.");
+
     public static ProblemHttpResult HttpsRequired() =>
         Create(StatusCodes.Status400BadRequest, "https_required", "Use an encrypted connection (HTTPS).");
 

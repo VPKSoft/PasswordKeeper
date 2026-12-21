@@ -33,6 +33,7 @@ using PasswordKeeper.Data.Context;
 using PasswordKeeper.Server.Accounts;
 using PasswordKeeper.Server.Endpoints;
 using PasswordKeeper.Server.Security;
+using PasswordKeeper.Server.Vaults;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -69,6 +70,7 @@ builder.Services.AddSingleton<SetupCode>();
 builder.Services.AddSingleton<PreloginDecoy>();
 builder.Services.AddSingleton<SignInLimiter>();
 builder.Services.Configure<SignInLimits>(builder.Configuration.GetSection("SignInLimits"));
+builder.Services.Configure<VaultHistory>(builder.Configuration.GetSection("VaultHistory"));
 builder.Services.AddScoped<SessionService>();
 builder.Services.AddHostedService<AccountMaintenance>();
 
@@ -128,5 +130,7 @@ api.MapJoinEndpoints();
 api.MapAuthEndpoints();
 api.MapMeEndpoints();
 api.MapAdminEndpoints();
+api.MapDirectoryEndpoints();
+api.MapEntryEndpoints();
 
 app.Run();

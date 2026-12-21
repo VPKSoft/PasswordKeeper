@@ -24,7 +24,6 @@ SOFTWARE.
 
 using System.Net;
 using System.Net.Http.Json;
-using System.Text.Json;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.EntityFrameworkCore;
 using PasswordKeeper.Data.Entities;
@@ -43,12 +42,8 @@ public class AccountTests(TestServer server)
     private static Task<HttpResponseMessage> PostAsync(HttpClient client, string path, object body) =>
         client.PostAsJsonAsync(path, body, Cancellation);
 
-    private static async Task AssertProblemAsync(HttpResponseMessage response, HttpStatusCode status, string code)
-    {
-        var text = await response.Content.ReadAsStringAsync(Cancellation);
-        Assert.True(response.StatusCode == status, $"{response.StatusCode}: {text}");
-        Assert.Equal(code, JsonDocument.Parse(text).RootElement.GetProperty("code").GetString());
-    }
+    private static Task AssertProblemAsync(HttpResponseMessage response, HttpStatusCode status, string code) =>
+        TestServer.AssertProblemAsync(response, status, code);
 
     private static async Task<bool> IsSignedInAsync(HttpClient client) =>
         (await client.GetAsync("/api/me", Cancellation)).StatusCode == HttpStatusCode.OK;
