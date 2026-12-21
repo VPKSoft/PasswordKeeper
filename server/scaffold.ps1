@@ -26,7 +26,7 @@ try {
     Get-ChildItem src/PasswordKeeper.Data/Entities -Filter *.cs |
         Where-Object { $_.LastWriteTime -lt $started } | Remove-Item
 
-    # EF Core uses the line endings of the operating system, but the repository uses LF
+    # EF Core adds a byte order mark, and on Windows CRLF line endings, but the repository uses neither
     foreach ($file in Get-ChildItem src/PasswordKeeper.Data/Context, src/PasswordKeeper.Data/Entities -Filter *.cs) {
         $text = [IO.File]::ReadAllText($file.FullName).Replace("`r`n", "`n")
         [IO.File]::WriteAllText($file.FullName, $text)

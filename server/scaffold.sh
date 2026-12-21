@@ -19,3 +19,7 @@ ASPNETCORE_ENVIRONMENT=Development dotnet ef dbcontext scaffold \
 
 # Files that were not written again belong to tables that no longer exist
 find src/PasswordKeeper.Data/Entities -name '*.cs' ! -newer "$started" -delete
+
+# EF Core adds a byte order mark, and on Windows CRLF line endings, but the repository uses neither
+perl -pi -e 's/^\xEF\xBB\xBF// if $. == 1; s/\r$//; close ARGV if eof' \
+    src/PasswordKeeper.Data/Context/*.cs src/PasswordKeeper.Data/Entities/*.cs
