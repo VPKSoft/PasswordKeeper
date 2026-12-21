@@ -29,7 +29,7 @@
 		"antd": "^5.24.6",
 		"classnames": "^2.5.1",
 		"dompurify": "^3.2.5",
-		"gauth-decode": "^0.1.1",
+		"gauth-decode": "^0.2.0",
 		"html-react-parser": "^5.2.3",
 		"html5-qrcode": "^2.3.8",
 		"i18next": "^24.2.3",
