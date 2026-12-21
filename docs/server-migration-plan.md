@@ -1,6 +1,6 @@
 # Server migration plan
 
-Status: **draft, nothing is implemented yet.** The choices to confirm before work starts are in [Decisions to confirm](#decisions-to-confirm).
+Status: **phase 1, the encryption library, is implemented** in [`src-tauri/crates/vault-crypto`](../src-tauri/crates/vault-crypto/README.md). The app doesn't use it yet. The choices still open are in [Decisions to confirm](#decisions-to-confirm).
 
 ## Goal
 
@@ -123,7 +123,7 @@ The app refuses Argon2id settings below a built-in minimum, so a compromised ser
 
 A group has its own key pair, and its private key is encrypted separately for each member. Adding a member to a group therefore takes one operation, no matter how many directories the group uses.
 
-**Removing access:** the app creates a new directory key, shares it with those who remain and uses it for all later saves. When someone leaves a group, the group also gets a new key pair, and the same is done for every directory the group uses. The remaining entries are encrypted again in the background. This can't undo what the person has already seen, so the app lists the passwords that should be changed.
+**Removing access:** the app creates a new directory key, shares it with those who remain, signs their permissions again and uses it for all later saves. When someone leaves a group, the group also gets a new key pair, and the same is done for every directory the group uses. The remaining entries are encrypted again in the background. This can't undo what the person has already seen, so the app lists the passwords that should be changed.
 
 **Fake public keys:** a compromised server could hand out its own public key instead of the recipient's. The app remembers each key it has seen and warns if one changes. Users can also compare a short fingerprint with each other before sharing.
 
@@ -131,7 +131,7 @@ A group has its own key pair, and its private key is encrypted separately for ea
 
 | Role | Can do |
 | --- | --- |
-| `admin` | Invite, disable and delete users, assign roles, create groups, view the audit log. Has no password data of its own |
+| `admin` | Invite and disable users, delete those whose signatures aren't in use, assign roles, create groups, view the audit log. Has no password data of its own |
 | `manager` | Create groups and shared directories, in addition to everything a member can do |
 | `member` | Keep personal directories and use the directories shared with them |
 
@@ -148,6 +148,7 @@ Each shared directory should have at least two people with `manage`. If the only
 - Flyway runs as `password_keeper_owner`, which owns the tables. The server uses `password_keeper_app`, which can only read and change rows. For `audit_log` it can only add and read rows.
 - Primary keys are UUIDv7. They are created in time order, which keeps indexes efficient.
 - Each entry has a revision number. If two people edit the same entry, the second save is refused and the app shows both versions.
+- Signed rows refer to the exact key that signed them (`signed_by_key_id`), as a user's keys can change. A user whose signatures are still in use can therefore be disabled, but not deleted.
 - Earlier versions of an entry are kept in `entry_revisions`, the latest 20 by default.
 
 | Tables | Contents |
@@ -326,11 +327,11 @@ GitHub Actions is currently turned off for this repository. It must be turned on
 
 ## Decisions to confirm
 
-The plan assumes the first option in each.
+The plan assumes the first option in each that is still open.
 
 1. **Database:** PostgreSQL, or SQLite for no installation at all but fewer simultaneous users?
-2. **Account key:** required in addition to the master password, or only the password? The first is clearly safer, but adds a step on each new device.
-3. **Admin account:** management only, or also with its own passwords?
+2. **Account key:** required in addition to the master password. *Confirmed when phase 1 started.*
+3. **Admin account:** management only. *Confirmed when phase 1 started.*
 4. **Offline use:** read only, or also editing? Editing needs merging of changes and is much more work.
 5. **File mode:** removed in phase 6 and kept only for import and export, or kept as an alternative to the server?
 6. **.NET version:** 10 (long-term support), or 11?
@@ -416,7 +417,7 @@ CREATE TABLE group_keys (
     group_id UUID NOT NULL REFERENCES user_groups (id) ON DELETE CASCADE,
     key_version INTEGER NOT NULL,
     kem_public_key BYTEA NOT NULL,
-    created_by UUID NOT NULL REFERENCES users (id),
+    signed_by_key_id UUID NOT NULL REFERENCES user_keys (id),
     signature BYTEA NOT NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     UNIQUE (group_id, key_version)
@@ -427,7 +428,7 @@ CREATE TABLE group_key_shares (
     group_key_id UUID NOT NULL REFERENCES group_keys (id) ON DELETE CASCADE,
     user_key_id UUID NOT NULL REFERENCES user_keys (id) ON DELETE CASCADE,
     wrapped_private_key BYTEA NOT NULL,
-    granted_by UUID NOT NULL REFERENCES users (id),
+    signed_by_key_id UUID NOT NULL REFERENCES user_keys (id),
     signature BYTEA NOT NULL,
     PRIMARY KEY (group_key_id, user_key_id)
 );
@@ -438,6 +439,8 @@ CREATE TABLE vault_directories (
     owner_user_id UUID REFERENCES users (id) ON DELETE CASCADE,
     current_key_version INTEGER NOT NULL DEFAULT 1,
     encrypted_properties BYTEA NOT NULL,
+    signed_by_key_id UUID NOT NULL REFERENCES user_keys (id),
+    signature BYTEA NOT NULL,
     revision BIGINT NOT NULL DEFAULT 1,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
@@ -450,8 +453,9 @@ CREATE TABLE directory_permissions (
     directory_id UUID NOT NULL REFERENCES vault_directories (id) ON DELETE CASCADE,
     user_id UUID REFERENCES users (id) ON DELETE CASCADE,
     group_id UUID REFERENCES user_groups (id) ON DELETE CASCADE,
+    directory_key_version INTEGER NOT NULL,
     permission TEXT NOT NULL CHECK (permission IN ('read', 'write', 'manage')),
-    granted_by UUID NOT NULL REFERENCES users (id),
+    signed_by_key_id UUID NOT NULL REFERENCES user_keys (id),
     signature BYTEA NOT NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     CHECK (num_nonnulls(user_id, group_id) = 1),
@@ -466,7 +470,7 @@ CREATE TABLE directory_key_shares (
     user_key_id UUID REFERENCES user_keys (id) ON DELETE CASCADE,
     group_key_id UUID REFERENCES group_keys (id) ON DELETE CASCADE,
     wrapped_directory_key BYTEA NOT NULL,
-    granted_by UUID NOT NULL REFERENCES users (id),
+    signed_by_key_id UUID NOT NULL REFERENCES user_keys (id),
     signature BYTEA NOT NULL,
     CHECK (num_nonnulls(user_key_id, group_key_id) = 1),
     UNIQUE NULLS NOT DISTINCT (directory_id, key_version, user_key_id, group_key_id)
@@ -479,7 +483,7 @@ CREATE TABLE entries (
     revision BIGINT NOT NULL DEFAULT 1,
     wrapped_entry_key BYTEA NOT NULL,
     encrypted_content BYTEA NOT NULL,
-    modified_by UUID NOT NULL REFERENCES users (id),
+    signed_by_key_id UUID NOT NULL REFERENCES user_keys (id),
     signature BYTEA NOT NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
@@ -494,7 +498,7 @@ CREATE TABLE entry_revisions (
     directory_key_version INTEGER NOT NULL,
     wrapped_entry_key BYTEA NOT NULL,
     encrypted_content BYTEA NOT NULL,
-    modified_by UUID NOT NULL REFERENCES users (id),
+    signed_by_key_id UUID NOT NULL REFERENCES user_keys (id),
     signature BYTEA NOT NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     PRIMARY KEY (entry_id, revision)
