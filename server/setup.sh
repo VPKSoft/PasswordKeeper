@@ -1,0 +1,130 @@
+#!/usr/bin/env bash
+# Sets up the PasswordKeeper server and its database.
+#
+#   ./setup.sh           Creates the database in the PostgreSQL of this computer, updates its tables
+#                        with Flyway and stores the connection string in the .NET user secrets,
+#                        outside the repository. Run it again to update the tables after getting new
+#                        migrations. Each run changes the passwords of the two database users, so
+#                        restart the server afterwards.
+#   ./setup.sh --test    Also creates the database for the automatic tests.
+#   ./setup.sh --docker  Creates the passwords and starts everything with Docker Compose instead.
+#
+# PGHOST, PGPORT, PGUSER and PGPASSWORD can be used to choose the PostgreSQL server and superuser.
+set -euo pipefail
+
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+database="$root/database"
+host="${PGHOST:-localhost}"
+port="${PGPORT:-5432}"
+use_docker=false
+use_test=false
+
+for argument in "$@"; do
+    case "$argument" in
+        --docker) use_docker=true ;;
+        --test) use_test=true ;;
+        *) echo "Unknown option: $argument" >&2; exit 2 ;;
+    esac
+done
+
+# Only letters and numbers, so the password needs no quoting anywhere
+new_password() { od -An -N32 -tx1 /dev/urandom | tr -d ' \n'; }
+
+# Uses the installed Flyway, or downloads it to .tools
+get_flyway() {
+    if command -v flyway; then return; fi
+    local platform line checksum file version flyway
+    case "$(uname -s)-$(uname -m)" in
+        Linux-x86_64) platform=linux-x64 ;;
+        Darwin-arm64) platform=macosx-arm64 ;;
+        Darwin-x86_64) platform=macosx-x64 ;;
+        *) echo "Install Flyway first: there is no ready package for this computer." >&2; return 1 ;;
+    esac
+    line="$(grep -- "-$platform\.tar\.gz" "$database/flyway-downloads.txt")"
+    checksum="${line%% *}"
+    file="${line##* }"
+    version="${file#flyway-commandline-}"
+    version="${version%-"$platform".tar.gz}"
+    flyway="$root/.tools/flyway-$version/flyway"
+    if [ ! -x "$flyway" ]; then
+        echo "Downloading Flyway $version (about 375 MB)..." >&2
+        mkdir -p "$root/.tools"
+        curl -fsSL -o "$root/.tools/$file" "https://github.com/flyway/flyway/releases/download/flyway-$version/$file"
+        if ! (cd "$root/.tools" && echo "$checksum  $file" | { sha256sum -c - 2>/dev/null || shasum -a 256 -c -; }) >&2; then
+            rm "$root/.tools/$file"
+            echo "The checksum of the Flyway download is wrong." >&2
+            return 1
+        fi
+        tar -xzf "$root/.tools/$file" -C "$root/.tools"
+        rm "$root/.tools/$file"
+    fi
+    echo "$flyway"
+}
+
+# Runs psql as the superuser. On Linux, a new PostgreSQL only lets in the postgres user of the system.
+run_psql() {
+    if [ -z "${PGHOST:-}${PGUSER:-}${PGPASSWORD:-}" ] && [ "$(uname -s)" = Linux ] && id postgres >/dev/null 2>&1; then
+        (cd / && sudo -u postgres psql -X -q -v ON_ERROR_STOP=1 -p "$port" -d postgres)
+    elif [ -z "${PGHOST:-}${PGUSER:-}${PGPASSWORD:-}" ] && [ "$(uname -s)" = Darwin ]; then
+        # Homebrew makes the current user the superuser
+        psql -X -q -v ON_ERROR_STOP=1 -h "$host" -p "$port" -d postgres
+    else
+        psql -X -q -v ON_ERROR_STOP=1 -h "$host" -p "$port" -U "${PGUSER:-postgres}" -d postgres
+    fi
+}
+
+connection_string() {
+    printf 'Host=%s;Port=%s;Database=%s;Username=password_keeper_app;Password=%s' "$host" "$port" "$1" "$app_password"
+}
+
+if $use_docker; then
+    secrets="$root/secrets"
+    # The database keeps the passwords it was created with, so existing ones are not replaced
+    if [ ! -f "$secrets/app_connection_string" ]; then
+        # The containers read the files as other users, so only the folder is closed from others
+        mkdir -p -m 700 "$secrets"
+        app_password="$(new_password)"
+        (
+            umask 022
+            printf '%s' "$(new_password)" > "$secrets/postgres_password"
+            printf '%s' "$(new_password)" > "$secrets/owner_password"
+            printf '%s' "$app_password" > "$secrets/app_password"
+            printf 'Host=db;Database=password_keeper;Username=password_keeper_app;Password=%s' "$app_password" \
+                > "$secrets/app_connection_string"
+        )
+    fi
+    docker compose --project-directory "$root" up --detach --build
+    echo "The server is running at http://localhost:${PASSWORD_KEEPER_PORT:-8080}"
+    exit 0
+fi
+
+command -v psql >/dev/null || { echo "PostgreSQL was not found. Install version 18 first." >&2; exit 1; }
+flyway="$(get_flyway)"
+owner_password="$(new_password)"
+app_password="$(new_password)"
+
+names=(password_keeper)
+if $use_test; then names+=(password_keeper_test); fi
+
+for name in "${names[@]}"; do
+    echo "Setting up the database $name..."
+    # Sent through standard input, so that the passwords don't show in the process list
+    {
+        printf '\\set database_name %s\n' "$name"
+        printf "\\\\set owner_password '%s'\n" "$owner_password"
+        printf "\\\\set app_password '%s'\n" "$app_password"
+        cat "$database/create_database.psql"
+    } | run_psql
+
+    FLYWAY_URL="jdbc:postgresql://$host:$port/$name" FLYWAY_USER=password_keeper_owner FLYWAY_PASSWORD="$owner_password" \
+        "$flyway" "-workingDirectory=$database" migrate
+done
+
+printf '{"ConnectionStrings:PasswordKeeper": "%s"}' "$(connection_string password_keeper)" |
+    dotnet user-secrets set --id password-keeper-server >/dev/null
+if $use_test; then
+    printf '{"ConnectionStrings:PasswordKeeperTest": "%s"}' "$(connection_string password_keeper_test)" |
+        dotnet user-secrets set --id password-keeper-server-tests >/dev/null
+fi
+
+echo "Done. Start the server with: dotnet run --project server/src/PasswordKeeper.Server"

@@ -1,0 +1,23 @@
+-- Creates the database and its two users. Run by the setup scripts as the PostgreSQL superuser.
+-- The variables database_name, owner_password and app_password must be set first.
+-- Can be run again: existing users only get the new passwords.
+
+SELECT 'CREATE ROLE password_keeper_owner'
+WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'password_keeper_owner') \gexec
+
+SELECT 'CREATE ROLE password_keeper_app'
+WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'password_keeper_app') \gexec
+
+ALTER ROLE password_keeper_owner WITH LOGIN PASSWORD :'owner_password';
+ALTER ROLE password_keeper_app WITH LOGIN PASSWORD :'app_password';
+
+-- The built-in locale handles letters the same way on every operating system
+SELECT format(
+    'CREATE DATABASE %I OWNER password_keeper_owner TEMPLATE template0 ENCODING ''UTF8'' '
+    'LOCALE ''C'' LOCALE_PROVIDER builtin BUILTIN_LOCALE ''C.UTF-8''',
+    :'database_name'
+)
+WHERE NOT EXISTS (SELECT 1 FROM pg_database WHERE datname = :'database_name') \gexec
+
+REVOKE ALL ON DATABASE :"database_name" FROM PUBLIC;
+GRANT CONNECT ON DATABASE :"database_name" TO password_keeper_app;

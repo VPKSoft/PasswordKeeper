@@ -1,0 +1,7 @@
+bin/
+obj/
+TestResults/
+# Passwords created by the setup scripts
+secrets/
+# Flyway downloaded by the setup scripts
+.tools/

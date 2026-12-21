@@ -1,0 +1,4 @@
+9c3be981eb907d3bb8e47f9391bc224ec8200a5ee5f1c8f9e1353f6cf9fdc524  flyway-commandline-13.15.0-windows-x64.zip
+e28c2663a5931f6177433593523101a9f56f93abf43b69a4e5b15ecb6ac07444  flyway-commandline-13.15.0-linux-x64.tar.gz
+d5d2b7818084499732f03d1923c4a4224e9b9c53cefb52d7d741932603ccd230  flyway-commandline-13.15.0-macosx-arm64.tar.gz
+ed885e49891c16f6765df11ad4b44bbe5660d6c22342f158ad9f7f801025296d  flyway-commandline-13.15.0-macosx-x64.tar.gz

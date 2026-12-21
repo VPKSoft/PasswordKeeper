@@ -1,0 +1,92 @@
+name: Server
+on:
+  push:
+    paths:
+      - 'server/**'
+      - '.github/workflows/server.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: server
+
+jobs:
+  sql:
+    name: Lint SQL
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.14'
+      - run: pip install sqlfluff==4.6.1
+      - run: sqlfluff lint migrations
+        working-directory: server/database
+
+  test:
+    name: Build and test
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_PASSWORD: only-for-this-test-run
+        ports:
+          - 5432:5432
+        options: --health-cmd "pg_isready -h 127.0.0.1 -U postgres" --health-interval 2s --health-timeout 5s --health-retries 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Set up the databases
+        run: ./setup.sh --test
+        env:
+          PGHOST: localhost
+          PGUSER: postgres
+          PGPASSWORD: only-for-this-test-run
+
+      - name: Check that the entities match the migrations
+        run: |
+          ./scaffold.sh
+          git add --intent-to-add .
+          git diff --exit-code
+
+      - name: Check the formatting
+        run: >
+          dotnet format PasswordKeeper.slnx --verify-no-changes
+          --exclude src/PasswordKeeper.Data/Context src/PasswordKeeper.Data/Entities
+
+      - name: Test
+        run: dotnet test --solution PasswordKeeper.slnx
+
+  docker:
+    name: Docker installation
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install
+        run: ./setup.sh --docker
+
+      - name: Check that the server is ready
+        run: curl --fail --silent --show-error --retry 30 --retry-delay 2 --retry-all-errors http://localhost:8080/health/ready
+
+      - name: Check that the database can't be reached from outside
+        run: |
+          if docker compose port db 5432 | grep -q ':[1-9]'; then exit 1; fi
+          if timeout 3 bash -c '</dev/tcp/127.0.0.1/5432'; then exit 1; fi
+
+      - name: Install again, keeping the data
+        run: |
+          docker compose down
+          ./setup.sh --docker
+          curl --fail --silent --show-error --retry 30 --retry-delay 2 --retry-all-errors http://localhost:8080/health/ready
+
+      - name: Show the logs
+        if: failure()
+        run: docker compose logs

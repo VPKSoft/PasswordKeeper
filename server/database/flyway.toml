@@ -1,0 +1,7 @@
+# The address, user and password come from the FLYWAY_URL, FLYWAY_USER and FLYWAY_PASSWORD
+# environment variables, which the setup scripts and compose.yaml set.
+[flyway]
+locations = ["filesystem:migrations"]
+# Keeps the history table apart from the tables of the server
+defaultSchema = "flyway"
+validateMigrationNaming = true

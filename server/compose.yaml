@@ -1,0 +1,75 @@
+# Start with setup.ps1 -Docker or setup.sh --docker, which first create the passwords in secrets/.
+name: password-keeper
+
+services:
+  db:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
+    secrets: [postgres_password, owner_password, app_password]
+    volumes:
+      - db-data:/var/lib/postgresql
+      - ./database/create_database.psql:/setup/create_database.psql:ro
+      - ./database/docker/10-create-database.sh:/docker-entrypoint-initdb.d/10-create-database.sh:ro
+    # The port is not opened outside this network
+    networks: [database]
+    healthcheck:
+      # Uses the network address, as the image already answers locally before it has finished
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "password_keeper"]
+      interval: 2s
+      timeout: 5s
+      retries: 60
+
+  # Updates the tables, then exits
+  flyway:
+    image: flyway/flyway:13.15.0-alpine
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      FLYWAY_URL: jdbc:postgresql://db:5432/password_keeper
+      FLYWAY_USER: password_keeper_owner
+    secrets: [owner_password]
+    volumes:
+      - ./database:/database:ro
+    networks: [database]
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - export FLYWAY_PASSWORD="$$(cat /run/secrets/owner_password)" && exec flyway -workingDirectory=/database migrate
+
+  server:
+    build: .
+    image: password-keeper-server
+    restart: unless-stopped
+    depends_on:
+      flyway:
+        condition: service_completed_successfully
+    # Only this computer can connect, as the connection isn't encrypted yet
+    ports:
+      - "127.0.0.1:${PASSWORD_KEEPER_PORT:-8080}:8080"
+    secrets:
+      - source: app_connection_string
+        target: ConnectionStrings__PasswordKeeper
+    networks: [database, default]
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
+networks:
+  database:
+    internal: true
+
+volumes:
+  db-data:
+
+secrets:
+  postgres_password:
+    file: ./secrets/postgres_password
+  owner_password:
+    file: ./secrets/owner_password
+  app_password:
+    file: ./secrets/app_password
+  app_connection_string:
+    file: ./secrets/app_connection_string
