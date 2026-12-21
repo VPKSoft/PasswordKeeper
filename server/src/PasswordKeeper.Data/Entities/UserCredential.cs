@@ -15,13 +15,13 @@ public partial class UserCredential
 
     public int KdfParallelism { get; set; }
 
-    public string AuthKeyHash { get; set; } = null!;
+    public byte[] AuthKeyHash { get; set; } = null!;
 
     public byte[]? WrappedUserKey { get; set; }
 
     public byte[]? RecoveryWrappedUserKey { get; set; }
 
-    public string? RecoveryAuthKeyHash { get; set; }
+    public byte[]? RecoveryAuthKeyHash { get; set; }
 
     public byte[]? TotpSecretProtected { get; set; }
 

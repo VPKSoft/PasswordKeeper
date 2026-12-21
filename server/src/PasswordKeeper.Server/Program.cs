@@ -22,16 +22,29 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 */
 
+using System.Security.Authentication;
+using System.Text.Json.Serialization;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
 using PasswordKeeper.Data.Context;
+using PasswordKeeper.Server.Accounts;
+using PasswordKeeper.Server.Endpoints;
+using PasswordKeeper.Server.Security;
 
 var builder = WebApplication.CreateBuilder(args);
 
 // Docker passes the connection string as a file, so that it doesn't show in the container's settings
 builder.Configuration.AddKeyPerFile("/run/secrets", optional: true);
 
-builder.WebHost.ConfigureKestrel(options => options.AddServerHeader = false);
+builder.WebHost.ConfigureKestrel(options =>
+{
+    options.AddServerHeader = false;
+    options.Limits.MaxRequestBodySize = 1024 * 1024;
+    options.ConfigureHttpsDefaults(https => https.SslProtocols = SslProtocols.Tls13);
+});
 
 // The connection string is read when a context is created, so tools can start the app without it
 builder.Services.AddDbContext<PasswordKeeperContext>((services, options) =>
@@ -46,20 +59,74 @@ builder.Services.AddHealthChecks()
         tags: ["ready"]);
 
 builder.Services.AddProblemDetails();
+builder.Services.AddValidation();
 builder.Services.AddOpenApi();
+builder.Services.ConfigureHttpJsonOptions(options =>
+    options.SerializerOptions.UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow);
+
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddSingleton<SetupCode>();
+builder.Services.AddSingleton<PreloginDecoy>();
+builder.Services.AddSingleton<SignInLimiter>();
+builder.Services.Configure<SignInLimits>(builder.Configuration.GetSection("SignInLimits"));
+builder.Services.AddScoped<SessionService>();
+builder.Services.AddHostedService<AccountMaintenance>();
+
+builder.Services.AddAuthentication(SessionAuthenticationHandler.SchemeName)
+    .AddScheme<AuthenticationSchemeOptions, SessionAuthenticationHandler>(SessionAuthenticationHandler.SchemeName, null);
+builder.Services.AddAuthorizationBuilder()
+    // An endpoint without any settings needs signing in, so forgetting them doesn't open it to everyone
+    .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build())
+    .AddPolicy(Policies.Admin, policy => policy.RequireRole(Roles.Admin))
+    .AddPolicy(Policies.Vault, policy => policy.RequireRole(Roles.Manager, Roles.Member));
+
+// Set by compose.yaml, where only the HTTPS proxy and this computer can connect to the server
+var isBehindProxy = builder.Configuration.GetValue<bool>("BehindProxy");
+if (isBehindProxy)
+{
+    builder.Services.Configure<ForwardedHeadersOptions>(options =>
+    {
+        options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+        options.KnownIPNetworks.Clear();
+        options.KnownProxies.Clear();
+    });
+}
 
 var app = builder.Build();
 
+if (isBehindProxy)
+{
+    app.UseForwardedHeaders();
+}
+
 app.UseExceptionHandler();
 app.UseStatusCodePages();
+app.UseWhen(http => http.Request.Path.StartsWithSegments("/api"), branch =>
+{
+    branch.UseHttpsRequirement();
+    branch.Use((http, next) =>
+    {
+        http.Response.Headers.CacheControl = "no-store";
+        return next(http);
+    });
+});
+app.UseAuthentication();
+app.UseAuthorization();
 
 if (app.Environment.IsDevelopment())
 {
-    app.MapOpenApi();
+    app.MapOpenApi().AllowAnonymous();
 }
 
 // "live" tells that the server runs, and "ready" that it can also use the database
-app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => false });
-app.MapHealthChecks("/health/ready", new HealthCheckOptions { Predicate = check => check.Tags.Contains("ready") });
+app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => false }).AllowAnonymous();
+app.MapHealthChecks("/health/ready", new HealthCheckOptions { Predicate = check => check.Tags.Contains("ready") })
+    .AllowAnonymous();
+
+var api = app.MapGroup("/api");
+api.MapJoinEndpoints();
+api.MapAuthEndpoints();
+api.MapMeEndpoints();
+api.MapAdminEndpoints();
 
 app.Run();

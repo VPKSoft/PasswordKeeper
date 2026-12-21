@@ -87,6 +87,25 @@ jobs:
           ./setup.sh --docker
           curl --fail --silent --show-error --retry 30 --retry-delay 2 --retry-all-errors http://localhost:8080/health/ready
 
+      - name: Check the encrypted connections
+        run: |
+          ./setup.sh --docker --domain localhost
+          for attempt in $(seq 30); do
+            docker compose cp https:/data/caddy/pki/authorities/local/root.crt root.crt && break
+            sleep 2
+          done
+          curl --fail --silent --show-error --retry 30 --retry-delay 2 --retry-all-errors --cacert root.crt --tlsv1.3 https://localhost/api/setup
+          # Older encryption is refused
+          if curl --silent --cacert root.crt --tls-max 1.2 https://localhost/api/setup; then exit 1; fi
+
+      - name: Check the setup code and the address of the client
+        run: |
+          docker compose logs server | grep -q 'with the setup code'
+          curl --silent --cacert root.crt https://localhost/api/auth/login --json '{"userName":"nobody","authKey":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=","deviceName":"test"}' | grep -q sign_in_failed
+          docker compose exec -T db psql -U postgres -d password_keeper -tAc 'SELECT details FROM password_keeper.audit_log' | tee details.txt
+          gateway="$(docker network inspect password-keeper_default --format '{{(index .IPAM.Config 0).Gateway}}')"
+          grep -qF "\"$gateway\"" details.txt
+
       - name: Show the logs
         if: failure()
         run: docker compose logs

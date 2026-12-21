@@ -45,7 +45,10 @@ services:
     depends_on:
       flyway:
         condition: service_completed_successfully
-    # Only this computer can connect, as the connection isn't encrypted yet
+    environment:
+      # Trusts the address of the client that the https service tells
+      BehindProxy: "true"
+    # Only this computer can connect without encryption. Others use the https service
     ports:
       - "127.0.0.1:${PASSWORD_KEEPER_PORT:-8080}:8080"
     secrets:
@@ -57,12 +60,34 @@ services:
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
 
+  # Encrypted connections, started when a domain is given to the setup script
+  https:
+    image: caddy:2-alpine
+    profiles: [https]
+    restart: unless-stopped
+    depends_on: [server]
+    environment:
+      PASSWORD_KEEPER_DOMAIN: ${PASSWORD_KEEPER_DOMAIN:-localhost}
+    ports:
+      # Port 80 is needed for getting the certificate, and forwards to 443
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - https-data:/data
+      - https-config:/config
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    security_opt: ["no-new-privileges:true"]
+
 networks:
   database:
     internal: true
 
 volumes:
   db-data:
+  https-data:
+  https-config:
 
 secrets:
   postgres_password:

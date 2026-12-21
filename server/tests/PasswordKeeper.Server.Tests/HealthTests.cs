@@ -74,6 +74,7 @@ public class HealthTests
 
         var response = await client.GetAsync("/openapi/v1.json", TestContext.Current.CancellationToken);
 
-        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        // The same answer as from any unknown address
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
 }

@@ -1,0 +1,7 @@
+# Encrypts the connections. Gets and renews the certificate by itself.
+{$PASSWORD_KEEPER_DOMAIN} {
+	tls {
+		protocols tls1.3
+	}
+	reverse_proxy server:8080
+}

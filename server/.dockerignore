@@ -4,3 +4,4 @@
 secrets
 tests
 database
+.env
