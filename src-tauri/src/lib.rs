@@ -33,6 +33,7 @@ use config::{get_app_config, get_config_path, set_app_config, AppConfig};
 use encryption::{decrypt_small_file, encrypt_small_file};
 use fonts::get_font_families;
 use serde::{Deserialize, Serialize};
+use tauri::Manager;
 use tokio::{fs::File, io::AsyncReadExt};
 
 mod auth2fa;
@@ -47,7 +48,10 @@ mod server;
 pub async fn run() {
     let runtime = tokio::runtime::Handle::current();
     tauri::Builder::default()
-        .manage(server::create_client())
+        .setup(|app| {
+            app.manage(server::create_client(app.handle()));
+            Ok(())
+        })
         .plugin(tauri_plugin_os::init())
         .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_shell::init())
@@ -87,6 +91,17 @@ pub async fn run() {
             server::server_delete_user,
             server::server_transfer_admin,
             server::server_audit_log,
+            server::server_remove_copy,
+            server::server_vault_sync,
+            server::server_vault_contents,
+            server::server_create_directory,
+            server::server_update_directory,
+            server::server_delete_directory,
+            server::server_change_entries,
+            server::server_entry_revisions,
+            server::server_deleted_entries,
+            server::server_settings,
+            server::server_save_settings,
         ])
         .build(tauri::generate_context!())
         .expect("error while running tauri application")

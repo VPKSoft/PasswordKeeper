@@ -1,6 +1,6 @@
 # PasswordKeeper server
 
-The server for sharing passwords between devices and users: ASP.NET Core on .NET 10 with PostgreSQL 18. It is being built in the phases of the [server migration plan](../docs/server-migration-plan.md). **It has accounts and can store encrypted passwords, but the app only uses the accounts so far.** They are in **Tools > Server account**.
+The server for sharing passwords between devices and users: ASP.NET Core on .NET 10 with PostgreSQL 18. It is being built in the phases of the [server migration plan](../docs/server-migration-plan.md). **It has accounts and stores the encrypted passwords of each user, but they can't be shared yet.** Sign in to it from the app in **Tools > Server account**.
 
 ## Install with Docker
 

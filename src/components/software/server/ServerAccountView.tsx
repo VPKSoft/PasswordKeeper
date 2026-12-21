@@ -22,7 +22,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 */
 
-import { Alert, Button, Descriptions, Form, Space, Table } from "antd";
+import { Alert, Button, Descriptions, Form, Popconfirm, Space, Table } from "antd";
 import * as React from "react";
 import { useLocalize } from "../../../I18n";
 import { useServerAction } from "../../../hooks/UseServerAction";
@@ -40,6 +40,8 @@ type ServerAccountViewProps = {
     locale: string;
     /** Occurs when the user wants to sign out. */
     onSignOut: () => void;
+    /** Occurs when the user wants to remove the copy of the vault from this device. */
+    onRemoveCopy: () => void;
     /** Occurs when the session has ended or the keys have been erased. */
     onSessionLost: (error: ServerError) => void;
 };
@@ -49,19 +51,23 @@ type ServerAccountViewProps = {
  * @param param0 The component props: {@link ServerAccountViewProps}.
  * @returns A component.
  */
-const ServerAccountView = ({ status, locale, onSignOut, onSessionLost }: ServerAccountViewProps) => {
+const ServerAccountView = ({ status, locale, onSignOut, onRemoveCopy, onSessionLost }: ServerAccountViewProps) => {
     const [form, setForm] = React.useState<"password" | "accountKey">();
     const [accountKey, setAccountKey] = React.useState<string>();
     const [passwordChanged, setPasswordChanged] = React.useState(false);
     const [sessions, setSessions] = React.useState<ServerSession[]>([]);
     const [busy, error, run] = useServerAction(onSessionLost);
     const ls = useLocalize("server");
+    const lv = useLocalize("vault");
+    const lc = useLocalize("common");
 
     const loadSessions = React.useCallback(async () => setSessions(await serverCommands.sessions()), []);
 
     React.useEffect(() => {
-        void run(loadSessions);
-    }, [loadSessions, run]);
+        if (!status.isOffline) {
+            void run(loadSessions);
+        }
+    }, [loadSessions, run, status.isOffline]);
 
     const openForm = React.useCallback((newForm?: "password" | "accountKey") => {
         setForm(newForm);
@@ -118,9 +124,21 @@ const ServerAccountView = ({ status, locale, onSignOut, onSessionLost }: ServerA
                 ]}
             />
             {!status.isAccountKeySaved && <Alert type="warning" showIcon message={ls("accountKeyNotSaved")} />}
+            {status.isOffline && <Alert type="info" showIcon message={ls("error_offline")} />}
+            {status.user?.role !== "admin" && lv("removeCopyHint")}
             <Space wrap>
-                <Button onClick={() => openForm("password")}>{ls("changePassword")}</Button>
+                {!status.isOffline && <Button onClick={() => openForm("password")}>{ls("changePassword")}</Button>}
                 <Button onClick={() => openForm("accountKey")}>{ls("showAccountKey")}</Button>
+                {status.user?.role !== "admin" && (
+                    <Popconfirm
+                        title={lv("removeCopyQuery")}
+                        okText={lc("yes")}
+                        cancelText={lc("no")}
+                        onConfirm={onRemoveCopy}
+                    >
+                        <Button>{lv("removeCopy")}</Button>
+                    </Popconfirm>
+                )}
                 <Button onClick={onSignOut}>{ls("signOut")}</Button>
             </Space>
             {form && (
@@ -148,33 +166,35 @@ const ServerAccountView = ({ status, locale, onSignOut, onSessionLost }: ServerA
             )}
             {passwordChanged && <Alert type="success" showIcon message={ls("passwordChanged")} />}
             <ServerErrorText error={error} />
-            <Table<ServerSession>
-                size="small"
-                rowKey="id"
-                loading={busy}
-                dataSource={sessions}
-                pagination={false}
-                columns={[
-                    { title: ls("device"), dataIndex: "deviceName" },
-                    {
-                        title: ls("signedInAt"),
-                        dataIndex: "createdAt",
-                        render: (time: string) => formatTime(time, locale),
-                    },
-                    {
-                        key: "actions",
-                        align: "right",
-                        render: (_, session) =>
-                            session.isCurrent ? (
-                                ls("thisDevice")
-                            ) : (
-                                <Button size="small" onClick={() => onRevoke(session.id)}>
-                                    {ls("signOut")}
-                                </Button>
-                            ),
-                    },
-                ]}
-            />
+            {!status.isOffline && (
+                <Table<ServerSession>
+                    size="small"
+                    rowKey="id"
+                    loading={busy}
+                    dataSource={sessions}
+                    pagination={false}
+                    columns={[
+                        { title: ls("device"), dataIndex: "deviceName" },
+                        {
+                            title: ls("signedInAt"),
+                            dataIndex: "createdAt",
+                            render: (time: string) => formatTime(time, locale),
+                        },
+                        {
+                            key: "actions",
+                            align: "right",
+                            render: (_, session) =>
+                                session.isCurrent ? (
+                                    ls("thisDevice")
+                                ) : (
+                                    <Button size="small" onClick={() => onRevoke(session.id)}>
+                                        {ls("signOut")}
+                                    </Button>
+                                ),
+                        },
+                    ]}
+                />
+            )}
         </Space>
     );
 };

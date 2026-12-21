@@ -1,6 +1,6 @@
 # Server migration plan
 
-Status: **phases 1–3 are implemented**: the encryption library in [`src-tauri/crates/vault-crypto`](../src-tauri/crates/vault-crypto/README.md), and the database and server base in [`server`](../server/README.md). The app can use a server account, through [`src-tauri/crates/server-client`](../src-tauri/crates/server-client/src/lib.rs) and **Tools > Server account**, but passwords are still kept only in `.pkd` files. **The first part of phase 4, the personal vault, is implemented too**: the server and `server-client`. The views of the app, offline reading and `.pkd` import are next. The choices still open are in [Decisions to confirm](#decisions-to-confirm).
+Status: **phases 1–4 are implemented**: the encryption library in [`src-tauri/crates/vault-crypto`](../src-tauri/crates/vault-crypto/README.md), and the database and server base in [`server`](../server/README.md). The app signs in to a server in **Tools > Server account**, through [`src-tauri/crates/server-client`](../src-tauri/crates/server-client/src/lib.rs). It then shows the user's own passwords from the server instead of a file, and can import and export `.pkd` files. Without a server the app works with files as before. Sharing, phase 5, is next. The choices still open are in [Decisions to confirm](#decisions-to-confirm).
 
 ## Goal
 
@@ -250,7 +250,7 @@ HTTPS and JSON, with encrypted values as Base64. The OpenAPI description is gene
 - Moving an entry saves it with a new ID in the other directory and deletes the old one in the same request, as the directory is encrypted with the contents too. Its earlier versions stay with the deleted entry.
 - A deleted entry can be restored for 30 days. After that its contents and earlier versions are erased, but the row stays so that all devices learn about the deletion. A deleted directory can't be restored.
 - The largest entry is 1 MiB.
-- The app refuses data that is older than what it has already received, including deleted entries that come back. It remembers this only while signed in, until offline reading is added.
+- The app refuses data that is older than what it has already received, including deleted entries that come back. It remembers this from the copy kept for offline use, also after a restart. If the server has been restored from a backup, the user must therefore remove the copy from the device (**Remove the passwords from this device**) and sign in again.
 - An entry or directory that doesn't open, for example because the server has changed it, is shown as damaged and doesn't prevent using the others.
 - A deletion isn't signed, so a compromised server could delete entries or hide them, but not change or invent them.
 
@@ -276,6 +276,10 @@ HTTPS and JSON, with encrypted values as Base64. The OpenAPI description is gene
 - Only TLS 1.3 connections are accepted, except to the same computer, and redirects are not followed.
 - Only the Rust code talks to the server, so tokens and keys never reach the web view. Decrypted entries do, as they must be shown.
 - **Offline use:** the latest synchronized data is kept on the device in encrypted form and can be read without a connection, but not edited.
+  - The copy is one file for each user and server, with the same encrypted contents and keys as on the server. Opening it needs the master password and the account key.
+  - It is used when the server doesn't answer at sign-in. Without a connection the server can't refuse anything: a removed user or device can still open the copy it has, and a changed master password applies to it only after the next sign-in with a connection.
+- **Vault and files:** a signed-in user sees the vault in the same views as a file. If a file has unsaved changes, the vault waits until it is saved or closed.
+- **Editing on two devices:** if an entry has changed on another device, the app asks before saving over it. The other version stays in the earlier versions.
 
 ### Moving existing data
 
@@ -289,7 +293,7 @@ The app imports a `.pkd` file after sign-in, on the user's own computer. The fil
 | `tags` | Kept in the encrypted entry. The first tag no longer decides the directory |
 | `dataOptions` | Encrypted user settings |
 
-`loadFile` already upgrades older file versions, so the import uses it. Before finishing, the app reads everything back from the server, compares it with the file and shows a summary. Exporting to `.pkd` stays available as a personal backup.
+`loadFile` already upgrades older file versions, so the import uses it. Before finishing, the app reads everything back from the server, compares it with the file and shows a summary. Entries that are already on the server are skipped, so an interrupted import can be run again. Entries larger than 1 MiB are left out and listed. Exporting to `.pkd` stays available as a personal backup.
 
 ## Repository layout
 

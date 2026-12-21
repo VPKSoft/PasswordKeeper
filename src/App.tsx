@@ -34,6 +34,7 @@ import { styled } from "styled-components";
 import { StateFlags, restoreStateCurrent, saveWindowState } from "tauri-plugin-window-state";
 import { setLocale, useLocalize } from "./I18n";
 import type { CommonProps } from "./components/Types";
+import type { VaultActionNames } from "./components/app/AppMenu";
 import { StyledAppMenuToolbar } from "./components/app/AppMenuToolbar";
 import { StyledTitle } from "./components/app/WindowTitle";
 import { StyledLockScreenOverlay } from "./components/reusable/LockScreenOverlay";
@@ -41,10 +42,14 @@ import { useNotify } from "./components/reusable/Notify";
 import { StyledPasswordList } from "./components/reusable/PasswordList";
 import { SearchMode, type SearchTextBoxValue } from "./components/reusable/inputs/SearchTextBox";
 import { StyledEntryEditor } from "./components/software/EntryEditor";
+import { VaultNotice } from "./components/software/VaultNotice";
 import { StyledAboutPopup } from "./components/software/popups/AboutPopup";
 import { StyledConfirmPopup } from "./components/software/popups/ConfirmPopup";
+import { DirectoryPopup } from "./components/software/popups/DirectoryPopup";
 import { StyledEditEntryPopup } from "./components/software/popups/EditEntryPopup";
 import { FilePreferencesPopupStyled } from "./components/software/popups/FilePreferencesPopup";
+import { ImportResultPopup } from "./components/software/popups/ImportResultPopup";
+import { StyledOldEntriesPopup } from "./components/software/popups/OldEntriesPopup";
 import { StyledOpenSaveFilePopup } from "./components/software/popups/OpenSaveFilePopup";
 import { StyledPreferencesPopup } from "./components/software/popups/PreferencesPopup";
 import { StyledQueryPasswordPopup } from "./components/software/popups/QueryPasswordPopup";
@@ -53,12 +58,20 @@ import { useAntdTheme, useAntdToken } from "./context/AntdThemeContext";
 import { useCaptureClipboardCopy } from "./hooks/UseCaptureClipboardCopy";
 import { useSecureStorage } from "./hooks/UseSecureStorage";
 import { TimeInterval, useTimeout } from "./hooks/UseTimeout";
+import { useVault } from "./hooks/UseVault";
 import { deleteEntryOrCategory, generalId, newEntry, updateDataSource } from "./misc/DataUtils";
 import { DialogButtons, DialogResult, FileQueryMode, ModifyType, PopupType } from "./types/Enums";
 import type { DataEntry, FileData, FileOptions, GeneralEntry } from "./types/PasswordEntry";
 import { generateTags, loadFile, saveFile } from "./utilities/app/Files";
-import { serverCommands } from "./utilities/app/Server";
+import {
+    type OpenedEntry,
+    type ServerError,
+    type ServerStatus,
+    serverCommands,
+    toServerError,
+} from "./utilities/app/Server";
 import { type Settings, useSettings } from "./utilities/app/Settings";
+import type { ImportResult } from "./utilities/app/Vault";
 const appWindow = getCurrentWebviewWindow();
 
 /**
@@ -75,17 +88,19 @@ const App = ({ className }: AppProps) => {
     // The i18next localization hooks.
     const la = useLocalize("app");
     const lm = useLocalize("messages");
+    const ls = useLocalize("server");
+    const lv = useLocalize("vault");
 
     const { token } = useAntdToken();
 
     const [contextHolder, notification] = useNotify();
 
-    const [entry, setEntry] = React.useState<DataEntry | null>(null);
+    const [selectedEntry, setEntry] = React.useState<DataEntry | null>(null);
     const [editEntry, setEditEntry] = React.useState<DataEntry | null>(null);
     const [entryEditVisible, setEntryEditVisible] = React.useState(false);
     const [filePreferencesVisible, setFilePreferencesVisible] = React.useState(false);
 
-    const [dataSource, setDataSource] = React.useState<Array<DataEntry>>([]);
+    const [fileDataSource, setDataSource] = React.useState<Array<DataEntry>>([]);
     const [dataTags, setDataTags] = React.useState<GeneralEntry<string>>({ type: "tags", values: [] });
     const [currentFile, setCurrentFile] = React.useState(la("newFileName"));
     const [fileChanged, setFileChanged] = React.useState(false);
@@ -104,11 +119,22 @@ const App = ({ className }: AppProps) => {
     const [fileCloseRequested, setFileCloseRequested] = React.useState(false);
     const [isNewFile, setIsNewFile] = React.useState(true);
     const [searchTextBoxValue, setSearchTextBoxValue] = React.useState<SearchTextBoxValue>(searchBoxValueEmpty);
-    const [fileOptions, setFileOptions] = React.useState<FileOptions>();
+    const [currentFileOptions, setFileOptions] = React.useState<FileOptions>();
     const [expandedKeys, setExpandedKeys] = React.useState<Array<string>>([]);
     const [lastAddedDeletedId, setLastAddedDeletedId] = React.useState(0);
     const [previewDarkMode, setPreviewDarkMode] = React.useState<boolean | null>(null);
     const [listHeight, setListHeight] = React.useState<number | undefined>();
+
+    // The popups for the vault on the server.
+    const [saving, setSaving] = React.useState(false);
+    const [directoryVisible, setDirectoryVisible] = React.useState(false);
+    const [editDirectory, setEditDirectory] = React.useState<DataEntry>();
+    const [conflictEntry, setConflictEntry] = React.useState<DataEntry>();
+    const [oldEntriesVisible, setOldEntriesVisible] = React.useState(false);
+    const [historyEntry, setHistoryEntry] = React.useState<DataEntry>();
+    const [vaultFileMode, setVaultFileMode] = React.useState<FileQueryMode>();
+    const [importedFile, setImportedFile] = React.useState<string>();
+    const [importResult, setImportResult] = React.useState<ImportResult>();
 
     const { setTheme, updateBackround } = useAntdTheme();
     const [settings, settingsLoaded, updateSettings, reloadSettings] = useSettings();
@@ -118,6 +144,42 @@ const App = ({ className }: AppProps) => {
 
     // Securely store the file password (to be able to save the file without querying the password) to the application local storage.
     const [setFilePassword, getFilePassword, clearFilePassword] = useSecureStorage<string>("filePassword", "");
+
+    // Displays an error of the server.
+    const notifyServerError = React.useCallback(
+        (error: unknown) => {
+            const serverError = toServerError(error);
+            // The view has already told if the session was lost.
+            if (!["session_ended", "signed_out", "locked"].includes(serverError.code)) {
+                const unknown = ls("error_unknown", undefined, serverError, false);
+                notification("error", ls(`error_${serverError.code}`, unknown), 8);
+            }
+        },
+        [ls, notification]
+    );
+
+    // The session has ended. Hide everything that was in the vault and let the user sign in again.
+    const onSessionLost = React.useCallback(
+        (error: ServerError) => {
+            if (error.code === "session_ended") {
+                notification("warning", ls("error_session_ended"), 8);
+                setServerVisible(true);
+            }
+        },
+        [ls, notification]
+    );
+
+    // The vault on the server is displayed instead of a file when the user has signed in.
+    const vault = useVault(!fileChanged, onSessionLost);
+    const isVault = vault.isOpen;
+    const dataSource = isVault ? vault.dataSource : fileDataSource;
+    const fileOptions = isVault ? vault.options : currentFileOptions;
+
+    // The entry can change or disappear when the vault is synchronized.
+    const entry = React.useMemo(
+        () => (isVault ? (dataSource.find(f => f.id === selectedEntry?.id) ?? null) : selectedEntry),
+        [dataSource, isVault, selectedEntry]
+    );
 
     // Reset clipboard functionality.
     const [clipboardValue, resetClipboard] = useCaptureClipboardCopy();
@@ -139,11 +201,23 @@ const App = ({ className }: AppProps) => {
         clipboardTimeOut(clipboardValue !== "");
     }, [clipboardTimeOut, clipboardValue, resetClipboardTimeOut]);
 
+    // Closes the popups that display something from the vault.
+    const closeVaultPopups = React.useCallback(() => {
+        setDirectoryVisible(false);
+        setConflictEntry(undefined);
+        setOldEntriesVisible(false);
+        setHistoryEntry(undefined);
+        setVaultFileMode(undefined);
+        setImportedFile(undefined);
+        setImportResult(undefined);
+    }, []);
+
     // A call back to lock the main window and close the popups if any.
     const lockView = React.useCallback(() => {
         setViewLocked(true);
         // Hide the entry editor to hide sensitive data.
         setEditEntry(null);
+        setEntryEditVisible(false);
         setEntry(null);
 
         // Reset the search box.
@@ -156,15 +230,17 @@ const App = ({ className }: AppProps) => {
         setLockPasswordQueryVisible(false);
         setPreferencesVisible(false);
         setServerVisible(false);
+        setFilePreferencesVisible(false);
+        closeVaultPopups();
 
         // Erase the keys of the server account from the memory. The master password is needed to continue.
-        void serverCommands.lock();
+        vault.lock();
 
-        // Collapse the tree. The categories are allowed to show.
+        // Collapse the tree. The categories are allowed to show. Nothing of the vault is kept while it is locked.
         expandedKeysRef.current = expandedKeys;
-        selectedItemRef.current = entry;
+        selectedItemRef.current = isVault ? null : entry;
         setExpandedKeys([]);
-    }, [entry, expandedKeys]);
+    }, [closeVaultPopups, entry, expandedKeys, isVault, vault.lock]);
 
     // A callback to lock the view after a time interval has elapsed.
     const onViewLockTimeout = React.useCallback(() => {
@@ -193,6 +269,43 @@ const App = ({ className }: AppProps) => {
         clearFilePassword();
         void exit(0);
     }, [clearFilePassword]);
+
+    // Close the file when the vault is opened. There are no unsaved changes, as the vault waits for them.
+    // Also, nothing of the vault stays in the view when it is closed.
+    React.useEffect(() => {
+        if (isVault) {
+            clearFilePassword();
+            setEntry(null);
+            setDataSource([]);
+            setDataTags({ type: "tags", values: [] });
+            setCurrentFile(la("newFileName"));
+            setFileOptions(undefined);
+            setIsNewFile(true);
+            return () => {
+                setEntry(null);
+                selectedItemRef.current = null;
+                closeVaultPopups();
+                setEntryEditVisible(false);
+                setEditEntry(null);
+                setDialogVisible(false);
+                setFilePreferencesVisible(false);
+                setSaving(false);
+            };
+        }
+    }, [clearFilePassword, closeVaultPopups, isVault, la]);
+
+    // The view was reloaded while it was locked.
+    React.useEffect(() => {
+        if (vault.isLocked) {
+            setViewLocked(true);
+        }
+    }, [vault.isLocked]);
+
+    React.useEffect(() => {
+        if (vault.isWaiting) {
+            notification("info", lv("saveFileFirst"), 8);
+        }
+    }, [lv, notification, vault.isWaiting]);
 
     // Finish closing the file: clear the stored file password and reset the application state.
     const reloadAsClosed = React.useCallback(() => {
@@ -324,9 +437,192 @@ const App = ({ className }: AppProps) => {
         };
     }, [clearFilePassword, fileSaveQueryAbortCloseCallback]);
 
+    // Selects an item of the vault both in the list and for the actions. Only the identifier matters here.
+    const selectVaultItem = React.useCallback((id: number) => {
+        setEntry({ id, name: "", parentId: -1 });
+        setLastAddedDeletedId(id);
+    }, []);
+
+    // Saves an entry to the server. The editor stays open if that fails, so nothing typed is lost.
+    const saveVaultEntry = React.useCallback(
+        async (entry: DataEntry) => {
+            setSaving(true);
+            try {
+                const id = await vault.saveEntry(entry);
+                selectVaultItem(id);
+                setEntryEditVisible(false);
+                setEditEntry(null);
+            } catch (error) {
+                const { code } = toServerError(error);
+                if (code === "revision_conflict") {
+                    // Let the user decide with the latest version of the other device already known.
+                    await vault.refresh().catch(() => undefined);
+                    setConflictEntry(entry);
+                } else {
+                    notifyServerError(error);
+                    if (code === "saved_not_synchronized") {
+                        setEntryEditVisible(false);
+                        setEditEntry(null);
+                    }
+                }
+            } finally {
+                setSaving(false);
+            }
+        },
+        [notifyServerError, selectVaultItem, vault.refresh, vault.saveEntry]
+    );
+
+    // The user decided what to do when an entry was changed on two devices.
+    const onConflictClose = React.useCallback(
+        (result: DialogResult) => {
+            setConflictEntry(undefined);
+            if (result === DialogResult.Yes && conflictEntry) {
+                void saveVaultEntry(vault.rebaseEntry(conflictEntry));
+            }
+        },
+        [conflictEntry, saveVaultEntry, vault.rebaseEntry]
+    );
+
+    // The name for a new or renamed directory was given.
+    const onDirectoryClose = React.useCallback(
+        async (name?: string) => {
+            if (name !== undefined) {
+                setSaving(true);
+                try {
+                    if (name !== editDirectory?.name) {
+                        selectVaultItem(await vault.saveDirectory(name, editDirectory));
+                    }
+                } catch (error) {
+                    notifyServerError(error);
+                    if (toServerError(error).code === "revision_conflict") {
+                        await vault.refresh().catch(() => undefined);
+                    }
+                } finally {
+                    setSaving(false);
+                }
+            }
+            setDirectoryVisible(false);
+        },
+        [editDirectory, notifyServerError, selectVaultItem, vault.refresh, vault.saveDirectory]
+    );
+
+    // Saves an earlier version or a deleted entry as the latest one. The popup displays the errors.
+    const onRestoreEntry = React.useCallback(
+        async (oldEntry: OpenedEntry) => {
+            selectVaultItem(await vault.restoreEntry(oldEntry));
+            setOldEntriesVisible(false);
+            notification("success", lv("restored"), 5);
+        },
+        [lv, notification, selectVaultItem, vault.restoreEntry]
+    );
+
+    const onOldEntriesClose = React.useCallback(() => setOldEntriesVisible(false), []);
+
+    // Copies a file to the vault.
+    const importFile = React.useCallback(
+        async (fileName: string, password: string) => {
+            const file = await loadFile(password, fileName);
+            if (!file.ok) {
+                notification("error", lm("fileOpenFail", undefined, { msg: file.errorMessage }), 5);
+                return;
+            }
+            setImportResult(undefined);
+            setImportedFile(fileName);
+            try {
+                setImportResult(await vault.importFile(file.fileData, file.dataOptions));
+            } catch (error) {
+                setImportedFile(undefined);
+                notifyServerError(error);
+            }
+        },
+        [lm, notification, notifyServerError, vault.importFile]
+    );
+
+    // Saves the vault to a file.
+    const exportFile = React.useCallback(
+        async (fileName: string, password: string) => {
+            const { fileData, damaged } = vault.getFileData();
+            const saved = await saveFile(fileData, password, fileName);
+            // Make sure that the backup can be used.
+            const opened = saved.ok ? await loadFile(password, fileName) : saved;
+            if (!opened.ok || JSON.stringify(opened.fileData) !== JSON.stringify(fileData.entries)) {
+                const message = opened.errorMessage ?? "";
+                notification("error", lv("exportFailed", undefined, { message }, false), 8);
+            } else if (damaged > 0) {
+                notification("warning", lv("exportIncomplete", undefined, { count: damaged }), 8);
+            } else {
+                notification("success", lv("exportSucceeded", undefined, { file: fileName }, false), 8);
+            }
+        },
+        [lv, notification, vault.getFileData]
+    );
+
+    // The file to import or to export to was chosen.
+    const onVaultFileClose = React.useCallback(
+        (userAccepted: boolean, fileName?: string, password?: string) => {
+            setVaultFileMode(undefined);
+            if (userAccepted && fileName && password) {
+                void (vaultFileMode === FileQueryMode.Open ? importFile : exportFile)(fileName, password);
+            }
+        },
+        [exportFile, importFile, vaultFileMode]
+    );
+
+    const onImportResultClose = React.useCallback(() => setImportedFile(undefined), []);
+
+    // Gets the latest changes from the server.
+    const refreshVault = React.useCallback(() => {
+        vault.refresh().catch(notifyServerError);
+    }, [notifyServerError, vault.refresh]);
+
+    // A menu item or a button of the vault was clicked.
+    const onVaultAction = React.useCallback(
+        (action: VaultActionNames) => {
+            switch (action) {
+                case "sync": {
+                    refreshVault();
+                    break;
+                }
+                case "import": {
+                    setVaultFileMode(FileQueryMode.Open);
+                    break;
+                }
+                case "export": {
+                    setVaultFileMode(FileQueryMode.SaveAs);
+                    break;
+                }
+                case "add_directory": {
+                    setEditDirectory(undefined);
+                    setDirectoryVisible(true);
+                    break;
+                }
+                case "history": {
+                    setHistoryEntry(entry ?? undefined);
+                    setOldEntriesVisible(true);
+                    break;
+                }
+                case "deleted_entries": {
+                    setHistoryEntry(undefined);
+                    setOldEntriesVisible(true);
+                    break;
+                }
+            }
+        },
+        [entry, refreshVault]
+    );
+
+    // Opens the sign-in view after the server didn't answer.
+    const signInAgain = React.useCallback(() => {
+        void vault.signOut().then(() => setServerVisible(true));
+    }, [vault.signOut]);
+
     // The entry editor popup was closed. Handle the possible changes.
     const onEditClose = React.useCallback(
         (userAccepted: boolean, entry?: DataEntry | undefined) => {
+            if (isVault && userAccepted && entry) {
+                void saveVaultEntry(entry);
+                return;
+            }
             // If the popup was accepted and there is something set in the entry...
             if (userAccepted && entry) {
                 // ...update the data source and re-set the state variables.
@@ -342,23 +638,30 @@ const App = ({ className }: AppProps) => {
             // Hide the popup.
             setEntryEditVisible(false);
         },
-        [dataSource]
+        [dataSource, isVault, saveVaultEntry]
     );
 
     // The user requested to edit a selected entry or category. Set the editor visible.
     const onEditClick = React.useCallback(() => {
-        if (entry) {
+        if (isVault && entry?.parentId === -1) {
+            setEditDirectory(entry);
+            setDirectoryVisible(true);
+        } else if (entry) {
             setEditEntry({ ...entry });
             setEntryEditMode(ModifyType.Edit);
             setEntryEditVisible(true);
         }
-    }, [entry]);
+    }, [entry, isVault]);
 
     // Memoize the application title based on the current file and whether it is changed.
     const title = React.useMemo(() => {
+        if (isVault) {
+            const server = vault.status?.server?.replace(/^https?:\/\//, "");
+            return `Password Keeper [${vault.status?.user?.userName} @ ${server}]`;
+        }
         const fileChangeIndicator = fileChanged ? " *" : "";
         return currentFile === undefined ? "Password Keeper" : `Password Keeper [${currentFile}${fileChangeIndicator}]`;
-    }, [currentFile, fileChanged]);
+    }, [currentFile, fileChanged, isVault, vault.status]);
 
     // Increase the failed password count, display a warning message and close the program
     // if the failed password counter reached its predefined limit.
@@ -484,26 +787,60 @@ const App = ({ className }: AppProps) => {
 
     // An entry was selected to be added. Set the editing type to new and
     // set the edit entry popup visible.
-    const addItem = React.useCallback(() => {
+    const addItem = React.useCallback(async () => {
         setEntryEditMode(ModifyType.New);
+        if (isVault) {
+            const directories = dataSource.filter(f => f.parentId === -1 && !f.vault?.isDamaged);
+            const selectedId = entry?.parentId === -1 ? entry.id : entry?.parentId;
+            let parentId = (directories.find(f => f.id === selectedId) ?? directories[0])?.id;
+            if (parentId === undefined) {
+                // The vault is empty. The entries need a directory.
+                try {
+                    parentId = await vault.saveDirectory(lv("general"), undefined, true);
+                } catch (error) {
+                    notifyServerError(error);
+                    return;
+                }
+            }
+            setEditEntry({ name: "", password: "", userName: "", notes: "", tags: "", id: 0, parentId });
+            setEntryEditVisible(true);
+            return;
+        }
         const parentId = entry && entry.parentId === -1 ? entry.id : generalId;
         const editEntry = newEntry(parentId, dataSource, "");
         setEditEntry(editEntry);
         setEntryEditVisible(true);
-    }, [dataSource, entry]);
+    }, [dataSource, entry, isVault, lv, notifyServerError, vault.saveDirectory]);
 
     // Memoize the delete query message based on the selected entry.
     const deleteQueryMessage = React.useMemo(() => {
+        if (isVault) {
+            const count = dataSource.filter(f => f.parentId === entry?.id).length;
+            return entry?.parentId === -1
+                ? lv("queryDeleteDirectory", undefined, { name: entry.name, count }, false)
+                : lv("queryDeleteEntry", undefined, { entry: entry?.name }, false);
+        }
         const message =
             entry?.parentId === -1
                 ? lm("queryDeleteTag", undefined, { tag: entry?.name })
                 : lm("queryDeleteEntry", undefined, { entry: entry?.name });
         return message;
-    }, [entry, lm]);
+    }, [dataSource, entry, isVault, lm, lv]);
 
     // A callback for the ConfirmPopup after querying about deleting a selected category or entry.
     const deleteEntry = React.useCallback(
         (e: DialogResult) => {
+            if (isVault) {
+                setDialogVisible(false);
+                if (e === DialogResult.Yes && entry) {
+                    const deleted = entry.parentId === -1 ? vault.deleteDirectory(entry) : vault.deleteEntry(entry);
+                    deleted.catch(error => {
+                        notifyServerError(error);
+                        refreshVault();
+                    });
+                }
+                return;
+            }
             // If the popup was accepted, delete the selected category or entry.
             if (e === DialogResult.Yes && entry) {
                 const newDataSource = deleteEntryOrCategory(dataSource, entry);
@@ -517,7 +854,7 @@ const App = ({ className }: AppProps) => {
 
             setEntry(null);
         },
-        [dataSource, entry]
+        [dataSource, entry, isVault, notifyServerError, refreshVault, vault.deleteDirectory, vault.deleteEntry]
     );
 
     // A callback for the ConfirmPopup after querying whether to save changes to the
@@ -565,6 +902,13 @@ const App = ({ className }: AppProps) => {
         [increaseFileLockFail]
     );
 
+    // The user signed in or unlocked the account. Display the vault, unless the popup has something important to tell.
+    const serverSignedIn = React.useCallback((status: ServerStatus) => {
+        if (status.user?.role !== "admin" && status.isAccountKeySaved) {
+            setServerVisible(false);
+        }
+    }, []);
+
     // Close the about popup.
     const aboutClose = React.useCallback(() => {
         setAboutVisible(false);
@@ -579,14 +923,14 @@ const App = ({ className }: AppProps) => {
     // A callback to unlock the view locked with an overlay.
     // If an existing file is opened a password dialog is displayed instead to unlock the view.
     const lockOverlayClick = React.useCallback(() => {
-        if (isNewFile) {
+        if (isNewFile && !vault.isLocked) {
             setViewLocked(false);
             void expandTreeListSelection();
         } else {
             setLockPasswordQueryVisible(true);
             setViewLocked(false);
         }
-    }, [expandTreeListSelection, isNewFile]);
+    }, [expandTreeListSelection, isNewFile, vault.isLocked]);
 
     // Locks the view via user interaction.
     const lockViewClick = React.useCallback(() => {
@@ -620,6 +964,26 @@ const App = ({ className }: AppProps) => {
     const queryUnlockPassword = React.useCallback(
         (userAccepted: boolean, password?: string) => {
             setLockPasswordQueryVisible(false);
+            if (vault.isLocked) {
+                // The view stays locked while the password is checked, which takes a moment.
+                setViewLocked(true);
+                if (userAccepted && password) {
+                    vault
+                        .unlock(password)
+                        .then(() => {
+                            setViewLocked(false);
+                            expandTreeListSelection();
+                            setPasswordFailedCount(0);
+                        })
+                        .catch(error => {
+                            notifyServerError(error);
+                            if (toServerError(error).code === "wrong_password") {
+                                increaseFileLockFail();
+                            }
+                        });
+                }
+                return;
+            }
             if (userAccepted) {
                 // Validate the unlock password against the given password.
                 if (password === getFilePassword()) {
@@ -638,7 +1002,14 @@ const App = ({ className }: AppProps) => {
                 setViewLocked(true);
             }
         },
-        [expandTreeListSelection, getFilePassword, increaseFileLockFail]
+        [
+            expandTreeListSelection,
+            getFilePassword,
+            increaseFileLockFail,
+            notifyServerError,
+            vault.isLocked,
+            vault.unlock,
+        ]
     );
 
     // Restore the window state when the settings have been loaded.
@@ -649,13 +1020,23 @@ const App = ({ className }: AppProps) => {
     }, [settingsLoaded, settings]);
 
     // File options were changed. Apply the changes and set the file changed flag.
-    const fileOptionsChanged = React.useCallback((userAccepted: boolean, fileOptions?: FileOptions) => {
-        if (userAccepted && fileOptions) {
-            setFileOptions(fileOptions);
-            setFileChanged(true);
-        }
-        setFilePreferencesVisible(false);
-    }, []);
+    const fileOptionsChanged = React.useCallback(
+        (userAccepted: boolean, fileOptions?: FileOptions) => {
+            if (userAccepted && fileOptions) {
+                if (isVault) {
+                    vault.saveOptions(fileOptions).catch(error => {
+                        notifyServerError(error);
+                        refreshVault();
+                    });
+                } else {
+                    setFileOptions(fileOptions);
+                    setFileChanged(true);
+                }
+            }
+            setFilePreferencesVisible(false);
+        },
+        [isVault, notifyServerError, refreshVault, vault.saveOptions]
+    );
 
     // The file preferences was requested to be modified.
     const filePreferencesClick = React.useCallback(() => {
@@ -696,6 +1077,12 @@ const App = ({ className }: AppProps) => {
         return () => globalThis.removeEventListener("resize", onTreeResize);
     }, [onTreeResize]);
 
+    const directories = React.useMemo(() => dataSource.filter(f => f.parentId === -1), [dataSource]);
+    const allTags = React.useMemo(
+        () => (isVault ? generateTags(dataSource) : dataTags.values),
+        [dataSource, dataTags.values, isVault]
+    );
+
     // Don't render the page if the settings have not been loaded yet.
     if (!settingsLoaded || settings === null) {
         return null;
@@ -731,6 +1118,9 @@ const App = ({ className }: AppProps) => {
                 filePreferencesClick={filePreferencesClick}
                 isNewFile={isNewFile}
                 isfileChanged={fileChanged}
+                isVault={isVault}
+                readOnly={vault.isOffline}
+                onVaultAction={onVaultAction}
                 darkMode={previewDarkMode ?? settings.dark_mode ?? false}
             />
             <div //
@@ -741,6 +1131,16 @@ const App = ({ className }: AppProps) => {
                 onKeyDown={resetTimeOut}
                 onKeyUp={resetTimeOut}
             >
+                {isVault && (
+                    <VaultNotice //
+                        status={vault.status}
+                        isOffline={vault.isOffline}
+                        error={vault.connectionError}
+                        locale={settings.locale}
+                        onSignIn={signInAgain}
+                        onRetry={refreshVault}
+                    />
+                )}
                 <div id="mainView" className="App-itemsView">
                     <StyledPasswordList //
                         searchValue={searchTextBoxValue}
@@ -753,6 +1153,7 @@ const App = ({ className }: AppProps) => {
                         setLastAddedDeletedId={setLastAddedDeletedId}
                         darkMode={previewDarkMode ?? settings.dark_mode ?? false}
                         height={listHeight}
+                        showGeneral={!isVault}
                     />
                     <StyledEntryEditor //
                         className="App-PasswordEntryEditor"
@@ -775,7 +1176,9 @@ const App = ({ className }: AppProps) => {
                     mode={entryEditMode}
                     visible={entryEditVisible}
                     onClose={onEditClose}
-                    allTags={dataTags.values}
+                    directories={isVault ? directories : undefined}
+                    busy={saving}
+                    allTags={allTags}
                     notesFont={fileOptions?.notesFont}
                     useHtmlOnNotes={fileOptions?.useHtmlOnNotes}
                     defaultUseMarkdown={fileOptions?.useMarkdownOnNotes}
@@ -788,6 +1191,44 @@ const App = ({ className }: AppProps) => {
                     onClose={filePopupClose}
                     mode={filePopupMode}
                     currentFile={currentFile}
+                    darkMode={previewDarkMode ?? settings.dark_mode ?? false}
+                />
+                <StyledOpenSaveFilePopup //
+                    visible={vaultFileMode !== undefined}
+                    onClose={onVaultFileClose}
+                    mode={vaultFileMode ?? FileQueryMode.Open}
+                    currentFile={undefined}
+                    darkMode={previewDarkMode ?? settings.dark_mode ?? false}
+                />
+                <DirectoryPopup //
+                    visible={directoryVisible}
+                    directory={editDirectory}
+                    busy={saving}
+                    onClose={onDirectoryClose}
+                />
+                <StyledOldEntriesPopup //
+                    visible={oldEntriesVisible}
+                    entry={historyEntry}
+                    directories={directories}
+                    options={fileOptions}
+                    locale={settings.locale ?? "en"}
+                    darkMode={previewDarkMode ?? settings.dark_mode ?? false}
+                    load={vault.loadOldEntries}
+                    toDisplayed={vault.toDisplayed}
+                    onRestore={onRestoreEntry}
+                    onClose={onOldEntriesClose}
+                />
+                <ImportResultPopup //
+                    fileName={importedFile}
+                    result={importResult}
+                    onClose={onImportResultClose}
+                />
+                <StyledConfirmPopup //
+                    visible={conflictEntry !== undefined}
+                    mode={PopupType.Warning}
+                    message={lv("queryReplace")}
+                    buttons={DialogButtons.Yes | DialogButtons.No}
+                    onClose={onConflictClose}
                     darkMode={previewDarkMode ?? settings.dark_mode ?? false}
                 />
                 <StyledConfirmPopup //
@@ -820,6 +1261,8 @@ const App = ({ className }: AppProps) => {
                     locale={settings.locale}
                     darkMode={previewDarkMode ?? settings.dark_mode ?? false}
                     onClose={serverClose}
+                    onStatusChange={vault.setStatus}
+                    onSignedIn={serverSignedIn}
                     onUnlock={serverUnlock}
                 />
                 <StyledAboutPopup //
@@ -850,6 +1293,7 @@ const App = ({ className }: AppProps) => {
                 )}
                 <FilePreferencesPopupStyled //
                     visible={filePreferencesVisible}
+                    title={isVault ? lv("notePreferences") : undefined}
                     fileOptions={fileOptions}
                     onClose={fileOptionsChanged}
                     darkMode={previewDarkMode ?? settings.dark_mode ?? false}

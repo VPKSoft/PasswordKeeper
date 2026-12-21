@@ -26,7 +26,7 @@ import classNames from "classnames";
 import * as React from "react";
 import { styled } from "styled-components";
 import { darkModeMenuBackground, lightModeMenuBackground } from "./AntdConstants";
-import { type ActionNames, type AppMenuProps, StyledAppMenu } from "./AppMenu";
+import { type ActionNames, type AppMenuProps, StyledAppMenu, type VaultActionNames } from "./AppMenu";
 import { type AppToolbarProps, StyledAppToolbar } from "./AppToolbar";
 
 /**
@@ -50,6 +50,8 @@ type AppMenuToolbarProps = Omit<AppMenuProps, "onItemClick"> &
         fileCloseClick: () => void;
         /** Occurs when the help item was clicked. */
         onHelpClick: () => void;
+        /** Occurs when an item for the vault on the server was clicked. */
+        onVaultAction: (action: VaultActionNames) => void;
     };
 
 /**
@@ -62,6 +64,8 @@ const AppMenuToolbar = ({
     entry,
     isNewFile,
     isfileChanged,
+    isVault,
+    readOnly,
     searchValue,
     darkMode,
     searchValueChanged,
@@ -80,6 +84,7 @@ const AppMenuToolbar = ({
     fileCloseClick,
     onHelpClick,
     filePreferencesClick,
+    onVaultAction,
     testClick,
 }: AppMenuToolbarProps) => {
     const onItemClick = React.useCallback(
@@ -145,6 +150,7 @@ const AppMenuToolbar = ({
                 }
 
                 default: {
+                    onVaultAction(action);
                     break;
                 }
             }
@@ -160,6 +166,7 @@ const AppMenuToolbar = ({
             loadFileClick,
             newFileClick,
             onHelpClick,
+            onVaultAction,
             saveFileAsClick,
             saveFileClick,
             serverClick,
@@ -174,6 +181,8 @@ const AppMenuToolbar = ({
                 entry={entry}
                 isNewFile={isNewFile}
                 isfileChanged={isfileChanged}
+                isVault={isVault}
+                readOnly={readOnly}
                 darkMode={darkMode}
             />
             <StyledAppToolbar //
@@ -189,6 +198,9 @@ const AppMenuToolbar = ({
                 searchValueChanged={searchValueChanged}
                 filePreferencesClick={filePreferencesClick}
                 testClick={testClick}
+                isVault={isVault}
+                readOnly={readOnly}
+                onVaultAction={onVaultAction}
                 darkMode={darkMode}
             />
         </div>

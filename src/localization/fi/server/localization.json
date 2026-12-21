@@ -133,5 +133,7 @@
     "error_keys_changed": "Salausavaimet ovat vaihtuneet. Hae uusimmat tiedot ja yritä uudelleen.",
     "error_entry_too_large": "Tietue on liian suuri. Suurin koko on noin yksi megatavu.",
     "error_saved_not_synchronized": "Muutos tallennettiin, mutta uusimpia tietoja ei saatu haettua. Älä tallenna sitä uudelleen.",
-    "error_older_data": "Palvelin palautti vanhempia tietoja kuin aiemmin. Se on ehkä palautettu varmuuskopiosta. Ota yhteyttä pääkäyttäjään."
+    "error_offline": "Palvelin ei vastaa, joten mitään ei voi muuttaa. Kirjaudu uudelleen, kun yhteys toimii.",
+    "error_copy_not_removed": "Salasanoja ei voitu poistaa tältä laitteelta. Yritä uudelleen.",
+    "error_older_data": "Palvelin palautti vanhempia tietoja kuin aiemmin. Kysy pääkäyttäjältä, onko se palautettu varmuuskopiosta. Jos on, poista salasanat tältä laitteelta kohdassa Työkalut > Palvelintili ja kirjaudu uudelleen."
 }

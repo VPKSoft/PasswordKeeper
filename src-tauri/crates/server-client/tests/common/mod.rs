@@ -24,13 +24,13 @@ SOFTWARE.
 
 //! What the tests with a real server share.
 
-use server_client::{MemoryStore, NewKeys, Result, ServerClient};
+use server_client::{MemoryStore, NewKeys, NoOfflineStore, Result, ServerClient};
 use zeroize::Zeroizing;
 
 pub const PASSWORD: &str = "correct horse battery";
 
 pub fn client(device: &str) -> ServerClient {
-    ServerClient::new(MemoryStore::default(), device)
+    ServerClient::new(MemoryStore::default(), NoOfflineStore, device)
 }
 
 pub fn text(value: &str) -> Zeroizing<String> {

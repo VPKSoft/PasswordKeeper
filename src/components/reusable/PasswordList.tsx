@@ -1,4 +1,4 @@
-import { FolderOpenFilled, FolderOpenOutlined, TagsOutlined } from "@ant-design/icons";
+import { FolderOpenFilled, FolderOpenOutlined, TagsOutlined, WarningOutlined } from "@ant-design/icons";
 import type { DataNode, EventDataNode } from "antd/es/tree";
 import Tree from "antd/es/tree/Tree";
 import classNames from "classnames";
@@ -26,6 +26,8 @@ type PasswordListProps = {
     lastAddedDeletedId: number;
     /** A value indicating whether to use dark mode with the application. */
     darkMode: boolean;
+    /** A value indicating whether to display the category for the uncategorized entries also when it doesn't exist. */
+    showGeneral?: boolean;
     /** The height of the {@link Tree} component. */
     height: number | undefined;
     /** Set the identifier to added, updated or deleted data entry. */
@@ -48,6 +50,7 @@ const PasswordList = ({
     searchValue,
     expandedKeys,
     lastAddedDeletedId,
+    showGeneral = true,
     height,
     setLastAddedDeletedId,
     setExpandedKeys,
@@ -88,13 +91,13 @@ const PasswordList = ({
                 }
             }
         }
-        let result = [generalNode, ...parents].map(f => createNode(f, children, generalName));
+        let result = [...(showGeneral ? [generalNode] : []), ...parents].map(f => createNode(f, children, generalName));
         if (searching) {
             result = result.filter(f => f.children && f.children.length > 0);
         }
 
         return result;
-    }, [dataSource, lm, searchValue.searchMode, searchValue.value]);
+    }, [dataSource, lm, searchValue.searchMode, searchValue.value, showGeneral]);
 
     // Expand all search results if any results were found.
     React.useEffect(() => {
@@ -196,6 +199,9 @@ const createNode = (value: DataEntry, values: DataEntry[], generalName: string) 
     let icon = <TagsOutlined />;
     if (isGroup(value)) {
         icon = value.id === generalId ? <FolderOpenFilled /> : <FolderOpenOutlined />;
+    }
+    if (value.vault?.isDamaged) {
+        icon = <WarningOutlined />;
     }
     const result: DataNode & { data: DataEntry } = {
         title: value.id === generalId ? generalName : value.name,

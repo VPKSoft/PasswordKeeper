@@ -26,9 +26,11 @@ import { faFloppyDisk as faFloppyDiskSave } from "@fortawesome/free-regular-svg-
 import {
     faFloppyDisk,
     faFolderOpen,
+    faFolderPlus,
     faHammer,
     faLock,
     faPen,
+    faRotate,
     faSliders,
     faSquarePlus,
     faTrashCan,
@@ -43,6 +45,7 @@ import type { DataEntry } from "../../types/PasswordEntry";
 import type { CommonProps } from "../Types";
 import { type SearchTextBoxValue, StyledSearchTextBox } from "../reusable/inputs/SearchTextBox";
 import { darkModeMenuBackground, lightModeMenuBackground } from "./AntdConstants";
+import type { VaultActionNames } from "./AppMenu";
 
 /**
  * The props for the {@link AppToolbar} component.
@@ -72,6 +75,12 @@ export type AppToolbarProps = {
     lockViewClick: () => void;
     /** Occurs the file preferences item was clicked. */
     filePreferencesClick: () => void;
+    /** A value indicating whether the vault on the server is displayed instead of a file. */
+    isVault: boolean;
+    /** A value indicating whether nothing can be changed. */
+    readOnly: boolean;
+    /** Occurs when an item for the vault on the server was clicked. */
+    onVaultAction: (action: VaultActionNames) => void;
     /** Occurs when the test something item was clicked. ONLY for development purposes; do not define in production. */
     testClick?: () => void;
 } & CommonProps;
@@ -94,10 +103,14 @@ const AppToolbar = ({
     deleteClick,
     lockViewClick,
     filePreferencesClick,
+    isVault,
+    readOnly,
+    onVaultAction,
     testClick,
 }: AppToolbarProps) => {
     const lm = useLocalize("menu");
     const ls = useLocalize("settings");
+    const lv = useLocalize("vault");
 
     // Clear the search box when the Escape key is pressed.
     const onSearchKeyDown = React.useCallback(
@@ -116,50 +129,73 @@ const AppToolbar = ({
                 <Button //
                     icon={<FontAwesomeIcon icon={faSquarePlus} />}
                     onClick={addClick}
+                    disabled={readOnly}
                 />
             </Tooltip>
             <Tooltip title={lm("itemEdit")}>
                 <Button //
                     icon={<FontAwesomeIcon icon={faPen} />}
                     onClick={editClick}
-                    disabled={entry === undefined}
+                    disabled={entry === undefined || readOnly || entry.vault?.isDamaged}
                 />
             </Tooltip>
             <Tooltip title={lm("itemDelete")}>
                 <Button //
                     icon={<FontAwesomeIcon icon={faTrashCan} />}
                     onClick={deleteClick}
-                    disabled={entry === undefined}
+                    disabled={entry === undefined || readOnly}
                 />
             </Tooltip>
-            <Tooltip title={lm("fileSave")}>
-                <Button //
-                    icon={<FontAwesomeIcon icon={faFloppyDiskSave} />}
-                    onClick={saveFileClick}
-                />
-            </Tooltip>
-            <Tooltip title={lm("fileSaveAs")}>
-                <Button //
-                    icon={<FontAwesomeIcon icon={faFloppyDisk} />}
-                    onClick={saveFileAsClick}
-                />
-            </Tooltip>
-            <Tooltip title={lm("fileOpen")}>
-                <Button //
-                    icon={<FontAwesomeIcon icon={faFolderOpen} />}
-                    onClick={loadFileClick}
-                />
-            </Tooltip>
+            {isVault ? (
+                <>
+                    <Tooltip title={lv("addDirectory")}>
+                        <Button
+                            icon={<FontAwesomeIcon icon={faFolderPlus} />}
+                            onClick={() => onVaultAction("add_directory")}
+                            disabled={readOnly}
+                        />
+                    </Tooltip>
+                    <Tooltip title={lv("sync")}>
+                        <Button
+                            icon={<FontAwesomeIcon icon={faRotate} />}
+                            onClick={() => onVaultAction("sync")}
+                            disabled={readOnly}
+                        />
+                    </Tooltip>
+                </>
+            ) : (
+                <>
+                    <Tooltip title={lm("fileSave")}>
+                        <Button //
+                            icon={<FontAwesomeIcon icon={faFloppyDiskSave} />}
+                            onClick={saveFileClick}
+                        />
+                    </Tooltip>
+                    <Tooltip title={lm("fileSaveAs")}>
+                        <Button //
+                            icon={<FontAwesomeIcon icon={faFloppyDisk} />}
+                            onClick={saveFileAsClick}
+                        />
+                    </Tooltip>
+                    <Tooltip title={lm("fileOpen")}>
+                        <Button //
+                            icon={<FontAwesomeIcon icon={faFolderOpen} />}
+                            onClick={loadFileClick}
+                        />
+                    </Tooltip>
+                </>
+            )}
             <Tooltip title={lm("lockView")}>
                 <Button //
                     icon={<FontAwesomeIcon icon={faLock} />}
                     onClick={lockViewClick}
                 />
             </Tooltip>
-            <Tooltip title={ls("filePreferences")}>
+            <Tooltip title={isVault ? lv("notePreferences") : ls("filePreferences")}>
                 <Button //
                     icon={<FontAwesomeIcon icon={faSliders} />}
                     onClick={filePreferencesClick}
+                    disabled={readOnly}
                 />
             </Tooltip>
             <StyledSearchTextBox //

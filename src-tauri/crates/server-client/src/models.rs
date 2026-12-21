@@ -78,7 +78,7 @@ pub(crate) struct UserKeys {
     pub(crate) signature: Bytes,
 }
 
-#[derive(Clone, Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct VaultKeys {
     pub(crate) wrapped_user_key: Bytes,
@@ -162,6 +162,10 @@ pub struct Status {
     pub fingerprint: Option<String>,
     /// Whether this device has the account key for the next time.
     pub is_account_key_saved: bool,
+    /// Whether the vault was opened from the copy on this device, without a connection.
+    pub is_offline: bool,
+    /// When the vault was last received from the server, in milliseconds since 1970.
+    pub synced_at: Option<u64>,
 }
 
 /// The new keys, for the user to write down.
@@ -238,7 +242,7 @@ pub struct AuditEvent {
     pub details: String,
 }
 
-#[derive(Deserialize)]
+#[derive(Clone, PartialEq, Serialize, Deserialize)]
 pub(crate) struct SealedSettings {
     pub(crate) revision: u64,
     pub(crate) content: Option<Bytes>,

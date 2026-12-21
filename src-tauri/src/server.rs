@@ -27,8 +27,9 @@ SOFTWARE.
 //! These commands fail with an error that has a `code`, for which the frontend shows its own text.
 
 use server_client::{
-    AuditEvent, Invitation, Invitee, ManagedUser, NewKeys, Result, ServerClient, SessionInfo,
-    Status, SystemStore, UserChanges,
+    AuditEvent, EntryChanges, FolderStore, Invitation, Invitee, ManagedUser, NewKeys,
+    NoOfflineStore, OpenedEntry, Result, ServerClient, SessionInfo, Status, SystemStore,
+    UserChanges, UserSettings, VaultContents,
 };
 use std::time::Duration;
 use tauri::{AppHandle, Manager, State};
@@ -36,9 +37,20 @@ use zeroize::Zeroizing;
 
 type Client<'a> = State<'a, ServerClient>;
 
-/// Creates the client the commands use.
-pub fn create_client() -> ServerClient {
-    ServerClient::new(SystemStore, &tauri_plugin_os::hostname())
+/// Creates the client the commands use. The encrypted copies of the vaults are in the local data folder of the app.
+///
+/// # Arguments
+/// * `app_handle` - The Tauri application handle.
+pub fn create_client(app_handle: &AppHandle) -> ServerClient {
+    let device_name = tauri_plugin_os::hostname();
+    match app_handle.path().app_local_data_dir() {
+        Ok(folder) => ServerClient::new(
+            SystemStore,
+            FolderStore::new(folder.join("vaults")),
+            &device_name,
+        ),
+        Err(_) => ServerClient::new(SystemStore, NoOfflineStore, &device_name),
+    }
 }
 
 /// Ends the session when the application closes, but doesn't wait long for a server that doesn't answer.
@@ -274,4 +286,88 @@ pub async fn server_transfer_admin(
 #[tauri::command]
 pub async fn server_audit_log(client: Client<'_>, before: Option<i64>) -> Result<Vec<AuditEvent>> {
     client.audit_log(before).await
+}
+
+/// Removes the copy of the vault from this device and signs out.
+#[tauri::command]
+pub async fn server_remove_copy(client: Client<'_>) -> Result<()> {
+    client.remove_copy().await
+}
+
+/// Gets the latest changes to the vault.
+#[tauri::command]
+pub async fn server_vault_sync(client: Client<'_>) -> Result<VaultContents> {
+    client.sync().await
+}
+
+/// Gets everything in the vault without asking the server.
+#[tauri::command]
+pub async fn server_vault_contents(client: Client<'_>) -> Result<VaultContents> {
+    client.vault_contents().await
+}
+
+/// Creates a directory. Returns its ID and the latest changes.
+#[tauri::command]
+pub async fn server_create_directory(
+    client: Client<'_>,
+    properties: String,
+) -> Result<(String, VaultContents)> {
+    client.create_directory(&properties).await
+}
+
+/// Changes a directory.
+#[tauri::command]
+pub async fn server_update_directory(
+    client: Client<'_>,
+    id: String,
+    revision: u64,
+    properties: String,
+) -> Result<VaultContents> {
+    client.update_directory(&id, revision, &properties).await
+}
+
+/// Deletes a directory and the entries in it.
+#[tauri::command]
+pub async fn server_delete_directory(client: Client<'_>, id: String) -> Result<VaultContents> {
+    client.delete_directory(&id).await
+}
+
+/// Saves and deletes entries.
+#[tauri::command]
+pub async fn server_change_entries(
+    client: Client<'_>,
+    changes: EntryChanges,
+) -> Result<VaultContents> {
+    client.change_entries(changes).await
+}
+
+/// Gets the earlier versions of an entry.
+#[tauri::command]
+pub async fn server_entry_revisions(client: Client<'_>, id: String) -> Result<Vec<OpenedEntry>> {
+    client.entry_revisions(&id).await
+}
+
+/// Gets the deleted entries of a directory that can still be restored.
+#[tauri::command]
+pub async fn server_deleted_entries(
+    client: Client<'_>,
+    directory_id: String,
+) -> Result<Vec<OpenedEntry>> {
+    client.deleted_entries(&directory_id).await
+}
+
+/// Gets the settings that are the same on all devices of the user.
+#[tauri::command]
+pub async fn server_settings(client: Client<'_>) -> Result<UserSettings> {
+    client.settings().await
+}
+
+/// Saves the settings that are the same on all devices of the user.
+#[tauri::command]
+pub async fn server_save_settings(
+    client: Client<'_>,
+    revision: u64,
+    content: String,
+) -> Result<()> {
+    client.save_settings(revision, &content).await
 }

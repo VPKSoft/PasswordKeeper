@@ -133,5 +133,7 @@
     "error_keys_changed": "The encryption keys have changed. Get the latest data and try again.",
     "error_entry_too_large": "The entry is too large. The largest size is about one megabyte.",
     "error_saved_not_synchronized": "The change was saved, but the latest data could not be received. Don't save it again.",
-    "error_older_data": "The server returned older data than before. It may have been restored from a backup. Contact the admin."
+    "error_offline": "The server doesn't answer, so nothing can be changed. Sign in again when the connection works.",
+    "error_copy_not_removed": "The passwords could not be removed from this device. Try again.",
+    "error_older_data": "The server returned older data than before. Ask the admin if it has been restored from a backup. If so, remove the passwords from this device in Tools > Server account and sign in again."
 }
