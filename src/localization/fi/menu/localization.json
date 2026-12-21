@@ -15,6 +15,7 @@
     "about": "Tietoja",
     "lockView": "Lukitse näkymä",
     "fileClose": "Sulje tiedosto",
+    "serverAccount": "Palvelintili",
     "help": "Apu",
     "filePreferences": "Tiedoston ominaisuudet"
 }

@@ -50,6 +50,9 @@ import localizationFiSettings from "./localization/fi/settings/localization.json
 import localizationEnUpdates from "./localization/en/updates/localization.json";
 import localizationFiUpdates from "./localization/fi/updates/localization.json";
 
+import localizationEnServer from "./localization/en/server/localization.json";
+import localizationFiServer from "./localization/fi/server/localization.json";
+
 // Create a structure for the localization data: LocaleCode.CategoryName.
 const resources = {
     en: {
@@ -61,6 +64,7 @@ const resources = {
         menu: localizationEnMenu,
         settings: localizationEnSettings,
         updates: localizationEnUpdates,
+        server: localizationEnServer,
     },
     fi: {
         ui: localizationFiMainUI,
@@ -71,6 +75,7 @@ const resources = {
         menu: localizationFiMenu,
         settings: localizationFiSettings,
         updates: localizationFiUpdates,
+        server: localizationFiServer,
     },
 };
 
@@ -107,7 +112,16 @@ const setLocale = (locale: Locales) => {
 setLocale("en");
 
 // Create a type of the supported locale categories.
-type TranslationComponents = "settings" | "menu" | "messages" | "ui" | "entries" | "app" | "common" | "updates";
+type TranslationComponents =
+    | "settings"
+    | "menu"
+    | "messages"
+    | "ui"
+    | "entries"
+    | "app"
+    | "common"
+    | "updates"
+    | "server";
 
 /**
  * Custom hook for the i18next {@link useTranslation} hook.

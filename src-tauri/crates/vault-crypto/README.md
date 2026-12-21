@@ -1,6 +1,6 @@
 # vault-crypto
 
-End-to-end encryption for PasswordKeeper: phase 1 of the [server migration plan](../../../docs/server-migration-plan.md). The app doesn't use it yet.
+End-to-end encryption for PasswordKeeper: phase 1 of the [server migration plan](../../../docs/server-migration-plan.md). The app uses it through `server-client`.
 
 The library has no user interface, network or file code. It takes and returns bytes, which the app sends to the server.
 

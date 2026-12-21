@@ -1,0 +1,97 @@
+/*
+MIT License
+
+Copyright (c) 2026 Petteri Kautonen
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+*/
+
+using System.ComponentModel;
+using System.Diagnostics;
+using Microsoft.AspNetCore.Hosting.Server;
+using Microsoft.AspNetCore.Hosting.Server.Features;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace PasswordKeeper.Server.Tests;
+
+/// <summary>
+/// Tests that the server and the Rust client of the app understand each other.
+/// </summary>
+[Collection(DatabaseCollection.Name)]
+public class ClientTests
+{
+    [Fact]
+    public async Task Client_of_the_app_works_with_the_server()
+    {
+        Assert.SkipUnless(await RunCargoAsync("--version") is { ExitCode: 0 }, "Rust is not installed.");
+
+        await TestServer.DeleteUsersAsync();
+        await using var server = new TestServer();
+        server.UseKestrel(0);
+        server.StartServer();
+        var address = server.Services.GetRequiredService<IServer>().Features
+            .Get<IServerAddressesFeature>()!.Addresses.First().Replace("[::]", "localhost");
+
+        var result = await RunCargoAsync(
+            $"test --manifest-path \"{FindManifest()}\" --locked -p server-client --test server -- --ignored",
+            ("PASSWORD_KEEPER_TEST_SERVER", address),
+            ("PASSWORD_KEEPER_TEST_SETUP_CODE", server.SetupCode));
+        Assert.True(result!.Value.ExitCode == 0, result.Value.Output);
+        Assert.Contains("1 passed", result.Value.Output);
+    }
+
+    private static string FindManifest()
+    {
+        var folder = new DirectoryInfo(AppContext.BaseDirectory);
+        while (folder is not null && !File.Exists(Path.Combine(folder.FullName, "src-tauri", "Cargo.toml")))
+        {
+            folder = folder.Parent;
+        }
+
+        return Path.Combine(folder!.FullName, "src-tauri", "Cargo.toml");
+    }
+
+    private static async Task<(int ExitCode, string Output)?> RunCargoAsync(
+        string arguments, params (string Name, string Value)[] variables)
+    {
+        var start = new ProcessStartInfo("cargo", arguments)
+        {
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+        };
+        foreach (var (name, value) in variables)
+        {
+            start.Environment[name] = value;
+        }
+
+        try
+        {
+            using var process = Process.Start(start)!;
+            var cancellation = TestContext.Current.CancellationToken;
+            var output = process.StandardOutput.ReadToEndAsync(cancellation);
+            var errors = process.StandardError.ReadToEndAsync(cancellation);
+            await process.WaitForExitAsync(cancellation);
+            return (process.ExitCode, await errors + await output);
+        }
+        catch (Win32Exception)
+        {
+            return null;
+        }
+    }
+}
