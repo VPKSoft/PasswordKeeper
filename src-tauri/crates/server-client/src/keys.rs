@@ -80,6 +80,20 @@ impl Vault {
         })
     }
 
+    /// The keys that sign and receive everything new.
+    pub(crate) fn latest_pair(&self) -> Result<&UserKeyPair> {
+        self.key_pairs
+            .last()
+            .ok_or_else(|| vault_crypto::Error::InvalidFormat.into())
+    }
+
+    pub(crate) fn pair(&self, version: u32) -> Result<&UserKeyPair> {
+        self.key_pairs
+            .iter()
+            .find(|pair| pair.public_keys().version() == version)
+            .ok_or_else(|| vault_crypto::Error::InvalidFormat.into())
+    }
+
     pub(crate) fn fingerprint(&self) -> Option<String> {
         self.key_pairs
             .last()

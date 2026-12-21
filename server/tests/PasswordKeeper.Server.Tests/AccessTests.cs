@@ -28,6 +28,7 @@ using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using PasswordKeeper.Server.Accounts;
+using PasswordKeeper.Server.Vaults;
 
 namespace PasswordKeeper.Server.Tests;
 
@@ -71,6 +72,15 @@ public class AccessTests(TestServer server)
         ["POST /api/admin/users/{id:guid}/invitation"] = Admin,
         ["POST /api/admin/transfer"] = Admin,
         ["GET /api/admin/audit-log"] = Admin,
+        ["GET /api/me/settings"] = Vault,
+        ["PUT /api/me/settings"] = Vault,
+        ["POST /api/directories"] = Vault,
+        ["PUT /api/directories/{id:guid}"] = Vault,
+        ["DELETE /api/directories/{id:guid}"] = Vault,
+        ["GET /api/directories/{id:guid}/deleted"] = Vault,
+        ["POST /api/sync"] = Vault,
+        ["POST /api/entries"] = Vault,
+        ["GET /api/entries/{id:guid}/revisions"] = Vault,
     };
 
     private static CancellationToken Cancellation => TestContext.Current.CancellationToken;
@@ -87,7 +97,7 @@ public class AccessTests(TestServer server)
         var parts = endpoint.Split(' ');
         using var request = new HttpRequestMessage(
             new HttpMethod(parts[0]), parts[1].Replace("{id:guid}", Guid.NewGuid().ToString()));
-        if (parts[0] is "POST" or "PATCH")
+        if (parts[0] is "POST" or "PUT" or "PATCH")
         {
             // Not valid for any endpoint with a body, so nothing is changed by those that let it through
             request.Content = JsonContent.Create(new { unknown = 1 });
@@ -144,12 +154,23 @@ public class AccessTests(TestServer server)
         }
     }
 
+    private static async Task<(CreateDirectoryRequest Directory, SavedEntry Entry)> SaveDataAsync(HttpClient client)
+    {
+        var directory = TestVault.CreateDirectory();
+        var entry = TestVault.CreateEntry(directory.Id);
+        (await client.PostAsJsonAsync("/api/directories", directory, Cancellation)).EnsureSuccessStatusCode();
+        (await client.PostAsJsonAsync("/api/entries", new ChangeEntriesRequest([entry], []), Cancellation))
+            .EnsureSuccessStatusCode();
+        return (directory, entry);
+    }
+
     [Fact]
     public async Task Admin_gets_no_encrypted_data_from_any_endpoint()
     {
         var admin = await server.ResetAsync();
         var member = await server.AddUserAsync(admin, "member");
         var client = server.CreateClient(admin);
+        var (directory, entry) = await SaveDataAsync(server.CreateClient(member));
         await using var context = TestDatabase.CreateContext();
         var credential = await context.UserCredentials.SingleAsync(row => row.User.UserName == "member", Cancellation);
         byte[][] secrets =
@@ -157,6 +178,7 @@ public class AccessTests(TestServer server)
             member.Password.AuthKey, member.Password.WrappedUserKey!,
             member.Recovery.AuthKey, member.Recovery.WrappedUserKey!,
             member.Keys!.WrappedPrivateKeys, credential.AuthKeyHash, credential.RecoveryAuthKeyHash!,
+            directory.Properties, directory.WrappedKey, entry.Content, entry.WrappedKey,
         ];
 
         var responses = new List<string>
@@ -168,6 +190,18 @@ public class AccessTests(TestServer server)
         foreach (var endpoint in Expected.Keys.Where(endpoint => endpoint.StartsWith("GET ", StringComparison.Ordinal)))
         {
             responses.Add(await (await SendAsync(client, endpoint)).Content.ReadAsStringAsync(Cancellation));
+        }
+
+        // Also with the right IDs
+        foreach (var response in new[]
+        {
+            await client.PostAsJsonAsync("/api/sync", new SyncRequest([]), Cancellation),
+            await client.GetAsync($"/api/entries/{entry.Id}/revisions", Cancellation),
+            await client.GetAsync($"/api/directories/{directory.Id}/deleted", Cancellation),
+        })
+        {
+            Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+            responses.Add(await response.Content.ReadAsStringAsync(Cancellation));
         }
 
         // Makes sure that the user list was really included
@@ -186,6 +220,7 @@ public class AccessTests(TestServer server)
         var admin = await server.ResetAsync();
         var member = await server.AddUserAsync(admin, "member");
         var client = server.CreateClient(member);
+        var (directory, entry) = await SaveDataAsync(client);
         await client.PostAsJsonAsync("/api/auth/login", member.ToLogin(), Cancellation);
         await client.PostAsJsonAsync("/api/auth/login", member.ToLogin() with { AuthKey = admin.Password.AuthKey }, Cancellation);
         var refreshed = await TestServer.PostAsync<Tokens>(
@@ -204,6 +239,8 @@ public class AccessTests(TestServer server)
             Convert.ToHexString(member.Password.AuthKey),
             member.SignedIn.Tokens.AccessToken, member.SignedIn.Tokens.RefreshToken,
             refreshed.AccessToken, refreshed.RefreshToken,
+            Convert.ToBase64String(entry.Content), Convert.ToBase64String(entry.WrappedKey),
+            Convert.ToHexString(entry.Content), Convert.ToBase64String(directory.WrappedKey),
         ];
         foreach (var secret in secrets)
         {

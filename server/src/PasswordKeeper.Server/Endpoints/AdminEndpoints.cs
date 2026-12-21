@@ -128,12 +128,20 @@ public static class AdminEndpoints
             return ApiProblem.AdminCannotChange();
         }
 
+        // The personal directories go first, as the user's keys can't be deleted before what they have signed. Anything
+        // the user has signed in other directories is still there, and keeps the user from being deleted
+        await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
+        await context.VaultDirectories.Where(row => row.OwnerUserId == id).ExecuteDeleteAsync(cancellationToken);
         context.Users.Remove(user);
         context.AddAuditEvent(AuditEvents.UserDeleted, SessionAuthenticationHandler.GetUserId(http.User), id,
             new { user.UserName });
-        return await context.TrySaveAsync(cancellationToken) is null
-            ? TypedResults.NoContent()
-            : ApiProblem.SignaturesInUse();
+        if (await context.TrySaveAsync(cancellationToken) is not null)
+        {
+            return ApiProblem.SignaturesInUse();
+        }
+
+        await transaction.CommitAsync(cancellationToken);
+        return TypedResults.NoContent();
     }
 
     /// <summary>

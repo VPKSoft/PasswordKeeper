@@ -23,16 +23,20 @@ SOFTWARE.
 */
 
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using PasswordKeeper.Data.Context;
 using PasswordKeeper.Server.Security;
+using PasswordKeeper.Server.Vaults;
 
 namespace PasswordKeeper.Server.Accounts;
 
 /// <summary>
-/// Writes the setup code to the log if there is no admin, and deletes old sessions once a day.
+/// Writes the setup code to the log if there is no admin, and once a day deletes old sessions and what is left of
+/// entries deleted long ago.
 /// </summary>
 public sealed partial class AccountMaintenance(
-    IServiceScopeFactory scopes, SetupCode setupCode, TimeProvider time, ILogger<AccountMaintenance> logger)
+    IServiceScopeFactory scopes, SetupCode setupCode, TimeProvider time, IOptions<VaultHistory> history,
+    ILogger<AccountMaintenance> logger)
     : BackgroundService
 {
     // Kept for a while after the end, so that the user can be told about the use of an old refresh token
@@ -49,6 +53,7 @@ public sealed partial class AccountMaintenance(
         do
         {
             await TryRunAsync(DeleteOldSessionsAsync, stoppingToken);
+            await TryRunAsync(EraseDeletedEntriesAsync, stoppingToken);
         }
         while (await timer.WaitForNextTickAsync(stoppingToken));
     }
@@ -84,6 +89,10 @@ public sealed partial class AccountMaintenance(
             .Where(row => row.RefreshExpiresAt < limit || row.RevokedAt < limit)
             .ExecuteDeleteAsync(cancellationToken);
     }
+
+    private Task EraseDeletedEntriesAsync(PasswordKeeperContext context, CancellationToken cancellationToken) =>
+        context.EraseDeletedAsync(
+            time.GetUtcNow().UtcDateTime.AddDays(-history.Value.DeletedDays), cancellationToken);
 
     [LoggerMessage(LogLevel.Warning, "There is no admin yet. Create the account in the app with the setup code {Code}")]
     private partial void LogSetupCode(string code);

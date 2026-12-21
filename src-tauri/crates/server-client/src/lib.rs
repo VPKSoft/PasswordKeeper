@@ -22,7 +22,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 */
 
-//! Connects the app to a PasswordKeeper server: accounts, sessions and managing the users.
+//! Connects the app to a PasswordKeeper server: accounts, the vault and managing the users.
 //!
 //! The master password and the keys stay here. The server gets only the sign-in key and encrypted keys, and the
 //! user interface only what it shows. See the [server migration plan] for the whole design.
@@ -34,6 +34,7 @@ SOFTWARE.
 mod account_keys;
 mod api;
 mod client;
+mod data;
 mod error;
 mod keys;
 mod models;
@@ -42,6 +43,7 @@ pub use account_keys::{AccountKeyStore, MemoryStore, SystemStore};
 pub use client::{ServerClient, MIN_PASSWORD_LEN};
 pub use error::{codes, Error, Result};
 pub use models::{
-    AuditEvent, Invitation, Invitee, ManagedUser, NewKeys, SessionInfo, State, Status, UserChanges,
-    UserInfo,
+    AuditEvent, EntryChanges, EntryToDelete, EntryToSave, Invitation, Invitee, ManagedUser,
+    NewKeys, OpenedDirectory, OpenedEntry, SessionInfo, State, Status, UserChanges, UserInfo,
+    UserSettings, VaultContents,
 };

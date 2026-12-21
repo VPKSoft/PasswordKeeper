@@ -27,6 +27,8 @@ public partial class Entry
 
     public DateTime? DeletedAt { get; set; }
 
+    public long ChangeNumber { get; set; }
+
     public virtual VaultDirectory Directory { get; set; } = null!;
 
     public virtual ICollection<EntryRevision> EntryRevisions { get; set; } = new List<EntryRevision>();

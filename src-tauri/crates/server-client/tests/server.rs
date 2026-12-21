@@ -27,32 +27,13 @@ SOFTWARE.
 //! `ClientTests.cs` of the server runs this. It starts the server with the test database and gives its address and
 //! setup code.
 
-use server_client::{codes, MemoryStore, NewKeys, Result, ServerClient, State, UserChanges};
+mod common;
+
+use common::{assert_fails, client, end_of, text, PASSWORD};
+use server_client::{codes, State, UserChanges};
 use std::env;
-use zeroize::Zeroizing;
 
-const PASSWORD: &str = "correct horse battery";
 const NEW_PASSWORD: &str = "staple correct horse";
-
-fn client(device: &str) -> ServerClient {
-    ServerClient::new(MemoryStore::default(), device)
-}
-
-fn text(value: &str) -> Zeroizing<String> {
-    Zeroizing::new(value.to_owned())
-}
-
-fn end_of(keys: &NewKeys) -> &str {
-    &keys.recovery_key[keys.recovery_key.len() - 8..]
-}
-
-#[track_caller]
-fn assert_fails<T>(result: Result<T>, code: &str) {
-    match result {
-        Ok(_) => panic!("expected {code}"),
-        Err(error) => assert_eq!(error.code, code, "{error}"),
-    }
-}
 
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "needs a server"]

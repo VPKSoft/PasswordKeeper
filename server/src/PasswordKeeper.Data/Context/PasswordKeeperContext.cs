@@ -161,11 +161,12 @@ public partial class PasswordKeeperContext : DbContext
 
             entity.ToTable("entries", "password_keeper");
 
-            entity.HasIndex(e => new { e.DirectoryId, e.UpdatedAt }, "ix_entries_directory_id");
+            entity.HasIndex(e => new { e.DirectoryId, e.ChangeNumber }, "ux_entries_directory_id_change_number").IsUnique();
 
             entity.Property(e => e.Id)
                 .HasDefaultValueSql("uuidv7()")
                 .HasColumnName("id");
+            entity.Property(e => e.ChangeNumber).HasColumnName("change_number");
             entity.Property(e => e.CreatedAt)
                 .HasDefaultValueSql("now()")
                 .HasColumnName("created_at");
@@ -520,6 +521,7 @@ public partial class PasswordKeeperContext : DbContext
             entity.Property(e => e.Id)
                 .HasDefaultValueSql("uuidv7()")
                 .HasColumnName("id");
+            entity.Property(e => e.ChangeNumber).HasColumnName("change_number");
             entity.Property(e => e.CreatedAt)
                 .HasDefaultValueSql("now()")
                 .HasColumnName("created_at");

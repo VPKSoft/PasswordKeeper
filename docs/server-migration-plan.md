@@ -1,6 +1,6 @@
 # Server migration plan
 
-Status: **phases 1–3 are implemented**: the encryption library in [`src-tauri/crates/vault-crypto`](../src-tauri/crates/vault-crypto/README.md), and the database and server base in [`server`](../server/README.md). The app can use a server account, through [`src-tauri/crates/server-client`](../src-tauri/crates/server-client/src/lib.rs) and **Tools > Server account**, but passwords are still kept only in `.pkd` files. Phase 4, the personal vault, is next. The choices still open are in [Decisions to confirm](#decisions-to-confirm).
+Status: **phases 1–3 are implemented**: the encryption library in [`src-tauri/crates/vault-crypto`](../src-tauri/crates/vault-crypto/README.md), and the database and server base in [`server`](../server/README.md). The app can use a server account, through [`src-tauri/crates/server-client`](../src-tauri/crates/server-client/src/lib.rs) and **Tools > Server account**, but passwords are still kept only in `.pkd` files. **The first part of phase 4, the personal vault, is implemented too**: the server and `server-client`. The views of the app, offline reading and `.pkd` import are next. The choices still open are in [Decisions to confirm](#decisions-to-confirm).
 
 ## Goal
 
@@ -233,14 +233,26 @@ HTTPS and JSON, with encrypted values as Base64. The OpenAPI description is gene
 | Own account | `GET /api/me`; `GET` and `PUT /api/me/keys`, `/api/me/settings`; `GET` and `DELETE /api/me/sessions` |
 | Admin | `/api/admin/users`, `/api/admin/users/{id}/invitation`, `/api/admin/transfer`, `/api/admin/groups`, `/api/admin/audit-log` |
 | Groups | `/api/groups/{id}/members`, `/api/groups/{id}/keys` |
-| Directories | `/api/directories`, `/api/directories/{id}/permissions`, `/api/directories/{id}/keys` |
-| Entries | `/api/directories/{id}/entries`, `/api/entries/{id}`, `/api/entries/{id}/revisions` |
-| Synchronizing | `GET /api/sync?since=...` returns only what has changed |
+| Directories | `POST /api/directories`; `PUT` and `DELETE /api/directories/{id}`; `GET /api/directories/{id}/deleted`; later `/permissions` and `/keys` |
+| Entries | `POST /api/entries` saves and deletes up to 100 of each, all or none; `GET /api/entries/{id}/revisions` |
+| Synchronizing | `POST /api/sync` returns the directories, and the entries that have changed |
 
 - Access tokens last 15 minutes and refresh tokens 30 days. Both are random values, stored only as hashes, and can be revoked at once. Each refresh replaces both, and using an old refresh token again ends the session.
 - Sign-in attempts are limited per address, and per user from each address, so that no one can block another user from signing in. The account key already works as a second factor. A 2FA code can be added later; the table has a place for it.
 - `prelogin` returns believable settings for unknown user names too, so it doesn't reveal who has an account.
 - Logs never contain request bodies, tokens or keys.
+
+### Synchronizing
+
+- Each directory has a change number that grows with every change to its entries, and each entry has the number of its latest change. The app sends the number it has reached in each directory and gets everything after it, about 2 MB at a time.
+- Saving first changes the number of the directory, which locks it until the end. Changes therefore become visible in the order of their numbers, and none can be missed.
+- The app creates the IDs of directories and entries, as they are encrypted with the contents.
+- Moving an entry saves it with a new ID in the other directory and deletes the old one in the same request, as the directory is encrypted with the contents too. Its earlier versions stay with the deleted entry.
+- A deleted entry can be restored for 30 days. After that its contents and earlier versions are erased, but the row stays so that all devices learn about the deletion. A deleted directory can't be restored.
+- The largest entry is 1 MiB.
+- The app refuses data that is older than what it has already received, including deleted entries that come back. It remembers this only while signed in, until offline reading is added.
+- An entry or directory that doesn't open, for example because the server has changed it, is shown as damaged and doesn't prevent using the others.
+- A deletion isn't signed, so a compromised server could delete entries or hide them, but not change or invent them.
 
 ## Changes to the app
 
@@ -307,7 +319,7 @@ Each phase ends with something that works and is merged on its own. The current 
    *Done when* a clean computer has a running server after the installation steps above.
 3. **Accounts.** Encrypted connections (TLS), first-time setup, invitations, sign-in, sessions, roles, audit log and the admin view. Done in two parts: the server, then the app.
    *Done when* the admin can manage users, and tests show that the admin gets no encrypted data from any endpoint.
-4. **Personal data.** Directories, entries, revisions, synchronizing, offline reading and `.pkd` import and export.
+4. **Personal data.** Directories, entries, revisions, synchronizing, offline reading and `.pkd` import and export. Done in two parts: the server and `server-client`, then the app.
    *Done when* an imported file matches the original on two devices.
 5. **Sharing.** Shared directories, groups, permissions, key changes and fingerprints.
    *Done when* a removed user can't open anything saved after the removal.

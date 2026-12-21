@@ -79,6 +79,18 @@ pub mod codes {
     pub const PASSWORD_TOO_SHORT: &str = "password_too_short";
     /// The keys from the server can't be opened, or the calculation failed.
     pub const ENCRYPTION_FAILED: &str = "encryption_failed";
+    /// The server returned older data than before, so it may be hiding changes.
+    pub const OLDER_DATA: &str = "older_data";
+    /// The changes were saved, but the latest data couldn't be received after that.
+    pub const SAVED_NOT_SYNCHRONIZED: &str = "saved_not_synchronized";
+    /// The entry is larger than the server accepts.
+    pub const ENTRY_TOO_LARGE: &str = "entry_too_large";
+    /// The user has no such directory. Also from the server.
+    pub const DIRECTORY_NOT_FOUND: &str = "directory_not_found";
+    /// The user has no such entry. Also from the server.
+    pub const ENTRY_NOT_FOUND: &str = "entry_not_found";
+    /// From the server: the data has been changed after the user last saw it.
+    pub const REVISION_CONFLICT: &str = "revision_conflict";
 }
 
 impl Error {

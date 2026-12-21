@@ -126,5 +126,12 @@
     "error_admin_cannot_change": "Pääkäyttäjän tilin voi vain siirtää.",
     "error_not_invited": "Käyttäjä ei odota kutsua.",
     "error_signatures_in_use": "Muut käyttävät yhä käyttäjän allekirjoittamia tietoja. Poista käyttäjä käytöstä sen sijaan.",
-    "error_session_not_found": "Laite on jo kirjattu ulos."
+    "error_session_not_found": "Laite on jo kirjattu ulos.",
+    "error_directory_not_found": "Kansiota ei enää ole.",
+    "error_entry_not_found": "Tietuetta ei enää ole.",
+    "error_revision_conflict": "Tietoja on muutettu toisella laitteella. Hae uusin versio ja yritä uudelleen.",
+    "error_keys_changed": "Salausavaimet ovat vaihtuneet. Hae uusimmat tiedot ja yritä uudelleen.",
+    "error_entry_too_large": "Tietue on liian suuri. Suurin koko on noin yksi megatavu.",
+    "error_saved_not_synchronized": "Muutos tallennettiin, mutta uusimpia tietoja ei saatu haettua. Älä tallenna sitä uudelleen.",
+    "error_older_data": "Palvelin palautti vanhempia tietoja kuin aiemmin. Se on ehkä palautettu varmuuskopiosta. Ota yhteyttä pääkäyttäjään."
 }

@@ -4422,6 +4422,7 @@ dependencies = [
  "sha2 0.11.3",
  "subtle",
  "tokio",
+ "uuid",
  "vault-crypto",
  "zeroize",
 ]
