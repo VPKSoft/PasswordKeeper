@@ -10,6 +10,7 @@
 		"tauri": "tauri",
 		"test-release": "tauri build --no-bundle",
 		"release": "tauri build",
+		"test-app": "node tests/app/run.mjs",
 		"lint": "biome lint && biome format && biome check",
 		"lint-fix": "biome lint --write && biome format --write && biome check --write"
 	},
