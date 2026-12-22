@@ -42,6 +42,7 @@ use std::{
 use vault_crypto::{AccountKey, DerivedKeys, RecoveryKey, UserKey};
 use zeroize::Zeroizing;
 
+mod sharing;
 mod vault;
 
 /// The shortest accepted new master password, in characters.

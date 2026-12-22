@@ -23,6 +23,8 @@ public partial class DirectoryPermission
 
     public DateTime CreatedAt { get; set; }
 
+    public int? GroupKeyVersion { get; set; }
+
     public virtual VaultDirectory Directory { get; set; } = null!;
 
     public virtual UserGroup? Group { get; set; }

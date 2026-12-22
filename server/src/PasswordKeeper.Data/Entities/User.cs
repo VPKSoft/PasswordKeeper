@@ -23,6 +23,8 @@ public partial class User
 
     public virtual ICollection<GroupMember> GroupMembers { get; set; } = new List<GroupMember>();
 
+    public virtual ICollection<GroupMembership> GroupMemberships { get; set; } = new List<GroupMembership>();
+
     public virtual ICollection<Invitation> Invitations { get; set; } = new List<Invitation>();
 
     public virtual Role Role { get; set; } = null!;

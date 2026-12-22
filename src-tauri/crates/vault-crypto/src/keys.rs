@@ -62,6 +62,11 @@ pub struct UserKey {
 }
 
 impl UserKey {
+    /// The user the key belongs to.
+    pub fn user_id(&self) -> Uuid {
+        self.user_id
+    }
+
     /// Creates a new key for a user.
     pub fn generate(user_id: Uuid) -> Result<Self> {
         Ok(Self {

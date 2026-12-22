@@ -31,6 +31,7 @@ SOFTWARE.
 
 #![forbid(unsafe_code)]
 
+mod access;
 mod account_keys;
 mod api;
 mod client;
@@ -39,13 +40,15 @@ mod error;
 mod keys;
 mod models;
 mod offline;
+mod sharing;
 
 pub use account_keys::{AccountKeyStore, MemoryStore, SystemStore};
 pub use client::{ServerClient, MIN_PASSWORD_LEN};
 pub use error::{codes, Error, Result};
 pub use models::{
-    AuditEvent, EntryChanges, EntryToDelete, EntryToSave, Invitation, Invitee, ManagedUser,
-    NewKeys, OpenedDirectory, OpenedEntry, SessionInfo, State, Status, UserChanges, UserInfo,
-    UserSettings, VaultContents,
+    AccessGrant, AuditEvent, DirectoryAccessInfo, EntryChanges, EntryToDelete, EntryToSave,
+    GroupMember, Invitation, Invitee, KnownUser, ManagedGroup, ManagedUser, NewKeys,
+    OpenedDirectory, OpenedEntry, OpenedGroup, SessionInfo, ShareTargets, State, Status,
+    UserChanges, UserInfo, UserSettings, VaultContents,
 };
 pub use offline::{FolderStore, NoOfflineStore, OfflineStore};

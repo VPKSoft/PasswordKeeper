@@ -86,6 +86,34 @@ public static class ApiProblem
     public static ProblemHttpResult KeysChanged() =>
         Create(StatusCodes.Status409Conflict, "keys_changed", "The keys have changed. Synchronize first.");
 
+    public static ProblemHttpResult PermissionNeeded() =>
+        Create(StatusCodes.Status403Forbidden, "permission_needed", "The permission to the directory isn't enough.");
+
+    public static ProblemHttpResult ManagerNeeded() =>
+        Create(StatusCodes.Status403Forbidden, "manager_needed", "Only a manager can do this.");
+
+    public static ProblemHttpResult NewKeyNeeded() =>
+        Create(StatusCodes.Status409Conflict, "new_key_needed", "Removing or lowering access needs a new key.");
+
+    public static ProblemHttpResult IncompleteAccess() =>
+        Create(StatusCodes.Status400BadRequest, "incomplete_access",
+            "The access has no manager, or someone doesn't get the key.");
+
+    public static ProblemHttpResult RecipientNotFound() =>
+        Create(StatusCodes.Status404NotFound, "recipient_not_found", "There is no such user or group to share with.");
+
+    public static ProblemHttpResult GroupNotFound() =>
+        Create(StatusCodes.Status404NotFound, "group_not_found", "There is no such group.");
+
+    public static ProblemHttpResult GroupNameTaken() =>
+        Create(StatusCodes.Status409Conflict, "group_name_taken", "The group name is already in use.");
+
+    public static ProblemHttpResult GroupInUse() =>
+        Create(StatusCodes.Status409Conflict, "group_in_use", "Remove the group from the shared directories first.");
+
+    public static ProblemHttpResult AlreadyMember() =>
+        Create(StatusCodes.Status409Conflict, "already_member", "The user is already a member of the group.");
+
     public static ProblemHttpResult HttpsRequired() =>
         Create(StatusCodes.Status400BadRequest, "https_required", "Use an encrypted connection (HTTPS).");
 

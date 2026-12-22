@@ -27,9 +27,9 @@ SOFTWARE.
 use super::{directory, id, user};
 use crate::{
     open_directory_key, open_entry, open_group_key, seal_entry, share_directory_key,
-    share_group_key, sign_permission, verify_permission, Error, GroupKeyPair, GroupPublicKey,
-    Permission, PermissionGrant, PrivateRecipient, PublicRecipient, RecipientId, UserKeyPair,
-    UserPublicKeys,
+    share_group_key, sign_membership, sign_permission, verify_membership, verify_permission, Error,
+    GroupKeyPair, GroupPublicKey, Membership, Permission, PermissionGrant, PrivateRecipient,
+    PublicRecipient, RecipientId, UserKeyPair, UserPublicKeys,
 };
 
 #[test]
@@ -225,6 +225,10 @@ fn permissions_can_not_be_changed_or_brought_back() {
             ..grant
         },
         PermissionGrant {
+            recipient: RecipientId::GroupKey(id(2), 1),
+            ..grant
+        },
+        PermissionGrant {
             directory_id: id(6),
             ..grant
         },
@@ -316,4 +320,48 @@ fn fingerprints_differ_between_users_and_keys() {
     assert_eq!(fingerprint.len(), 47);
     assert_eq!(fingerprint, first.public_keys().fingerprint());
     assert_ne!(fingerprint, user(1).public_keys().fingerprint());
+}
+
+#[test]
+fn memberships_can_not_be_changed_or_brought_back() {
+    let (manager, other) = (user(1), user(2));
+    let membership = Membership {
+        group_id: id(4),
+        group_key_version: 2,
+        user_id: id(3),
+        is_manager: false,
+    };
+    let signature = sign_membership(&membership, &manager);
+    assert_eq!(
+        verify_membership(&membership, manager.public_keys(), &signature),
+        Ok(())
+    );
+
+    for changed in [
+        Membership {
+            group_id: id(5),
+            ..membership
+        },
+        Membership {
+            group_key_version: 3,
+            ..membership
+        },
+        Membership {
+            user_id: id(2),
+            ..membership
+        },
+        Membership {
+            is_manager: true,
+            ..membership
+        },
+    ] {
+        assert_eq!(
+            verify_membership(&changed, manager.public_keys(), &signature),
+            Err(Error::Signature)
+        );
+    }
+    assert_eq!(
+        verify_membership(&membership, other.public_keys(), &signature),
+        Err(Error::Signature)
+    );
 }

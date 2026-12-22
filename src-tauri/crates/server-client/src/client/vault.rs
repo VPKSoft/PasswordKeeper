@@ -42,9 +42,12 @@ use vault_crypto::seal_settings;
 
 impl ServerClient {
     /// Gets the latest changes from the server. The first time that is everything.
+    ///
+    /// The app of a manager also changes the keys that someone who has lost their access knows.
     pub async fn sync(&self) -> Result<VaultContents> {
         let session = self.unlocked_session()?;
         self.pull(&session).await?;
+        self.keep_up(&session).await;
         with_vault(&session, |vault, data| Ok(data.open_changed(vault))).await
     }
 
@@ -56,10 +59,18 @@ impl ServerClient {
 
     /// Creates a personal directory. Returns its ID and the latest changes.
     pub async fn create_directory(&self, properties: &str) -> Result<(String, VaultContents)> {
+        self.add_directory(properties, false).await
+    }
+
+    pub(super) async fn add_directory(
+        &self,
+        properties: &str,
+        is_shared: bool,
+    ) -> Result<(String, VaultContents)> {
         let session = self.unlocked_session()?;
         let properties = properties.to_owned();
         let directory = with_vault(&session, move |vault, _| {
-            SyncedData::seal_directory(vault, &properties)
+            SyncedData::seal_directory(vault, &properties, is_shared)
         })
         .await?;
         let _: () = self
@@ -200,14 +211,17 @@ impl ServerClient {
     }
 
     /// Gets the changes to the encrypted data, a part at a time.
-    async fn pull(&self, session: &Arc<Session>) -> Result<()> {
+    pub(super) async fn pull(&self, session: &Arc<Session>) -> Result<()> {
         // One at a time, as the parts belong together
         let _guard = session.sync.lock().await;
         // The first time also the keys may have changed
         let mut is_changed = !session.has_synced.swap(true, Ordering::Relaxed);
         loop {
-            let known = lock(&session.data).known();
-            let body = json!({ "directories": known });
+            let (known, tag) = {
+                let data = lock(&session.data);
+                (data.known(), data.access_tag.clone())
+            };
+            let body = json!({ "directories": known, "accessTag": tag });
             let result: SyncResult = self
                 .send_authorized(session, Method::POST, "/api/sync", Some(&body))
                 .await?;
@@ -231,13 +245,21 @@ impl ServerClient {
             }
         }
         if is_changed {
+            with_vault(session, |vault, data| {
+                data.settle(vault);
+                Ok(())
+            })
+            .await?;
             self.save_copy(session).await;
         }
         Ok(())
     }
 
     /// Gets the changes after something has been saved. A failure here must not look like the saving failed.
-    async fn changes_after_saving(&self, session: &Arc<Session>) -> Result<VaultContents> {
+    pub(super) async fn changes_after_saving(
+        &self,
+        session: &Arc<Session>,
+    ) -> Result<VaultContents> {
         let result = match self.pull(session).await {
             Ok(()) => with_vault(session, |vault, data| Ok(data.open_changed(vault))).await,
             Err(error) => Err(error),
@@ -247,7 +269,7 @@ impl ServerClient {
 }
 
 /// Does something with the opened keys and the synchronized data. Encrypting much data takes a while.
-async fn with_vault<T: Send + 'static>(
+pub(super) async fn with_vault<T: Send + 'static>(
     session: &Arc<Session>,
     action: impl FnOnce(&Vault, &mut SyncedData) -> Result<T> + Send + 'static,
 ) -> Result<T> {

@@ -93,6 +93,20 @@ pub mod codes {
     pub const DIRECTORY_NOT_FOUND: &str = "directory_not_found";
     /// The user has no such entry. Also from the server.
     pub const ENTRY_NOT_FOUND: &str = "entry_not_found";
+    /// The public keys of a user are not the same as before, so someone may be trying to read what is shared with them.
+    pub const KEY_CHANGED: &str = "key_changed";
+    /// The signatures don't prove who can use a directory or a group.
+    pub const ACCESS_NOT_TRUSTED: &str = "access_not_trusted";
+    /// The user's permission to the directory isn't enough. Also from the server.
+    pub const PERMISSION_NEEDED: &str = "permission_needed";
+    /// Only a manager can do this. Also from the server.
+    pub const MANAGER_NEEDED: &str = "manager_needed";
+    /// There is no such group. Also from the server.
+    pub const GROUP_NOT_FOUND: &str = "group_not_found";
+    /// There is no such user to share with. Also from the server.
+    pub const RECIPIENT_NOT_FOUND: &str = "recipient_not_found";
+    /// From the server: nobody would manage the directory or the group, or the user who makes the change wouldn't.
+    pub const INCOMPLETE_ACCESS: &str = "incomplete_access";
     /// From the server: the data has been changed after the user last saw it.
     pub const REVISION_CONFLICT: &str = "revision_conflict";
 }

@@ -25,12 +25,14 @@ SOFTWARE.
 //! The encrypted data of the user's vault, and opening and sealing it.
 
 use crate::{
+    access::{AccessState, Pins, Recipients, Trust},
     error::codes,
     keys::Vault,
     models::{
         Bytes, EntryChanges, OpenedDirectory, OpenedEntry, SealedSettings, UserSettings,
         VaultContents,
     },
+    sharing::{known_users, opened_access, opened_groups},
     Error, Result,
 };
 use serde::{Deserialize, Serialize};
@@ -40,9 +42,10 @@ use std::{
 };
 use uuid::Uuid;
 use vault_crypto::{
-    open_directory_key, open_directory_properties, open_entry, open_settings,
-    seal_directory_properties, seal_entry, share_directory_key, DirectoryKey, KeyShare,
-    PrivateRecipient, PublicRecipient, UserPublicKeys,
+    open_directory_key, open_directory_properties, open_entry, open_group_key, open_settings,
+    seal_directory_properties, seal_entry, share_directory_key, sign_permission, DirectoryKey,
+    GroupKeyPair, KeyShare, Permission, PermissionGrant, PrivateRecipient, PublicRecipient,
+    RecipientId, UserPublicKeys,
 };
 
 /// The largest entry the server accepts: 1 MiB after padding, and what the encryption adds.
@@ -54,59 +57,73 @@ const MAX_CHANGES: usize = 100;
 /// Whose key signed something.
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-struct Signer {
-    user_id: Uuid,
-    key_version: u32,
+pub(crate) struct Signer {
+    pub(crate) user_id: Uuid,
+    pub(crate) key_version: u32,
 }
 
-/// A version of a directory key, encrypted for the user.
+/// A version of a key, encrypted for the user or for a group.
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-struct SharedKey {
-    version: u32,
-    recipient_key_version: u32,
-    wrapped_key: Bytes,
-    signature: Bytes,
-    signed_by: Signer,
+pub(crate) struct SharedKey {
+    pub(crate) version: u32,
+    pub(crate) recipient_key_version: u32,
+    pub(crate) wrapped_key: Bytes,
+    pub(crate) signature: Bytes,
+    pub(crate) signed_by: Signer,
+    #[serde(default)]
+    pub(crate) group_id: Option<Uuid>,
+}
+
+impl SharedKey {
+    fn share(&self) -> Result<KeyShare> {
+        Ok(KeyShare {
+            wrapped_key: self.wrapped_key.0.clone(),
+            signature: signature(&self.signature)?,
+        })
+    }
 }
 
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct SealedDirectory {
-    id: Uuid,
-    is_personal: bool,
-    change_number: u64,
-    revision: u64,
-    key_version: u32,
-    properties: Bytes,
-    signature: Bytes,
-    signed_by: Signer,
-    keys: Vec<SharedKey>,
+    pub(crate) id: Uuid,
+    pub(crate) is_personal: bool,
+    pub(crate) change_number: u64,
+    pub(crate) revision: u64,
+    pub(crate) key_version: u32,
+    pub(crate) properties: Bytes,
+    pub(crate) signature: Bytes,
+    pub(crate) signed_by: Signer,
+    pub(crate) keys: Vec<SharedKey>,
 }
 
 /// An encrypted entry. A deleted one has no content when synchronizing.
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct SealedEntry {
-    id: Uuid,
-    directory_id: Uuid,
-    revision: u64,
-    key_version: u32,
-    wrapped_key: Option<Bytes>,
-    content: Option<Bytes>,
-    signature: Bytes,
-    signed_by: Signer,
-    created_at: String,
-    saved_at: String,
-    deleted_at: Option<String>,
+    pub(crate) id: Uuid,
+    pub(crate) directory_id: Uuid,
+    pub(crate) revision: u64,
+    pub(crate) key_version: u32,
+    pub(crate) wrapped_key: Option<Bytes>,
+    pub(crate) content: Option<Bytes>,
+    pub(crate) signature: Bytes,
+    pub(crate) signed_by: Signer,
+    pub(crate) created_at: String,
+    pub(crate) saved_at: String,
+    pub(crate) deleted_at: Option<String>,
 }
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct SyncResult {
-    directories: Vec<SealedDirectory>,
-    entries: Vec<SealedEntry>,
+    pub(crate) directories: Vec<SealedDirectory>,
+    pub(crate) entries: Vec<SealedEntry>,
     pub(crate) has_more: bool,
+    pub(crate) access_tag: String,
+    /// Missing if it is the same as before.
+    pub(crate) access: Option<AccessState>,
 }
 
 #[derive(Clone, PartialEq, Serialize)]
@@ -120,11 +137,13 @@ pub(crate) struct KnownDirectory {
 #[serde(rename_all = "camelCase")]
 pub(crate) struct NewDirectory {
     pub(crate) id: Uuid,
-    properties: Bytes,
-    signature: Bytes,
-    wrapped_key: Bytes,
-    wrapped_key_signature: Bytes,
-    signed_by_key_version: u32,
+    pub(crate) properties: Bytes,
+    pub(crate) signature: Bytes,
+    pub(crate) wrapped_key: Bytes,
+    pub(crate) wrapped_key_signature: Bytes,
+    pub(crate) signed_by_key_version: u32,
+    /// The creator's own permission to a shared directory.
+    pub(crate) permission_signature: Option<Bytes>,
 }
 
 #[derive(Serialize)]
@@ -139,30 +158,31 @@ pub(crate) struct DirectoryUpdate {
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
-struct SavedEntry {
-    id: Uuid,
-    directory_id: Uuid,
-    revision: u64,
-    key_version: u32,
-    wrapped_key: Bytes,
-    content: Bytes,
-    signature: Bytes,
-    signed_by_key_version: u32,
+pub(crate) struct SavedEntry {
+    pub(crate) id: Uuid,
+    pub(crate) directory_id: Uuid,
+    pub(crate) revision: u64,
+    pub(crate) key_version: u32,
+    pub(crate) wrapped_key: Bytes,
+    pub(crate) content: Bytes,
+    pub(crate) signature: Bytes,
+    pub(crate) signed_by_key_version: u32,
+    pub(crate) is_renewal: bool,
 }
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
-struct DeletedEntry {
-    id: Uuid,
-    directory_id: Uuid,
-    revision: u64,
+pub(crate) struct DeletedEntry {
+    pub(crate) id: Uuid,
+    pub(crate) directory_id: Uuid,
+    pub(crate) revision: u64,
 }
 
 /// Changes that the server saves all or none of.
 #[derive(Default, Serialize)]
 pub(crate) struct ChangeRequest {
-    saved: Vec<SavedEntry>,
-    deleted: Vec<DeletedEntry>,
+    pub(crate) saved: Vec<SavedEntry>,
+    pub(crate) deleted: Vec<DeletedEntry>,
 }
 
 fn malformed() -> Error {
@@ -208,6 +228,17 @@ pub(crate) struct SyncedData {
     settings: Option<SealedSettings>,
     /// When everything was last received, in milliseconds since 1970.
     pub(crate) synced_at: Option<u64>,
+    #[serde(default)]
+    pub(crate) access: AccessState,
+    /// Tells the server which access information is already here.
+    #[serde(default)]
+    pub(crate) access_tag: Option<String>,
+    #[serde(default)]
+    pub(crate) pins: Pins,
+    /// The version of the key each shared directory had when everything was last received. All entries saved with an
+    /// earlier key were already there, so nobody can add new ones with a key they should no longer use.
+    #[serde(default)]
+    settled: BTreeMap<Uuid, u32>,
 }
 
 impl SyncedData {
@@ -242,6 +273,17 @@ impl SyncedData {
             if !directories.contains_key(&entry.directory_id) {
                 return Err(malformed());
             }
+            let is_known = self
+                .entries
+                .get(&entry.id)
+                .is_some_and(|known| known.revision == entry.revision);
+            let has_old_key = self
+                .settled
+                .get(&entry.directory_id)
+                .is_some_and(|settled| entry.key_version < *settled);
+            if has_old_key && !is_known && entry.content.is_some() {
+                return Err(older());
+            }
             if let Some(known) = self.entries.get(&entry.id) {
                 if entry.directory_id != known.directory_id {
                     return Err(malformed());
@@ -255,11 +297,19 @@ impl SyncedData {
                 }
             }
         }
+        match &result.access {
+            Some(access) => self.ensure_access_not_older(access)?,
+            None if self.access_tag.as_ref() != Some(&result.access_tag) => {
+                return Err(malformed());
+            }
+            None => {}
+        }
 
         let is_same = |(new, old): (&SealedDirectory, &SealedDirectory)| {
             (new.id, new.change_number, new.revision) == (old.id, old.change_number, old.revision)
         };
         let is_changed = !result.entries.is_empty()
+            || result.access.is_some()
             || directories.len() != self.directories.len()
             || !directories
                 .values()
@@ -280,7 +330,59 @@ impl SyncedData {
             changed.insert(entry.id);
             self.entries.insert(entry.id, entry);
         }
+        if let Some(access) = result.access {
+            self.access = access;
+            self.access_tag = Some(result.access_tag);
+            // An entry may now open, or not open any more, although it is the same
+            let shared = self.entries.values().filter(|entry| {
+                entry.deleted_at.is_none() && !known_directories[&entry.directory_id].is_personal
+            });
+            changed.extend(shared.map(|entry| entry.id));
+        }
         Ok(is_changed)
+    }
+
+    fn ensure_access_not_older(&self, access: &AccessState) -> Result<()> {
+        for directory in &access.directories {
+            let known = self
+                .access
+                .directories
+                .iter()
+                .find(|d| d.id == directory.id);
+            let pinned = self.pins.directories.get(&directory.id).map_or(0, Vec::len);
+            if known.is_some_and(|known| directory.access_revision < known.access_revision)
+                || directory.key_versions.len() < pinned
+            {
+                return Err(older());
+            }
+        }
+        for group in &access.groups {
+            let known = self.access.groups.iter().find(|g| g.id == group.id);
+            let pinned = self.pins.groups.get(&group.id).map_or(0, Vec::len);
+            if known.is_some_and(|known| group.access_revision < known.access_revision)
+                || group.keys.len() < pinned
+            {
+                return Err(older());
+            }
+        }
+        Ok(())
+    }
+
+    /// Remembers what must stay the same from now on, after everything has been received.
+    pub(crate) fn settle(&mut self, vault: &Vault) {
+        let mut pins = mem::take(&mut self.pins);
+        Trust::new(vault, &pins, &self.access, None).add_to(&mut pins);
+        self.pins = pins;
+        self.settled = self
+            .shared_directories()
+            .map(|directory| (directory.id, directory.key_version))
+            .collect();
+    }
+
+    pub(crate) fn shared_directories(&self) -> impl Iterator<Item = &SealedDirectory> {
+        self.directories
+            .values()
+            .filter(|directory| !directory.is_personal)
     }
 
     /// Takes in the settings, unless they are older than what is already here. Tells if they changed.
@@ -315,7 +417,7 @@ impl SyncedData {
         })
     }
 
-    fn directory(&self, id: Uuid) -> Result<&SealedDirectory> {
+    pub(crate) fn directory(&self, id: Uuid) -> Result<&SealedDirectory> {
         self.directories.get(&id).ok_or_else(directory_not_found)
     }
 
@@ -347,7 +449,7 @@ impl SyncedData {
         entries: impl Iterator<Item = &'a SealedEntry>,
         removed: Vec<String>,
     ) -> VaultContents {
-        let mut opener = Opener::new(vault);
+        let mut opener = Opener::new(vault, self);
         VaultContents {
             directories: self
                 .directories
@@ -356,8 +458,16 @@ impl SyncedData {
                     id: directory.id.to_string(),
                     revision: directory.revision,
                     properties: opener.properties(directory).ok(),
+                    is_shared: !directory.is_personal,
+                    is_waiting_for_key: !directory
+                        .keys
+                        .iter()
+                        .any(|key| key.version == directory.key_version),
+                    access: opened_access(&opener.trust, directory),
                 })
                 .collect(),
+            groups: opened_groups(&opener.trust),
+            users: known_users(&opener.trust),
             entries: entries
                 .filter(|entry| entry.deleted_at.is_none())
                 .filter_map(|entry| {
@@ -377,7 +487,7 @@ impl SyncedData {
         entries: &[SealedEntry],
     ) -> Result<Vec<OpenedEntry>> {
         let directory = self.directory(directory_id)?;
-        let mut opener = Opener::new(vault);
+        let mut opener = Opener::new(vault, self);
         entries
             .iter()
             .map(|entry| {
@@ -398,7 +508,7 @@ impl SyncedData {
     ) -> Result<Vec<OpenedEntry>> {
         let current = self.entries.get(&entry_id).ok_or_else(entry_not_found)?;
         let directory = self.directory(current.directory_id)?;
-        let mut opener = Opener::new(vault);
+        let mut opener = Opener::new(vault, self);
         revisions
             .iter()
             .map(|entry| {
@@ -410,13 +520,25 @@ impl SyncedData {
             .collect()
     }
 
-    pub(crate) fn seal_directory(vault: &Vault, properties: &str) -> Result<NewDirectory> {
+    pub(crate) fn seal_directory(
+        vault: &Vault,
+        properties: &str,
+        is_shared: bool,
+    ) -> Result<NewDirectory> {
         let me = vault.latest_pair()?;
         let key = DirectoryKey::generate(Uuid::now_v7())?;
         let share = share_directory_key(&key, PublicRecipient::User(me.public_keys()), me)?;
         let sealed = seal_directory_properties(&key, 1, properties.as_bytes(), me)?;
+        let permission = PermissionGrant {
+            directory_id: key.directory_id(),
+            directory_key_version: 1,
+            recipient: RecipientId::User(me.public_keys().user_id()),
+            permission: Permission::Manage,
+        };
         Ok(NewDirectory {
             id: key.directory_id(),
+            permission_signature: is_shared
+                .then(|| Bytes(sign_permission(&permission, me).to_vec())),
             properties: Bytes(sealed.content),
             signature: Bytes(sealed.signature.to_vec()),
             wrapped_key: Bytes(share.wrapped_key),
@@ -434,7 +556,7 @@ impl SyncedData {
     ) -> Result<DirectoryUpdate> {
         let me = vault.latest_pair()?;
         let directory = self.directory(id)?;
-        let mut opener = Opener::new(vault);
+        let mut opener = Opener::new(vault, self);
         let key = opener.key(directory, directory.key_version)?;
         let revision = next_revision(revision)?;
         let sealed = seal_directory_properties(key, revision, properties.as_bytes(), me)?;
@@ -454,7 +576,7 @@ impl SyncedData {
         changes: &EntryChanges,
     ) -> Result<Vec<ChangeRequest>> {
         let me = vault.latest_pair()?;
-        let mut opener = Opener::new(vault);
+        let mut opener = Opener::new(vault, self);
         let mut saved = Vec::with_capacity(changes.saved.len());
         for entry in &changes.saved {
             let directory = self.directory(parse_id(&entry.directory_id)?)?;
@@ -480,6 +602,7 @@ impl SyncedData {
                 content: Bytes(sealed.content),
                 signature: Bytes(sealed.signature.to_vec()),
                 signed_by_key_version: me.public_keys().version(),
+                is_renewal: false,
             });
         }
         let mut deleted = Vec::with_capacity(changes.deleted.len());
@@ -493,6 +616,45 @@ impl SyncedData {
             });
         }
         Ok(divide(saved, deleted))
+    }
+
+    /// Encrypts the entries that have an earlier key again with the latest one. Those that don't open are left alone.
+    pub(crate) fn seal_again(
+        &self,
+        opener: &mut Opener<'_>,
+        directories: &BTreeSet<Uuid>,
+    ) -> Result<Vec<ChangeRequest>> {
+        let me = opener.vault.latest_pair()?;
+        let mut saved = Vec::new();
+        for entry in self.entries.values() {
+            let Some(directory) = self.directories.get(&entry.directory_id) else {
+                continue;
+            };
+            if entry.deleted_at.is_some()
+                || entry.key_version >= directory.key_version
+                || !directories.contains(&directory.id)
+            {
+                continue;
+            }
+            let Ok(content) = opener.content(directory, entry) else {
+                continue;
+            };
+            let revision = next_revision(entry.revision)?;
+            let key = opener.key(directory, directory.key_version)?;
+            let sealed = seal_entry(key, entry.id, revision, content.as_bytes(), me)?;
+            saved.push(SavedEntry {
+                id: entry.id,
+                directory_id: directory.id,
+                revision,
+                key_version: directory.key_version,
+                wrapped_key: Bytes(sealed.wrapped_key),
+                content: Bytes(sealed.content),
+                signature: Bytes(sealed.signature.to_vec()),
+                signed_by_key_version: me.public_keys().version(),
+                is_renewal: true,
+            });
+        }
+        Ok(divide(saved, Vec::new()))
     }
 }
 
@@ -536,51 +698,164 @@ fn divide(saved: Vec<SavedEntry>, deleted: Vec<DeletedEntry>) -> Vec<ChangeReque
     requests
 }
 
-/// Opens directories and entries. Each directory key is opened only once.
-struct Opener<'a> {
-    vault: &'a Vault,
+/// Opens directories and entries. Each key is opened only once.
+pub(crate) struct Opener<'a> {
+    pub(crate) vault: &'a Vault,
+    pub(crate) trust: Trust<'a>,
+    pins: &'a Pins,
     keys: HashMap<(Uuid, u32), Result<DirectoryKey>>,
+    group_pairs: HashMap<(Uuid, u32), Result<GroupKeyPair>>,
+}
+
+fn not_allowed() -> Error {
+    vault_crypto::Error::Signature.into()
 }
 
 impl<'a> Opener<'a> {
-    fn new(vault: &'a Vault) -> Self {
+    pub(crate) fn new(vault: &'a Vault, data: &'a SyncedData) -> Self {
+        Self::with_recipients(vault, data, None)
+    }
+
+    pub(crate) fn with_recipients(
+        vault: &'a Vault,
+        data: &'a SyncedData,
+        recipients: Option<&'a Recipients>,
+    ) -> Self {
         Self {
             vault,
+            trust: Trust::new(vault, &data.pins, &data.access, recipients),
+            pins: &data.pins,
             keys: HashMap::new(),
+            group_pairs: HashMap::new(),
         }
     }
 
-    /// The keys of the signer, who must have had the right to change the directory. In a personal directory that is only
-    /// the user.
-    fn signer(&self, directory: &SealedDirectory, signer: &Signer) -> Result<&'a UserPublicKeys> {
-        let public = self.vault.pair(signer.key_version)?.public_keys();
-        if !directory.is_personal || public.user_id() != signer.user_id {
-            return Err(vault_crypto::Error::Signature.into());
+    /// The keys of the user, who is the only one to sign anything in a personal directory.
+    fn own_signer(&self, directory: &SealedDirectory, signer: &Signer) -> Result<UserPublicKeys> {
+        // A shared directory can't become a personal one
+        if signer.user_id != self.vault.user_id()
+            || self.pins.directories.contains_key(&directory.id)
+        {
+            return Err(not_allowed());
         }
-        Ok(public)
+        Ok(self.vault.pair(signer.key_version)?.public_keys().clone())
     }
 
-    fn open_key(&self, directory: &SealedDirectory, version: u32) -> Result<DirectoryKey> {
-        let shared = directory
+    /// The keys of the signer, who must have had the permission when the directory had the given version of its key.
+    fn signer(
+        &self,
+        directory: &SealedDirectory,
+        signer: &Signer,
+        version: u32,
+        needed: Permission,
+    ) -> Result<UserPublicKeys> {
+        if directory.is_personal {
+            return self.own_signer(directory, signer);
+        }
+        let trusted = self.trust.directory(directory).ok_or_else(not_allowed)?;
+        if !trusted.can(signer.user_id, version, needed) {
+            return Err(not_allowed());
+        }
+        self.trust.signer(signer).cloned().ok_or_else(not_allowed)
+    }
+
+    /// The keys of the one who shared a version of the directory key.
+    fn sharer(&self, directory: &SealedDirectory, shared: &SharedKey) -> Result<UserPublicKeys> {
+        let signer = &shared.signed_by;
+        if directory.is_personal {
+            return self.own_signer(directory, signer);
+        }
+        let trusted = self.trust.directory(directory).ok_or_else(not_allowed)?;
+        // What the user has shared proves nothing about who else has the directory. Otherwise the server could show the
+        // user's own directory as one that someone else has created and manages
+        let is_own = signer.user_id == self.vault.user_id();
+        let is_creator = || {
+            trusted
+                .since(shared.version)
+                .iter()
+                .any(|version| version.creator == signer.user_id)
+        };
+        if !trusted.can_share(signer.user_id, shared.version) || (is_own && !is_creator()) {
+            return Err(not_allowed());
+        }
+        self.trust.signer(signer).cloned().ok_or_else(not_allowed)
+    }
+
+    fn open_group_pair(&self, id: Uuid, version: u32) -> Result<GroupKeyPair> {
+        let group = self.trust.group(id).ok_or_else(not_allowed)?;
+        let trusted = group.version(version).ok_or_else(not_allowed)?;
+        let shared = group
+            .info
             .keys
             .iter()
-            .find(|key| key.version == version)
+            .find(|key| key.key_version == version)
+            .and_then(|key| key.share.as_ref())
             .ok_or_else(malformed)?;
-        let share = KeyShare {
-            wrapped_key: shared.wrapped_key.0.clone(),
-            signature: signature(&shared.signature)?,
-        };
-        let recipient = self.vault.pair(shared.recipient_key_version)?;
-        Ok(open_directory_key(
-            &share,
-            directory.id,
-            version,
-            PrivateRecipient::User(recipient),
-            self.signer(directory, &shared.signed_by)?,
+        let signer = shared.signed_by.user_id;
+        let is_own = signer == self.vault.user_id();
+        if trusted.members.get(&signer) != Some(&true) || (is_own && trusted.creator != signer) {
+            return Err(not_allowed());
+        }
+        Ok(open_group_key(
+            &shared.share()?,
+            &trusted.key,
+            self.vault.pair(shared.recipient_key_version)?,
+            self.trust
+                .signer(&shared.signed_by)
+                .ok_or_else(not_allowed)?,
         )?)
     }
 
-    fn key(&mut self, directory: &SealedDirectory, version: u32) -> Result<&DirectoryKey> {
+    /// The private key of a group the user is a member of.
+    pub(crate) fn group_pair(&mut self, id: Uuid, version: u32) -> Result<&GroupKeyPair> {
+        if !self.group_pairs.contains_key(&(id, version)) {
+            let pair = self.open_group_pair(id, version);
+            self.group_pairs.insert((id, version), pair);
+        }
+        match self.group_pairs.get(&(id, version)) {
+            Some(Ok(pair)) => Ok(pair),
+            Some(Err(error)) => Err(error.clone()),
+            None => Err(malformed()),
+        }
+    }
+
+    fn open_shared(
+        &mut self,
+        directory: &SealedDirectory,
+        shared: &SharedKey,
+    ) -> Result<DirectoryKey> {
+        let signer = self.sharer(directory, shared)?;
+        let vault = self.vault;
+        let recipient = match shared.group_id {
+            Some(id) => PrivateRecipient::Group(self.group_pair(id, shared.recipient_key_version)?),
+            None => PrivateRecipient::User(vault.pair(shared.recipient_key_version)?),
+        };
+        Ok(open_directory_key(
+            &shared.share()?,
+            directory.id,
+            shared.version,
+            recipient,
+            &signer,
+        )?)
+    }
+
+    /// Opens a version of the directory key. It may have been shared with the user in many ways.
+    fn open_key(&mut self, directory: &SealedDirectory, version: u32) -> Result<DirectoryKey> {
+        let mut result = Err(malformed());
+        for shared in directory.keys.iter().filter(|key| key.version == version) {
+            result = self.open_shared(directory, shared);
+            if result.is_ok() {
+                break;
+            }
+        }
+        result
+    }
+
+    pub(crate) fn key(
+        &mut self,
+        directory: &SealedDirectory,
+        version: u32,
+    ) -> Result<&DirectoryKey> {
         let id = (directory.id, version);
         if !self.keys.contains_key(&id) {
             let key = self.open_key(directory, version);
@@ -593,14 +868,15 @@ impl<'a> Opener<'a> {
         }
     }
 
-    fn properties(&mut self, directory: &SealedDirectory) -> Result<String> {
-        let signer = self.signer(directory, &directory.signed_by)?;
+    pub(crate) fn properties(&mut self, directory: &SealedDirectory) -> Result<String> {
+        let version = directory.key_version;
+        let signer = self.signer(directory, &directory.signed_by, version, Permission::Manage)?;
         let sealed = vault_crypto::SealedContent {
             content: directory.properties.0.clone(),
             signature: signature(&directory.signature)?,
         };
         let key = self.key(directory, directory.key_version)?;
-        let properties = open_directory_properties(key, directory.revision, &sealed, signer)?;
+        let properties = open_directory_properties(key, directory.revision, &sealed, &signer)?;
         to_text(&properties)
     }
 
@@ -608,14 +884,25 @@ impl<'a> Opener<'a> {
         let (Some(wrapped_key), Some(content)) = (&entry.wrapped_key, &entry.content) else {
             return Err(malformed());
         };
-        let signer = self.signer(directory, &entry.signed_by)?;
+        let signer = self.signer(
+            directory,
+            &entry.signed_by,
+            entry.key_version,
+            Permission::Write,
+        )?;
         let sealed = vault_crypto::SealedEntry {
             wrapped_key: wrapped_key.0.clone(),
             content: content.0.clone(),
             signature: signature(&entry.signature)?,
         };
         let key = self.key(directory, entry.key_version)?;
-        to_text(&open_entry(key, entry.id, entry.revision, &sealed, signer)?)
+        to_text(&open_entry(
+            key,
+            entry.id,
+            entry.revision,
+            &sealed,
+            &signer,
+        )?)
     }
 
     fn entry(&mut self, directory: &SealedDirectory, entry: &SealedEntry) -> OpenedEntry {
@@ -667,6 +954,7 @@ mod tests {
                     wrapped_key: directory.wrapped_key,
                     signature: directory.wrapped_key_signature,
                     signed_by: self.signer(),
+                    group_id: None,
                 }],
             });
         }
@@ -697,6 +985,8 @@ mod tests {
                 directories: self.directories.clone(),
                 entries: self.entries.clone(),
                 has_more: false,
+                access_tag: String::new(),
+                access: Some(AccessState::default()),
             }
         }
     }
@@ -727,7 +1017,7 @@ mod tests {
             entries: Vec::new(),
         };
         let mut data = SyncedData::default();
-        server.create(SyncedData::seal_directory(&vault, "properties").unwrap());
+        server.create(SyncedData::seal_directory(&vault, "properties", false).unwrap());
         data.apply(server.answer()).unwrap();
         let id = server.directories[0].id;
         let changes = saving(vec![new_entry(id, "first"), new_entry(id, "second")]);

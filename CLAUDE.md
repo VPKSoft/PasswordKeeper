@@ -43,10 +43,13 @@ Only the file encryption and the libraries in `src-tauri/crates` have unit tests
 - The schema changes only through Flyway migrations in `server/database/migrations`; there are no EF Core migrations. Never edit a released migration. A new table needs its own `GRANT` to `password_keeper_app`.
 - `Context/` and `Entities/` in `PasswordKeeper.Data` are generated, and CI fails if they differ from the migrations. Put additions in `partial` classes in another folder.
 - Accounts: tokens and sign-in keys are random 256-bit values, stored only as SHA-256 hashes; the slow Argon2id runs in the app. The admin has no vault, so its key fields are always null. Add an audit event to each change to an account, with no keys, tokens or typed text in it.
-- Vault: every query for directories or entries starts from `VaultData.GetDirectories`, which limits them to the user's own. A change to entries must first raise `change_number` of the directory, which also locks it; synchronizing depends on that order.
+- Vault: every query for directories or entries starts from `VaultData.GetDirectories`, which limits them to those where the user has the given permission. A change to entries must first raise `change_number` of the directory, which also locks it; synchronizing depends on that order.
+- Sharing: changing access locks the directory or group by raising `access_revision`, so saving entries and changing the key can't overlap. Anything that takes someone's access away must set `needs_new_key` (`RequireNewKeys...`). The server can't check signatures, so it must keep the old permissions and memberships for the apps to check.
 - Every endpoint needs signing in by default and must be listed with its audience in `AccessTests.cs`.
 - Tests use the real test database as the server's own limited database user, and delete all its users. Tests that use it belong to the `DatabaseCollection`, which runs them one at a time.
 - Flyway's version is in both `flyway-downloads.txt` and `compose.yaml`; `dotnet-ef` must match the EF Core packages.
+
+**Sharing in the client.** `server-client/src/access.rs` decides what to trust, and `sharing.rs` makes the changes. Never use a permission, membership or public key from the server without going through `Trust`, and never give a key to someone automatically unless a manager has already approved them. `src/sharing/tests.rs` has a server that lies; a new rule needs a test there that fails without it.
 
 **Server account in the app.** `src-tauri/crates/server-client` does the work, `src-tauri/src/server.rs` has the commands, `src/utilities/app/Server.ts` mirrors the types, and `ServerPopup` shows the views in `src/components/software/server`.
 - Tokens and opened keys stay in Rust. Never return them to the frontend. Only the new keys, the account key and invitations are, to be written down or copied.

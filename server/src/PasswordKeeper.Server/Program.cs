@@ -132,5 +132,7 @@ api.MapMeEndpoints();
 api.MapAdminEndpoints();
 api.MapDirectoryEndpoints();
 api.MapEntryEndpoints();
+api.MapSharingEndpoints();
+api.MapGroupEndpoints();
 
 app.Run();

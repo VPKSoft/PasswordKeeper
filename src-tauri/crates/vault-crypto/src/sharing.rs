@@ -56,6 +56,9 @@ pub enum RecipientId {
     User(Uuid),
     /// All members of a group.
     Group(Uuid),
+    /// Those who were members of a group when it had the given version of its key. A permission given like this tells
+    /// exactly whose changes to accept, also after the group has changed.
+    GroupKey(Uuid, u32),
 }
 
 impl RecipientId {
@@ -63,6 +66,7 @@ impl RecipientId {
         match self {
             Self::User(id) => message.u8(1).id(id),
             Self::Group(id) => message.u8(2).id(id),
+            Self::GroupKey(id, version) => message.u8(3).id(id).u32(version),
         }
     }
 }
@@ -348,4 +352,47 @@ pub fn verify_permission(
     signature: &[u8],
 ) -> Result<()> {
     signer.verify_signature(&grant.message(signer), signature)
+}
+
+/// A user's place in a group.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Membership {
+    /// The group.
+    pub group_id: Uuid,
+    /// The version of the group's key. Removing a member changes the key, and the remaining memberships are then signed
+    /// again, so an old membership can't be brought back.
+    pub group_key_version: u32,
+    /// The member.
+    pub user_id: Uuid,
+    /// Whether the member can add and remove others.
+    pub is_manager: bool,
+}
+
+impl Membership {
+    fn message(&self, signer: &UserPublicKeys) -> Vec<u8> {
+        Message::new("group membership")
+            .id(self.group_id)
+            .u32(self.group_key_version)
+            .id(self.user_id)
+            .u8(self.is_manager.into())
+            .id(signer.user_id)
+            .u32(signer.version)
+            .finish()
+    }
+}
+
+/// Signs a membership.
+pub fn sign_membership(membership: &Membership, signer: &UserKeyPair) -> [u8; SIGNATURE_LEN] {
+    signer.sign(&membership.message(signer.public_keys()))
+}
+
+/// Checks the signature of a membership.
+///
+/// The caller must check that the signer was allowed to manage the group.
+pub fn verify_membership(
+    membership: &Membership,
+    signer: &UserPublicKeys,
+    signature: &[u8],
+) -> Result<()> {
+    signer.verify_signature(&membership.message(signer), signature)
 }

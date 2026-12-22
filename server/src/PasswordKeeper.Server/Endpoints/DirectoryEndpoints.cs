@@ -36,7 +36,7 @@ namespace PasswordKeeper.Server.Endpoints;
 /// The directories and the settings of the signed-in user.
 /// </summary>
 /// <remarks>
-/// Only personal directories so far. Their owner has all permissions, so they need no permission rows.
+/// The owner of a personal directory has all permissions, so it has no permission rows. A shared one has no owner.
 /// </remarks>
 public static class DirectoryEndpoints
 {
@@ -64,10 +64,16 @@ public static class DirectoryEndpoints
             return ApiProblem.KeysChanged();
         }
 
-        context.VaultDirectories.Add(new VaultDirectory
+        var isShared = request.PermissionSignature is not null;
+        if (isShared && !http.User.IsInRole(Roles.Manager))
+        {
+            return ApiProblem.ManagerNeeded();
+        }
+
+        var directory = new VaultDirectory
         {
             Id = request.Id,
-            OwnerUserId = userId,
+            OwnerUserId = isShared ? null : userId,
             CurrentKeyVersion = 1,
             Revision = 1,
             EncryptedProperties = request.Properties,
@@ -84,7 +90,22 @@ public static class DirectoryEndpoints
                     SignedByKeyId = signingKey.Id,
                 },
             ],
-        });
+        };
+        context.VaultDirectories.Add(directory);
+        if (request.PermissionSignature is { } signature)
+        {
+            directory.DirectoryKeyVersions.Add(new DirectoryKeyVersion { KeyVersion = 1, CreatedByKeyId = signingKey.Id });
+            directory.DirectoryPermissions.Add(new DirectoryPermission
+            {
+                DirectoryKeyVersion = 1,
+                UserId = userId,
+                Permission = Permissions.Manage,
+                Signature = signature,
+                SignedByKeyId = signingKey.Id,
+            });
+            context.AddDirectoryEvent(AuditEvents.DirectoryCreated, userId, request.Id);
+        }
+
         return await context.TrySaveAsync(cancellationToken) is null
             ? TypedResults.NoContent()
             : ApiProblem.RevisionConflict();
@@ -96,14 +117,15 @@ public static class DirectoryEndpoints
     {
         var userId = SessionAuthenticationHandler.GetUserId(http.User);
         var signingKey = await context.GetSigningKeyAsync(userId, cancellationToken);
-        var directory = context.GetDirectories(userId).Where(row => row.Id == id);
+        if (await context.CheckPermissionAsync(userId, id, Permissions.Manage, cancellationToken) is { } problem)
+        {
+            return problem;
+        }
+
+        var directory = context.GetDirectories(userId, Permissions.Manage).Where(row => row.Id == id);
         var keyVersion = await directory
             .Select(row => (int?)row.CurrentKeyVersion)
             .SingleOrDefaultAsync(cancellationToken);
-        if (keyVersion is null)
-        {
-            return ApiProblem.DirectoryNotFound();
-        }
 
         if (request.SignedByKeyVersion != signingKey.Version || request.KeyVersion != keyVersion)
         {
@@ -129,10 +151,27 @@ public static class DirectoryEndpoints
         Guid id, HttpContext http, PasswordKeeperContext context, CancellationToken cancellationToken)
     {
         var userId = SessionAuthenticationHandler.GetUserId(http.User);
-        var count = await context.GetDirectories(userId)
-            .Where(row => row.Id == id)
-            .ExecuteDeleteAsync(cancellationToken);
-        return count == 1 ? TypedResults.NoContent() : ApiProblem.DirectoryNotFound();
+        if (await context.CheckPermissionAsync(userId, id, Permissions.Manage, cancellationToken) is { } problem)
+        {
+            return problem;
+        }
+
+        await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
+        var directory = context.GetDirectories(userId, Permissions.Manage).Where(row => row.Id == id);
+        var isShared = await directory.AnyAsync(row => row.OwnerUserId == null, cancellationToken);
+        if (await directory.ExecuteDeleteAsync(cancellationToken) == 0)
+        {
+            return ApiProblem.DirectoryNotFound();
+        }
+
+        if (isShared)
+        {
+            context.AddDirectoryEvent(AuditEvents.DirectoryDeleted, userId, id);
+            await context.SaveChangesAsync(cancellationToken);
+        }
+
+        await transaction.CommitAsync(cancellationToken);
+        return TypedResults.NoContent();
     }
 
     /// <summary>
