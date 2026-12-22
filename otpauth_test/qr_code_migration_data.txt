@@ -1,0 +1,9 @@
+Made-up accounts in the Google Authenticator export format. The app doesn't support the counter-based (hotp) and MD5 ones.
+URL: otpauth-migration://offline?data=CjwKFHRlc3RfcGFzc3dvcmRfMTIzNDUxEhBhbm5hQGV4YW1wbGUuY29tGgxFeGFtcGxlIE1haWwgASgBMAIKNgoUdGVzdF9wYXNzd29yZF8xMjM0NTISD1ZQS1NvZnQ6dGVzdGluZxoHVlBLU29mdCABKAEwAgo8ChR0ZXN0X3Bhc3N3b3JkXzEyMzQ1MxIQYW5uYUBleGFtcGxlLmNvbRoMRXhhbXBsZSBCYW5rIAIoATACCiwKFHRlc3RfcGFzc3dvcmRfMTIzNDU0Egx3b3JrIGFjY291bnQaACABKAEwAgo4ChR0ZXN0X3Bhc3N3b3JkXzEyMzQ1NRIHY291bnRlchoPRXhhbXBsZSBDb3VudGVyIAEoATABOAAKLgoUdGVzdF9wYXNzd29yZF8xMjM0NTYSA29sZBoLRXhhbXBsZSBNRDUgBCgBMAIQARgB
+Accounts:
+1. otpauth://totp/anna%40example.com?secret=ORSXG5C7OBQXG43XN5ZGIXZRGIZTINJR&issuer=Example%20Mail&algorithm=SHA1&digits=6
+2. otpauth://totp/VPKSoft:testing?secret=ORSXG5C7OBQXG43XN5ZGIXZRGIZTINJS&issuer=VPKSoft&algorithm=SHA1&digits=6
+3. otpauth://totp/anna%40example.com?secret=ORSXG5C7OBQXG43XN5ZGIXZRGIZTINJT&issuer=Example%20Bank&algorithm=SHA256&digits=6
+4. otpauth://totp/work%20account?secret=ORSXG5C7OBQXG43XN5ZGIXZRGIZTINJU&algorithm=SHA1&digits=6
+5. otpauth://hotp/counter?secret=ORSXG5C7OBQXG43XN5ZGIXZRGIZTINJV&issuer=Example%20Counter&algorithm=SHA1&digits=6&counter=0
+6. otpauth://totp/old?secret=ORSXG5C7OBQXG43XN5ZGIXZRGIZTINJW&issuer=Example%20MD5&algorithm=MD5&digits=6

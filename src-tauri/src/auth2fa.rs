@@ -174,6 +174,11 @@ mod tests {
     #[test]
     fn fails_with_urls_that_give_no_codes() {
         assert!(!generate("&period=0", 60).success);
+        assert!(!generate("&algorithm=MD5", 60).success);
+        assert!(
+            !gen_secret_otpauth_at(format!("otpauth://hotp/name?secret={SECRET}&counter=0"), 60)
+                .success
+        );
         assert!(!gen_secret_otpauth_at("not a url".to_string(), 60).success);
     }
 }
