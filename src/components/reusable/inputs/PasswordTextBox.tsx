@@ -188,18 +188,25 @@ const PasswordTextBox = ({
 };
 
 /**
- * Generates a simple password using lowercase a-z, uppercase A-Z, number 0-9 and @, # and $ characters.
+ * Generates a random password using lowercase a-z, uppercase A-Z, number 0-9 and @, # and $ characters.
  * @param length The length of the password to generate.
  * @returns A password generated with the specified length.
  */
-const generatePassword = (length = 12) => {
-    let pass = "";
+const generatePassword = (length = 20) => {
     const str = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789@#$";
+    // Skip the bytes from this value up, as they would make the first characters more likely than the others.
+    const limit = 256 - (256 % str.length);
+    const bytes = new Uint8Array(length);
+    let pass = "";
 
-    for (let i = 1; i <= length; i++) {
-        const char = Math.floor(Math.random() * str.length + 1);
+    while (pass.length < length) {
+        crypto.getRandomValues(bytes);
 
-        pass += str.charAt(char);
+        for (const byte of bytes) {
+            if (byte < limit && pass.length < length) {
+                pass += str.charAt(byte % str.length);
+            }
+        }
     }
 
     return pass;
