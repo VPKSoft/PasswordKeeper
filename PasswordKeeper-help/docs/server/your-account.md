@@ -17,7 +17,12 @@ Everything about your account is in **Tools > Server account**.
 1. Ask the admin of the server for an invitation. It is one line of text.
 2. Select **Tools > Server account > I have an invitation** and paste it.
 3. Choose a master password with at least 12 characters. Several random words are a good choice.
+
+   ![Creating an account with an invitation](../img/server_invitation.png)
+
 4. Write down the two keys the app shows, and type the end of the recovery key to show that you have it.
+
+   ![The recovery key and the account key](../img/server_keys.png)
 
 ## Your keys
 
@@ -33,7 +38,9 @@ Everything about your account is in **Tools > Server account**.
 
 Select **Tools > Server account**, and give the address of the server, your user name and the master password. The first time, the app also asks for the account key.
 
-The app signs out when you close it. When the view is locked, the keys are erased from the memory, and you need the master password to continue.
+The app signs out when you close it. When the view is locked, the keys are erased from the memory, and you need the master password to continue. Click the locked view to give it.
+
+![Unlocking the view](../img/server_unlock.png)
 
 ## If you lose a password, a key or a device
 
