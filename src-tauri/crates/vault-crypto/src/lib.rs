@@ -58,9 +58,9 @@ pub use password::{
     SALT_LEN,
 };
 pub use sharing::{
-    open_directory_key, open_group_key, share_directory_key, share_group_key, sign_permission,
-    verify_permission, KeyShare, Permission, PermissionGrant, PrivateRecipient, PublicRecipient,
-    RecipientId,
+    open_directory_key, open_group_key, share_directory_key, share_group_key, sign_membership,
+    sign_permission, verify_membership, verify_permission, KeyShare, Membership, Permission,
+    PermissionGrant, PrivateRecipient, PublicRecipient, RecipientId,
 };
 pub use uuid::Uuid;
 

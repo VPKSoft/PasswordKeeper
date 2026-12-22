@@ -65,7 +65,7 @@ public class DatabaseTests
         await using var context = TestDatabase.CreateContext();
         var tables = context.Model.GetEntityTypes().Select(type => type.GetSchemaQualifiedTableName()).ToList();
 
-        Assert.Equal(18, tables.Count);
+        Assert.Equal(20, tables.Count);
         foreach (var table in tables)
         {
 #pragma warning disable EF1002 // The names come from the model

@@ -1,6 +1,6 @@
 # Server migration plan
 
-Status: **phases 1–4 are implemented**: the encryption library in [`src-tauri/crates/vault-crypto`](../src-tauri/crates/vault-crypto/README.md), and the database and server base in [`server`](../server/README.md). The app signs in to a server in **Tools > Server account**, through [`src-tauri/crates/server-client`](../src-tauri/crates/server-client/src/lib.rs). It then shows the user's own passwords from the server instead of a file, and can import and export `.pkd` files. Without a server the app works with files as before. Sharing, phase 5, is next. The choices still open are in [Decisions to confirm](#decisions-to-confirm).
+Status: **phases 1–4 are implemented**: the encryption library in [`src-tauri/crates/vault-crypto`](../src-tauri/crates/vault-crypto/README.md), and the database and server base in [`server`](../server/README.md). The app signs in to a server in **Tools > Server account**, through [`src-tauri/crates/server-client`](../src-tauri/crates/server-client/src/lib.rs). It then shows the user's own passwords from the server instead of a file, and can import and export `.pkd` files. Without a server the app works with files as before. The server and `server-client` also have sharing, the first part of phase 5; the app has no views for it yet. The choices still open are in [Decisions to confirm](#decisions-to-confirm).
 
 ## Goal
 
@@ -124,9 +124,19 @@ The app refuses Argon2id settings below a built-in minimum, so a compromised ser
 
 A group has its own key pair, and its private key is encrypted separately for each member. Adding a member to a group therefore takes one operation, no matter how many directories the group uses.
 
-**Removing access:** the app creates a new directory key, shares it with those who remain, signs their permissions again and uses it for all later saves. When someone leaves a group, the group also gets a new key pair, and the same is done for every directory the group uses. The remaining entries are encrypted again in the background. This can't undo what the person has already seen, so the app lists the passwords that should be changed.
+**Removing access:** the app creates a new directory key, shares it with those who remain, signs their permissions again and uses it for all later saves. When someone leaves a group, the group also gets a new key pair, and the same is done for every directory the group uses. The remaining entries are encrypted again in the background, by the app of someone who manages the directory. The versions from before that aren't kept a second time. This can't undo what the person has already seen, so the app lists the passwords that should be changed.
 
-**Fake public keys:** a compromised server could hand out its own public key instead of the recipient's. The app remembers each key it has seen and warns if one changes. Users can also compare a short fingerprint with each other before sharing.
+**When the admin removes someone:** removing a member of a group, or disabling or deleting a user, ends their access on the server at once, but only a manager's app can change the keys. The server marks the directory or group, and the app of the next manager who synchronizes does it without asking. Until then, new entries are still saved with a key the removed person knows, although the server no longer gives them anything.
+
+**Who is trusted:** the server says who has access, but the app accepts only what the signatures prove.
+
+- Everything starts from the user who created the directory or the group. Permissions and memberships count only if they were signed by the creator or by someone the creator, directly or through others, has made a manager.
+- Each new version of a key starts again from the one who made it, who must have been a manager of the version before. The permissions of the earlier versions are kept, as they tell who was allowed to save the older entries.
+- A permission for a group is for the members its key had at the time, so the server can't add anyone to it later.
+- The app remembers who created each version, and refuses another history. It also refuses new entries that use an earlier key than the directory had when it was last synchronized.
+- A device that sees a directory for the first time has nothing to compare with, so the app shows who created it.
+
+**Fake public keys:** a compromised server could hand out its own public key instead of the recipient's. The app remembers the keys of each user it has seen, and shares nothing with a user whose keys have changed. Users can also compare a short fingerprint with each other before sharing.
 
 ## Users and permissions
 
@@ -139,11 +149,14 @@ A group has its own key pair, and its private key is encrypted separately for ea
 - There is exactly one admin, enforced by the database. To transfer the role, the admin invites the next one, whose account replaces the current admin's when the invitation is accepted.
 - User names contain only basic letters, numbers and `._@-`, because many other letters look the same and could be used to pose as someone else. Display names can contain anything.
 - The admin account can't hold password data or receive shares. An admin who also needs passwords uses a separate member account.
-- When the admin adds someone to a group, the membership shows as *waiting* until a group manager's app has shared the group key.
+- When the admin adds someone to a group, the membership shows as *waiting* until a manager of the group approves it. This is never automatic, or the admin could get into any group with an extra account. In a group the admin has created, a manager of the group first takes it into use.
+- A group that a directory uses can't be deleted. A deleted group is only hidden, as its signatures may still be needed.
 
 Directory permissions are `read`, `write` and `manage`, for a user or a group. If several apply, the highest one counts. The server checks them on every request, and the app also checks that each entry was signed by someone who may write to the directory.
 
-Each shared directory should have at least two people with `manage`. If the only one leaves, nobody can add new users to it. The app warns about this.
+A lower permission needs a new key, just like removing one. The one who changes the access must still be able to manage the directory afterwards, and leaving a directory oneself isn't possible yet.
+
+Each shared directory should have at least two people with `manage`. If the only one leaves, nobody can add new users to it. The same goes for groups. The app warns about this.
 
 ## Database
 
@@ -157,8 +170,8 @@ Each shared directory should have at least two people with `manage`. If the only
 | --- | --- |
 | `roles`, `users`, `invitations` | Accounts |
 | `user_credentials`, `user_keys`, `sessions` | Sign-in data, public keys, encrypted private keys |
-| `user_groups`, `group_members`, `group_keys`, `group_key_shares` | Groups and their encrypted keys |
-| `vault_directories`, `directory_permissions`, `directory_key_shares` | Directories, permissions and encrypted directory keys |
+| `user_groups`, `group_members`, `group_memberships`, `group_keys`, `group_key_shares` | Groups, who the server lets in, the signed memberships and the encrypted keys |
+| `vault_directories`, `directory_key_versions`, `directory_permissions`, `directory_key_shares` | Directories, who created each key, signed permissions and encrypted directory keys |
 | `entries`, `entry_revisions`, `user_settings` | Encrypted data |
 | `audit_log` | Who did what and when, never password data |
 | `server_secrets` | Random values the server creates for itself |
@@ -231,11 +244,11 @@ HTTPS and JSON, with encrypted values as Base64. The OpenAPI description is gene
 | Sign-in | `POST /api/auth/prelogin`, `/login`, `/refresh`, `/logout`; `POST /api/auth/password`, `/recover/open`, `/recover` |
 | Setup | `GET /api/setup`, `POST /api/setup/admin`, `POST /api/invitations/open`, `/accept` |
 | Own account | `GET /api/me`; `GET` and `PUT /api/me/keys`, `/api/me/settings`; `GET` and `DELETE /api/me/sessions` |
-| Admin | `/api/admin/users`, `/api/admin/users/{id}/invitation`, `/api/admin/transfer`, `/api/admin/groups`, `/api/admin/audit-log` |
-| Groups | `/api/groups/{id}/members`, `/api/groups/{id}/keys` |
-| Directories | `POST /api/directories`; `PUT` and `DELETE /api/directories/{id}`; `GET /api/directories/{id}/deleted`; later `/permissions` and `/keys` |
+| Admin | `/api/admin/users`, `/api/admin/users/{id}/invitation`, `/api/admin/transfer`, `/api/admin/groups`, `/api/admin/groups/{id}/members/{userId}`, `/api/admin/audit-log` |
+| Groups | `POST /api/groups`; `PUT /api/groups/{id}/access` changes the members and the key |
+| Directories | `POST /api/directories`; `PUT` and `DELETE /api/directories/{id}`; `GET /api/directories/{id}/deleted`; `PUT /api/directories/{id}/access` changes the permissions and the key; `GET /api/recipients` |
 | Entries | `POST /api/entries` saves and deletes up to 100 of each, all or none; `GET /api/entries/{id}/revisions` |
-| Synchronizing | `POST /api/sync` returns the directories, and the entries that have changed |
+| Synchronizing | `POST /api/sync` returns the directories, the entries that have changed, and who has access if that has changed |
 
 - Access tokens last 15 minutes and refresh tokens 30 days. Both are random values, stored only as hashes, and can be revoked at once. Each refresh replaces both, and using an old refresh token again ends the session.
 - Sign-in attempts are limited per address, and per user from each address, so that no one can block another user from signing in. The account key already works as a second factor. A 2FA code can be added later; the table has a place for it.
@@ -252,7 +265,7 @@ HTTPS and JSON, with encrypted values as Base64. The OpenAPI description is gene
 - The largest entry is 1 MiB.
 - The app refuses data that is older than what it has already received, including deleted entries that come back. It remembers this from the copy kept for offline use, also after a restart. If the server has been restored from a backup, the user must therefore remove the copy from the device (**Remove the passwords from this device**) and sign in again.
 - An entry or directory that doesn't open, for example because the server has changed it, is shown as damaged and doesn't prevent using the others.
-- A deletion isn't signed, so a compromised server could delete entries or hide them, but not change or invent them.
+- A deletion isn't signed, so a compromised server could delete entries or hide them, but not change or invent them. It could also hide permissions, so that someone seems to have no access although they do.
 
 ## Changes to the app
 
@@ -325,7 +338,7 @@ Each phase ends with something that works and is merged on its own. The current 
    *Done when* the admin can manage users, and tests show that the admin gets no encrypted data from any endpoint.
 4. **Personal data.** Directories, entries, revisions, synchronizing, offline reading and `.pkd` import and export. Done in two parts: the server and `server-client`, then the app.
    *Done when* an imported file matches the original on two devices.
-5. **Sharing.** Shared directories, groups, permissions, key changes and fingerprints.
+5. **Sharing.** Shared directories, groups, permissions, key changes and fingerprints. Done in two parts: the server and `server-client`, then the app.
    *Done when* a removed user can't open anything saved after the removal.
 6. **Release.** Independent security review, backup and restore guide, help pages and removal of the file mode.
    *Done when* the findings of the review are fixed.

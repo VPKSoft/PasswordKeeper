@@ -34,7 +34,8 @@ let content = open_entry(&directory_key, entry_id, 1, &sealed, me.public_keys())
 
 The library proves who signed something, not whether they were allowed to. The app must check that:
 
-- the signer has the needed permission in the directory or group
+- the signer has the needed permission in the directory or group. Permissions (`sign_permission`) and memberships (`sign_membership`) are signed too, so this must be followed back to the creator of the directory or group
+- a permission for a group is given with `RecipientId::GroupKey`, which tells whose changes to accept. `RecipientId::Group` doesn't tell who the members were
 - the revision isn't older than the latest one seen (`ensure_not_older`)
 - the public keys of a user are the same as before, and otherwise warn. Users can compare fingerprints.
 

@@ -48,6 +48,15 @@ public static class AuditEvents
     public const string Recovered = "auth.recovered";
     public const string RefreshTokenReused = "auth.refresh_token_reused";
     public const string SessionRevoked = "auth.session_revoked";
+    public const string GroupCreated = "group.created";
+    public const string GroupRenamed = "group.renamed";
+    public const string GroupDeleted = "group.deleted";
+    public const string GroupMemberAdded = "group.member_added";
+    public const string GroupMemberRemoved = "group.member_removed";
+    public const string GroupAccessChanged = "group.access_changed";
+    public const string DirectoryCreated = "directory.created";
+    public const string DirectoryDeleted = "directory.deleted";
+    public const string DirectoryAccessChanged = "directory.access_changed";
 }
 
 /// <summary>
@@ -61,12 +70,31 @@ public static class AuditTrail
     /// </summary>
     public static void AddAuditEvent(
         this PasswordKeeperContext context, string eventType, Guid? actorId, Guid? userId, object? details = null) =>
+        context.AddAuditEvent(eventType, actorId, userId is null ? null : "user", userId, details);
+
+    /// <summary>
+    /// Adds an event about a group. The rules for the details are the same.
+    /// </summary>
+    public static void AddGroupEvent(
+        this PasswordKeeperContext context, string eventType, Guid actorId, Guid groupId, object? details = null) =>
+        context.AddAuditEvent(eventType, actorId, "group", groupId, details);
+
+    /// <summary>
+    /// Adds an event about a shared directory. The rules for the details are the same.
+    /// </summary>
+    public static void AddDirectoryEvent(
+        this PasswordKeeperContext context, string eventType, Guid actorId, Guid directoryId, object? details = null) =>
+        context.AddAuditEvent(eventType, actorId, "directory", directoryId, details);
+
+    private static void AddAuditEvent(
+        this PasswordKeeperContext context, string eventType, Guid? actorId, string? targetType, Guid? targetId,
+        object? details) =>
         context.AuditLogs.Add(new AuditLog
         {
             EventType = eventType,
             ActorUserId = actorId,
-            TargetType = userId is null ? null : "user",
-            TargetId = userId,
+            TargetType = targetType,
+            TargetId = targetId,
             Details = JsonSerializer.Serialize(details ?? new { }, JsonSerializerOptions.Web),
         });
 }

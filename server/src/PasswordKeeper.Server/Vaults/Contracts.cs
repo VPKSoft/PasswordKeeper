@@ -53,13 +53,15 @@ public static class DataSizes
 /// <summary>
 /// A directory of the user. The app chooses the ID, as it is encrypted with the content.
 /// </summary>
+/// <param name="PermissionSignature">Only for a shared directory: the signature of the creator's own permission.</param>
 public sealed record CreateDirectoryRequest(
     Guid Id,
     [property: Required, Length(DataSizes.MinContent, DataSizes.MaxProperties)] byte[] Properties,
     [property: Required, Length(DataSizes.Signature, DataSizes.Signature)] byte[] Signature,
     [property: Required, Length(DataSizes.SharedKey, DataSizes.SharedKey)] byte[] WrappedKey,
     [property: Required, Length(DataSizes.Signature, DataSizes.Signature)] byte[] WrappedKeySignature,
-    int SignedByKeyVersion);
+    int SignedByKeyVersion,
+    [property: Length(DataSizes.Signature, DataSizes.Signature)] byte[]? PermissionSignature = null);
 
 public sealed record UpdateDirectoryRequest(
     [property: Range(2, long.MaxValue)] long Revision,
@@ -78,6 +80,9 @@ public sealed record ChangeEntriesRequest(
 /// <summary>
 /// A new entry, whose revision is 1, or the next revision of an entry. The latter also restores a deleted entry.
 /// </summary>
+/// <param name="IsRenewal">
+/// The same content, encrypted again with the new key of the directory. The version it replaces isn't kept.
+/// </param>
 public sealed record SavedEntry(
     Guid Id,
     Guid DirectoryId,
@@ -86,7 +91,8 @@ public sealed record SavedEntry(
     [property: Required, Length(DataSizes.WrappedKey, DataSizes.WrappedKey)] byte[] WrappedKey,
     [property: Required, Length(DataSizes.MinContent, DataSizes.MaxEntry)] byte[] Content,
     [property: Required, Length(DataSizes.Signature, DataSizes.Signature)] byte[] Signature,
-    int SignedByKeyVersion);
+    int SignedByKeyVersion,
+    bool IsRenewal = false);
 
 /// <summary>
 /// An entry to delete. The revision is the latest one the user has seen.
@@ -94,17 +100,23 @@ public sealed record SavedEntry(
 public sealed record DeletedEntry(Guid Id, Guid DirectoryId, long Revision);
 
 /// <summary>
-/// The directories the app already has, and the change number it has reached in each.
+/// The directories the app already has, the change number it has reached in each, and the tag of the access it has.
 /// </summary>
-public sealed record SyncRequest([property: Required] IReadOnlyList<KnownDirectory> Directories);
+public sealed record SyncRequest(
+    [property: Required] IReadOnlyList<KnownDirectory> Directories, string? AccessTag = null);
 
 public sealed record KnownDirectory(Guid Id, long ChangeNumber);
 
 /// <summary>
 /// All directories of the user, and the entries that have changed. The entries of a directory that isn't here are gone.
 /// </summary>
+/// <param name="Access">Who can use the shared directories, or null if it hasn't changed.</param>
 public sealed record SyncResult(
-    IReadOnlyList<SyncedDirectory> Directories, IReadOnlyList<SealedEntry> Entries, bool HasMore);
+    IReadOnlyList<SyncedDirectory> Directories,
+    IReadOnlyList<SealedEntry> Entries,
+    bool HasMore,
+    string AccessTag,
+    AccessState? Access);
 
 /// <summary>
 /// A directory. The change number is the one to continue from the next time.
@@ -121,10 +133,10 @@ public sealed record SyncedDirectory(
     IReadOnlyList<SharedKey> Keys);
 
 /// <summary>
-/// A version of the directory key, encrypted for a version of the user's own key.
+/// A version of a key, encrypted for a version of the user's own key, or of the key of a group.
 /// </summary>
 public sealed record SharedKey(
-    int Version, int RecipientKeyVersion, byte[] WrappedKey, byte[] Signature, Signer SignedBy);
+    int Version, int RecipientKeyVersion, byte[] WrappedKey, byte[] Signature, Signer SignedBy, Guid? GroupId);
 
 /// <summary>
 /// Whose key signed something.

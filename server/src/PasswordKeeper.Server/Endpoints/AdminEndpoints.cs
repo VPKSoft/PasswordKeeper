@@ -29,6 +29,7 @@ using PasswordKeeper.Data.Context;
 using PasswordKeeper.Data.Entities;
 using PasswordKeeper.Server.Accounts;
 using PasswordKeeper.Server.Security;
+using PasswordKeeper.Server.Vaults;
 
 namespace PasswordKeeper.Server.Endpoints;
 
@@ -101,6 +102,7 @@ public static class AdminEndpoints
             if (!enabled)
             {
                 await sessions.RevokeAllAsync(id, null, cancellationToken);
+                await context.RequireNewKeysForUserAsync(id, cancellationToken);
             }
         }
 
@@ -131,6 +133,7 @@ public static class AdminEndpoints
         // The personal directories go first, as the user's keys can't be deleted before what they have signed. Anything
         // the user has signed in other directories is still there, and keeps the user from being deleted
         await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
+        await context.RequireNewKeysForUserAsync(id, cancellationToken);
         await context.VaultDirectories.Where(row => row.OwnerUserId == id).ExecuteDeleteAsync(cancellationToken);
         context.Users.Remove(user);
         context.AddAuditEvent(AuditEvents.UserDeleted, SessionAuthenticationHandler.GetUserId(http.User), id,

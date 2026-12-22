@@ -60,6 +60,7 @@ public static class EntryEndpoints
         // Everything is read as it was at the same moment
         await using var transaction = await context.Database.BeginTransactionAsync(
             IsolationLevel.RepeatableRead, cancellationToken);
+        var groupIds = context.GetGroups(userId).Select(row => row.Id);
         var directories = await context.GetDirectories(userId)
             .OrderBy(row => row.Id)
             .Select(row => new SyncedDirectory(
@@ -67,11 +68,16 @@ public static class EntryEndpoints
                 row.EncryptedProperties, row.Signature,
                 new Signer(row.SignedByKey.UserId, row.SignedByKey.KeyVersion),
                 row.DirectoryKeyShares
-                    .Where(share => share.UserKey!.UserId == userId)
+                    .Where(share => share.UserKey!.UserId == userId
+                        || (groupIds.Contains(share.GroupKey!.GroupId)
+                            && share.GroupKey.GroupKeyShares.Any(key => key.UserKey.UserId == userId)))
                     .OrderBy(share => share.KeyVersion)
                     .Select(share => new SharedKey(
-                        share.KeyVersion, share.UserKey!.KeyVersion, share.WrappedDirectoryKey, share.Signature,
-                        new Signer(share.SignedByKey.UserId, share.SignedByKey.KeyVersion)))
+                        share.KeyVersion,
+                        share.UserKey == null ? share.GroupKey!.KeyVersion : share.UserKey.KeyVersion,
+                        share.WrappedDirectoryKey, share.Signature,
+                        new Signer(share.SignedByKey.UserId, share.SignedByKey.KeyVersion),
+                        share.GroupKey == null ? null : share.GroupKey.GroupId))
                     .ToList()))
             .ToListAsync(cancellationToken);
 
@@ -111,7 +117,9 @@ public static class EntryEndpoints
             }
         }
 
-        return new SyncResult(directories, entries, hasMore);
+        var access = await context.GetAccessAsync(userId, cancellationToken);
+        var tag = access.GetTag();
+        return new SyncResult(directories, entries, hasMore, tag, tag == request.AccessTag ? null : access);
     }
 
     /// <summary>
@@ -140,13 +148,22 @@ public static class EntryEndpoints
         var directories = new Dictionary<Guid, LockedDirectory>();
         foreach (var (directoryId, count) in changeCounts)
         {
-            var directory = context.GetDirectories(userId).Where(row => row.Id == directoryId);
-            var found = await directory.ExecuteUpdateAsync(
-                row => row.SetProperty(item => item.ChangeNumber, item => item.ChangeNumber + count), cancellationToken);
-            if (found == 0)
+            // The permission is checked again after locking, as it may have been removed while waiting
+            if (await CheckAsync() is { } problem)
             {
-                return ApiProblem.DirectoryNotFound();
+                return problem;
             }
+
+            var directory = context.VaultDirectories.Where(row => row.Id == directoryId);
+            await directory.ExecuteUpdateAsync(
+                row => row.SetProperty(item => item.ChangeNumber, item => item.ChangeNumber + count), cancellationToken);
+            if (await CheckAsync() is { } newProblem)
+            {
+                return newProblem;
+            }
+
+            Task<ProblemHttpResult?> CheckAsync() =>
+                context.CheckPermissionAsync(userId, directoryId, Permissions.Write, cancellationToken);
 
             var state = await directory
                 .Select(row => new { row.CurrentKeyVersion, row.ChangeNumber })
@@ -174,11 +191,20 @@ public static class EntryEndpoints
                     return ApiProblem.RevisionConflict();
                 }
 
-                KeepRevision(context, entry);
+                if (!saved.IsRenewal)
+                {
+                    KeepRevision(context, entry);
+                    entry.UpdatedAt = now;
+                }
+                else if (entry.DirectoryKeyVersion == directory.KeyVersion || entry.DeletedAt is not null)
+                {
+                    // Someone else has already done it, or the entry isn't in use
+                    return ApiProblem.RevisionConflict();
+                }
             }
-            else if (saved.Revision == 1)
+            else if (saved.Revision == 1 && !saved.IsRenewal)
             {
-                entry = new Entry { Id = saved.Id, DirectoryId = saved.DirectoryId, CreatedAt = now };
+                entry = new Entry { Id = saved.Id, DirectoryId = saved.DirectoryId, CreatedAt = now, UpdatedAt = now };
                 entries.Add(entry.Id, entry);
                 context.Entries.Add(entry);
             }
@@ -193,7 +219,6 @@ public static class EntryEndpoints
             entry.EncryptedContent = saved.Content;
             entry.Signature = saved.Signature;
             entry.SignedByKeyId = signingKey.Id;
-            entry.UpdatedAt = now;
             entry.DeletedAt = null;
             entry.ChangeNumber = directory.TakeChangeNumber();
         }

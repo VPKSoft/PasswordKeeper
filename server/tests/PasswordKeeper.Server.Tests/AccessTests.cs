@@ -81,6 +81,16 @@ public class AccessTests(TestServer server)
         ["POST /api/sync"] = Vault,
         ["POST /api/entries"] = Vault,
         ["GET /api/entries/{id:guid}/revisions"] = Vault,
+        ["GET /api/recipients"] = Vault,
+        ["PUT /api/directories/{id:guid}/access"] = Vault,
+        ["POST /api/groups"] = Vault,
+        ["PUT /api/groups/{id:guid}/access"] = Vault,
+        ["GET /api/admin/groups"] = Admin,
+        ["POST /api/admin/groups"] = Admin,
+        ["PATCH /api/admin/groups/{id:guid}"] = Admin,
+        ["DELETE /api/admin/groups/{id:guid}"] = Admin,
+        ["PUT /api/admin/groups/{id:guid}/members/{userId:guid}"] = Admin,
+        ["DELETE /api/admin/groups/{id:guid}/members/{userId:guid}"] = Admin,
     };
 
     private static CancellationToken Cancellation => TestContext.Current.CancellationToken;
@@ -96,7 +106,9 @@ public class AccessTests(TestServer server)
     {
         var parts = endpoint.Split(' ');
         using var request = new HttpRequestMessage(
-            new HttpMethod(parts[0]), parts[1].Replace("{id:guid}", Guid.NewGuid().ToString()));
+            new HttpMethod(parts[0]), parts[1]
+                .Replace("{id:guid}", Guid.NewGuid().ToString())
+                .Replace("{userId:guid}", Guid.NewGuid().ToString()));
         if (parts[0] is "POST" or "PUT" or "PATCH")
         {
             // Not valid for any endpoint with a body, so nothing is changed by those that let it through
@@ -168,9 +180,16 @@ public class AccessTests(TestServer server)
     public async Task Admin_gets_no_encrypted_data_from_any_endpoint()
     {
         var admin = await server.ResetAsync();
-        var member = await server.AddUserAsync(admin, "member");
+        var member = await server.AddUserAsync(admin, "member", Roles.Manager);
         var client = server.CreateClient(admin);
         var (directory, entry) = await SaveDataAsync(server.CreateClient(member));
+        var group = new CreateGroupRequest(
+            Guid.CreateVersion7(), "Group", 1,
+            new NewGroupKey(TestAccount.Random(SharingSizes.KemPublicKey), TestAccount.Random(DataSizes.Signature)),
+            TestAccount.Random(DataSizes.Signature),
+            new NewGroupKeyShare(member.SignedIn!.User.Id, 1, TestAccount.Random(DataSizes.SharedKey),
+                TestAccount.Random(DataSizes.Signature)));
+        (await server.CreateClient(member).PostAsJsonAsync("/api/groups", group, Cancellation)).EnsureSuccessStatusCode();
         await using var context = TestDatabase.CreateContext();
         var credential = await context.UserCredentials.SingleAsync(row => row.User.UserName == "member", Cancellation);
         byte[][] secrets =
@@ -179,6 +198,7 @@ public class AccessTests(TestServer server)
             member.Recovery.AuthKey, member.Recovery.WrappedUserKey!,
             member.Keys!.WrappedPrivateKeys, credential.AuthKeyHash, credential.RecoveryAuthKeyHash!,
             directory.Properties, directory.WrappedKey, entry.Content, entry.WrappedKey,
+            group.Share.WrappedKey,
         ];
 
         var responses = new List<string>
@@ -196,6 +216,7 @@ public class AccessTests(TestServer server)
         foreach (var response in new[]
         {
             await client.PostAsJsonAsync("/api/sync", new SyncRequest([]), Cancellation),
+            await client.GetAsync("/api/recipients", Cancellation),
             await client.GetAsync($"/api/entries/{entry.Id}/revisions", Cancellation),
             await client.GetAsync($"/api/directories/{directory.Id}/deleted", Cancellation),
         })
@@ -204,8 +225,9 @@ public class AccessTests(TestServer server)
             responses.Add(await response.Content.ReadAsStringAsync(Cancellation));
         }
 
-        // Makes sure that the user list was really included
-        Assert.Contains(responses, response => response.Contains(member.SignedIn!.User.Id.ToString()));
+        // Makes sure that the lists of the users and the groups were really included
+        Assert.Contains(responses, response => response.Contains(member.SignedIn.User.Id.ToString()));
+        Assert.Contains(responses, response => response.Contains(group.Id.ToString()));
         foreach (var secret in secrets)
         {
             Assert.DoesNotContain(responses, response =>

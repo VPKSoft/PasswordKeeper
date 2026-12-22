@@ -80,6 +80,10 @@ impl Vault {
         })
     }
 
+    pub(crate) fn user_id(&self) -> Uuid {
+        self.user_key.user_id()
+    }
+
     /// The keys that sign and receive everything new.
     pub(crate) fn latest_pair(&self) -> Result<&UserKeyPair> {
         self.key_pairs

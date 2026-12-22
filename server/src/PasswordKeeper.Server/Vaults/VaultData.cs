@@ -23,9 +23,11 @@ SOFTWARE.
 */
 
 using System.Linq.Expressions;
+using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
 using PasswordKeeper.Data.Context;
 using PasswordKeeper.Data.Entities;
+using PasswordKeeper.Server.Endpoints;
 
 namespace PasswordKeeper.Server.Vaults;
 
@@ -76,10 +78,36 @@ public static class VaultData
         row.CreatedAt, row.UpdatedAt, row.DeletedAt);
 
     /// <summary>
-    /// The directories the user can use. Every query for directories or entries must start from here.
+    /// The directories where the user has at least the given permission, also through a group. Every query for directories
+    /// or entries must start from here.
     /// </summary>
-    public static IQueryable<VaultDirectory> GetDirectories(this PasswordKeeperContext context, Guid userId) =>
-        context.VaultDirectories.Where(row => row.OwnerUserId == userId);
+    public static IQueryable<VaultDirectory> GetDirectories(
+        this PasswordKeeperContext context, Guid userId, string permission = Permissions.Read)
+    {
+        var allowed = Permissions.AtLeast(permission);
+        var groupIds = context.GetGroups(userId).Select(row => row.Id);
+        return context.VaultDirectories.Where(row => row.OwnerUserId == userId
+            || row.DirectoryPermissions.Any(item => item.DirectoryKeyVersion == row.CurrentKeyVersion
+                && allowed.Contains(item.Permission)
+                && (item.UserId == userId || (item.GroupId != null && groupIds.Contains(item.GroupId.Value)))));
+    }
+
+    /// <summary>
+    /// Checks a permission to a directory. Returns the reason if the user doesn't have it.
+    /// </summary>
+    public static async Task<ProblemHttpResult?> CheckPermissionAsync(
+        this PasswordKeeperContext context, Guid userId, Guid directoryId, string permission,
+        CancellationToken cancellationToken)
+    {
+        if (await context.GetDirectories(userId, permission).AnyAsync(row => row.Id == directoryId, cancellationToken))
+        {
+            return null;
+        }
+
+        return await context.GetDirectories(userId).AnyAsync(row => row.Id == directoryId, cancellationToken)
+            ? ApiProblem.PermissionNeeded()
+            : ApiProblem.DirectoryNotFound();
+    }
 
     /// <summary>
     /// The user's latest key, which must sign everything new.

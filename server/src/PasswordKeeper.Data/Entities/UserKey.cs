@@ -25,6 +25,8 @@ public partial class UserKey
 
     public virtual ICollection<DirectoryKeyShare> DirectoryKeyShareUserKeys { get; set; } = new List<DirectoryKeyShare>();
 
+    public virtual ICollection<DirectoryKeyVersion> DirectoryKeyVersions { get; set; } = new List<DirectoryKeyVersion>();
+
     public virtual ICollection<DirectoryPermission> DirectoryPermissions { get; set; } = new List<DirectoryPermission>();
 
     public virtual ICollection<Entry> Entries { get; set; } = new List<Entry>();
@@ -36,6 +38,8 @@ public partial class UserKey
     public virtual ICollection<GroupKeyShare> GroupKeyShareUserKeys { get; set; } = new List<GroupKeyShare>();
 
     public virtual ICollection<GroupKey> GroupKeys { get; set; } = new List<GroupKey>();
+
+    public virtual ICollection<GroupMembership> GroupMemberships { get; set; } = new List<GroupMembership>();
 
     public virtual User User { get; set; } = null!;
 

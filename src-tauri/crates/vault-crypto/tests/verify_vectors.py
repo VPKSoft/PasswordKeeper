@@ -166,5 +166,9 @@ assert unpad(open_sealed(directory_key, context, content)) == b"Work"
 assert unpad(open_sealed(user_key, message("user settings", uid(1), u64(3)), data("settings"))) == b"{}"
 permission = message("permission", uid(5), u32(1), u8(2), uid(4), u8(2), *by_owner)
 signer.verify(data("permission_signature"), permission)
+permission = message("permission", uid(5), u32(1), u8(3), uid(4), u32(3), u8(2), *by_owner)
+signer.verify(data("group_key_permission_signature"), permission)
+membership = message("group membership", uid(4), u32(3), uid(2), u8(1), *by_owner)
+signer.verify(data("membership_signature"), membership)
 
 print("All values match")

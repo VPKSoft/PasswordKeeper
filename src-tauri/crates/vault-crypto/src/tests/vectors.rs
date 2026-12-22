@@ -31,10 +31,10 @@ use super::id;
 use crate::{
     derive_password_keys, open_directory_key, open_directory_properties, open_entry,
     open_group_key, open_settings, seal_directory_properties, seal_entry, seal_settings,
-    share_directory_key, share_group_key, sign_permission, verify_permission, AccountKey,
-    DirectoryKey, GroupKeyPair, GroupPublicKey, KdfParams, KeyShare, Permission, PermissionGrant,
-    PrivateRecipient, PublicRecipient, RecipientId, RecoveryKey, SealedContent, SealedEntry,
-    UserKey, UserKeyPair,
+    share_directory_key, share_group_key, sign_membership, sign_permission, verify_membership,
+    verify_permission, AccountKey, DirectoryKey, GroupKeyPair, GroupPublicKey, KdfParams, KeyShare,
+    Membership, Permission, PermissionGrant, PrivateRecipient, PublicRecipient, RecipientId,
+    RecoveryKey, SealedContent, SealedEntry, UserKey, UserKeyPair,
 };
 use serde_json::{json, Value};
 
@@ -68,6 +68,22 @@ fn grant() -> PermissionGrant {
         directory_key_version: 1,
         recipient: RecipientId::Group(id(4)),
         permission: Permission::Write,
+    }
+}
+
+fn group_key_grant() -> PermissionGrant {
+    PermissionGrant {
+        recipient: RecipientId::GroupKey(id(4), 3),
+        ..grant()
+    }
+}
+
+fn membership() -> Membership {
+    Membership {
+        group_id: id(4),
+        group_key_version: 3,
+        user_id: id(2),
+        is_manager: true,
     }
 }
 
@@ -150,6 +166,15 @@ fn fixed_values_still_open() {
         verify_permission(&grant(), public, &bytes(&v["permission_signature"])),
         Ok(())
     );
+    let signature = bytes(&v["group_key_permission_signature"]);
+    assert_eq!(
+        verify_permission(&group_key_grant(), public, &signature),
+        Ok(())
+    );
+    assert_eq!(
+        verify_membership(&membership(), public, &bytes(&v["membership_signature"])),
+        Ok(())
+    );
 }
 
 /// Makes the file again. Only needed for a new format version.
@@ -210,6 +235,8 @@ fn generate_vectors() {
         "properties": { "content": hex(&properties.content), "signature": hex(&properties.signature) },
         "settings": hex(&seal_settings(&user_key, 3, b"{}").unwrap()),
         "permission_signature": hex(&sign_permission(&grant(), &owner)),
+        "group_key_permission_signature": hex(&sign_permission(&group_key_grant(), &owner)),
+        "membership_signature": hex(&sign_membership(&membership(), &owner)),
     });
     std::fs::write(FILE, serde_json::to_string_pretty(&vectors).unwrap() + "\n").unwrap();
 }

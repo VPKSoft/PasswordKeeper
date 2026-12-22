@@ -16,6 +16,8 @@ public partial class PasswordKeeperContext : DbContext
 
     public virtual DbSet<DirectoryKeyShare> DirectoryKeyShares { get; set; }
 
+    public virtual DbSet<DirectoryKeyVersion> DirectoryKeyVersions { get; set; }
+
     public virtual DbSet<DirectoryPermission> DirectoryPermissions { get; set; }
 
     public virtual DbSet<Entry> Entries { get; set; }
@@ -27,6 +29,8 @@ public partial class PasswordKeeperContext : DbContext
     public virtual DbSet<GroupKeyShare> GroupKeyShares { get; set; }
 
     public virtual DbSet<GroupMember> GroupMembers { get; set; }
+
+    public virtual DbSet<GroupMembership> GroupMemberships { get; set; }
 
     public virtual DbSet<Invitation> Invitations { get; set; }
 
@@ -113,13 +117,40 @@ public partial class PasswordKeeperContext : DbContext
                 .HasConstraintName("directory_key_shares_user_key_id_fkey");
         });
 
+        modelBuilder.Entity<DirectoryKeyVersion>(entity =>
+        {
+            entity.HasKey(e => new { e.DirectoryId, e.KeyVersion }).HasName("directory_key_versions_pkey");
+
+            entity.ToTable("directory_key_versions", "password_keeper");
+
+            entity.Property(e => e.DirectoryId).HasColumnName("directory_id");
+            entity.Property(e => e.KeyVersion).HasColumnName("key_version");
+            entity.Property(e => e.CreatedAt)
+                .HasDefaultValueSql("now()")
+                .HasColumnName("created_at");
+            entity.Property(e => e.CreatedByKeyId).HasColumnName("created_by_key_id");
+
+            entity.HasOne(d => d.CreatedByKey).WithMany(p => p.DirectoryKeyVersions)
+                .HasForeignKey(d => d.CreatedByKeyId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("directory_key_versions_created_by_key_id_fkey");
+
+            entity.HasOne(d => d.Directory).WithMany(p => p.DirectoryKeyVersions)
+                .HasForeignKey(d => d.DirectoryId)
+                .HasConstraintName("directory_key_versions_directory_id_fkey");
+        });
+
         modelBuilder.Entity<DirectoryPermission>(entity =>
         {
             entity.HasKey(e => e.Id).HasName("directory_permissions_pkey");
 
             entity.ToTable("directory_permissions", "password_keeper");
 
-            entity.HasIndex(e => new { e.DirectoryId, e.UserId, e.GroupId }, "directory_permissions_directory_id_user_id_group_id_key").IsUnique();
+            entity.HasIndex(e => new { e.DirectoryId, e.DirectoryKeyVersion, e.UserId, e.GroupId }, "directory_permissions_recipient_key").IsUnique();
+
+            entity.HasIndex(e => e.GroupId, "ix_directory_permissions_group_id");
+
+            entity.HasIndex(e => e.UserId, "ix_directory_permissions_user_id");
 
             entity.Property(e => e.Id)
                 .HasDefaultValueSql("uuidv7()")
@@ -130,6 +161,7 @@ public partial class PasswordKeeperContext : DbContext
             entity.Property(e => e.DirectoryId).HasColumnName("directory_id");
             entity.Property(e => e.DirectoryKeyVersion).HasColumnName("directory_key_version");
             entity.Property(e => e.GroupId).HasColumnName("group_id");
+            entity.Property(e => e.GroupKeyVersion).HasColumnName("group_key_version");
             entity.Property(e => e.Permission).HasColumnName("permission");
             entity.Property(e => e.Signature).HasColumnName("signature");
             entity.Property(e => e.SignedByKeyId).HasColumnName("signed_by_key_id");
@@ -283,6 +315,8 @@ public partial class PasswordKeeperContext : DbContext
 
             entity.ToTable("group_members", "password_keeper");
 
+            entity.HasIndex(e => e.UserId, "ix_group_members_user_id");
+
             entity.Property(e => e.GroupId).HasColumnName("group_id");
             entity.Property(e => e.UserId).HasColumnName("user_id");
             entity.Property(e => e.CreatedAt)
@@ -297,6 +331,35 @@ public partial class PasswordKeeperContext : DbContext
             entity.HasOne(d => d.User).WithMany(p => p.GroupMembers)
                 .HasForeignKey(d => d.UserId)
                 .HasConstraintName("group_members_user_id_fkey");
+        });
+
+        modelBuilder.Entity<GroupMembership>(entity =>
+        {
+            entity.HasKey(e => new { e.GroupId, e.KeyVersion, e.UserId }).HasName("group_memberships_pkey");
+
+            entity.ToTable("group_memberships", "password_keeper");
+
+            entity.HasIndex(e => e.UserId, "ix_group_memberships_user_id");
+
+            entity.Property(e => e.GroupId).HasColumnName("group_id");
+            entity.Property(e => e.KeyVersion).HasColumnName("key_version");
+            entity.Property(e => e.UserId).HasColumnName("user_id");
+            entity.Property(e => e.IsManager).HasColumnName("is_manager");
+            entity.Property(e => e.Signature).HasColumnName("signature");
+            entity.Property(e => e.SignedByKeyId).HasColumnName("signed_by_key_id");
+
+            entity.HasOne(d => d.Group).WithMany(p => p.GroupMemberships)
+                .HasForeignKey(d => d.GroupId)
+                .HasConstraintName("group_memberships_group_id_fkey");
+
+            entity.HasOne(d => d.SignedByKey).WithMany(p => p.GroupMemberships)
+                .HasForeignKey(d => d.SignedByKeyId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("group_memberships_signed_by_key_id_fkey");
+
+            entity.HasOne(d => d.User).WithMany(p => p.GroupMemberships)
+                .HasForeignKey(d => d.UserId)
+                .HasConstraintName("group_memberships_user_id_fkey");
         });
 
         modelBuilder.Entity<Invitation>(entity =>
@@ -448,18 +511,21 @@ public partial class PasswordKeeperContext : DbContext
 
             entity.ToTable("user_groups", "password_keeper");
 
-            entity.HasIndex(e => e.GroupName, "user_groups_group_name_key").IsUnique();
+            entity.HasIndex(e => e.GroupName, "ux_user_groups_group_name")
+                .IsUnique()
+                .HasFilter("(deleted_at IS NULL)");
 
             entity.Property(e => e.Id)
                 .HasDefaultValueSql("uuidv7()")
                 .HasColumnName("id");
+            entity.Property(e => e.AccessRevision).HasColumnName("access_revision");
             entity.Property(e => e.CreatedAt)
                 .HasDefaultValueSql("now()")
                 .HasColumnName("created_at");
-            entity.Property(e => e.CurrentKeyVersion)
-                .HasDefaultValue(1)
-                .HasColumnName("current_key_version");
+            entity.Property(e => e.CurrentKeyVersion).HasColumnName("current_key_version");
+            entity.Property(e => e.DeletedAt).HasColumnName("deleted_at");
             entity.Property(e => e.GroupName).HasColumnName("group_name");
+            entity.Property(e => e.NeedsNewKey).HasColumnName("needs_new_key");
         });
 
         modelBuilder.Entity<UserKey>(entity =>
@@ -521,6 +587,7 @@ public partial class PasswordKeeperContext : DbContext
             entity.Property(e => e.Id)
                 .HasDefaultValueSql("uuidv7()")
                 .HasColumnName("id");
+            entity.Property(e => e.AccessRevision).HasColumnName("access_revision");
             entity.Property(e => e.ChangeNumber).HasColumnName("change_number");
             entity.Property(e => e.CreatedAt)
                 .HasDefaultValueSql("now()")
@@ -529,6 +596,7 @@ public partial class PasswordKeeperContext : DbContext
                 .HasDefaultValue(1)
                 .HasColumnName("current_key_version");
             entity.Property(e => e.EncryptedProperties).HasColumnName("encrypted_properties");
+            entity.Property(e => e.NeedsNewKey).HasColumnName("needs_new_key");
             entity.Property(e => e.OwnerUserId).HasColumnName("owner_user_id");
             entity.Property(e => e.Revision)
                 .HasDefaultValue(1L)

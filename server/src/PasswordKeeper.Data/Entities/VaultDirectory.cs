@@ -25,7 +25,13 @@ public partial class VaultDirectory
 
     public long ChangeNumber { get; set; }
 
+    public long AccessRevision { get; set; }
+
+    public bool NeedsNewKey { get; set; }
+
     public virtual ICollection<DirectoryKeyShare> DirectoryKeyShares { get; set; } = new List<DirectoryKeyShare>();
+
+    public virtual ICollection<DirectoryKeyVersion> DirectoryKeyVersions { get; set; } = new List<DirectoryKeyVersion>();
 
     public virtual ICollection<DirectoryPermission> DirectoryPermissions { get; set; } = new List<DirectoryPermission>();
 

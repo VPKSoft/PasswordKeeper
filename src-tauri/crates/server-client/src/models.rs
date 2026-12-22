@@ -257,6 +257,10 @@ pub struct VaultContents {
     pub entries: Vec<OpenedEntry>,
     /// The IDs of the entries that no longer exist.
     pub removed: Vec<String>,
+    /// The groups the user is in, and those that use or have used the user's shared directories.
+    pub groups: Vec<OpenedGroup>,
+    /// The users of the shared directories and the groups.
+    pub users: Vec<KnownUser>,
 }
 
 /// A directory. The app decides what the properties contain.
@@ -267,6 +271,95 @@ pub struct OpenedDirectory {
     pub revision: u64,
     /// Missing if the data has been damaged or changed by someone else.
     pub properties: Option<String>,
+    pub is_shared: bool,
+    /// Whether the user has access, but the app of someone who manages the directory hasn't given the key yet.
+    pub is_waiting_for_key: bool,
+    /// Who can use a shared directory. Missing if the signatures don't prove it.
+    pub access: Option<DirectoryAccessInfo>,
+}
+
+/// Who can use a shared directory.
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DirectoryAccessInfo {
+    /// Needed for changing the access.
+    pub revision: u64,
+    /// The ID of the user who created the directory. Everything else depends on this being the right user.
+    pub created_by: String,
+    /// What the user can do: `read`, `write` or `manage`. Missing if nothing has been signed for them.
+    pub permission: Option<String>,
+    pub grants: Vec<AccessGrant>,
+}
+
+/// A permission for either a user or a group.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AccessGrant {
+    pub user_id: Option<String>,
+    pub group_id: Option<String>,
+    /// `read`, `write` or `manage`.
+    pub permission: String,
+}
+
+/// A group of users.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OpenedGroup {
+    pub id: String,
+    pub name: String,
+    /// Needed for changing the members.
+    pub revision: u64,
+    pub is_deleted: bool,
+    /// False before a manager of the group has saved its members for the first time.
+    pub is_in_use: bool,
+    /// The ID of the user who took the group into use.
+    pub created_by: Option<String>,
+    /// Whether the user can change the members.
+    pub is_manager: bool,
+    pub members: Vec<GroupMember>,
+}
+
+/// A member of a group.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GroupMember {
+    pub user_id: String,
+    pub is_manager: bool,
+    /// Added by the admin, but not yet approved by a manager of the group.
+    #[serde(default)]
+    pub is_waiting: bool,
+}
+
+/// Another user, or the user themself.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct KnownUser {
+    pub id: String,
+    /// The names are missing if the keys can't be trusted, and may be missing for the user themself.
+    pub user_name: Option<String>,
+    pub display_name: Option<String>,
+    pub is_active: bool,
+    /// The number to compare with the one the other user sees. Missing if the keys are not the same as before.
+    pub fingerprint: Option<String>,
+}
+
+/// Who a directory can be shared with.
+#[derive(Debug, Clone, Serialize)]
+pub struct ShareTargets {
+    pub users: Vec<KnownUser>,
+    pub groups: Vec<OpenedGroup>,
+}
+
+/// A group, as the admin sees it.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ManagedGroup {
+    pub id: String,
+    pub name: String,
+    /// Whether a manager of the group has taken it into use.
+    pub has_key: bool,
+    pub created_at: String,
+    pub members: Vec<GroupMember>,
 }
 
 /// An entry. The app decides what the content is.

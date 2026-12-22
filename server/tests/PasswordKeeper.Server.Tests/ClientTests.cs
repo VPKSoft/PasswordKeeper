@@ -41,6 +41,7 @@ public class ClientTests
     [Theory]
     [InlineData("server")]
     [InlineData("vault")]
+    [InlineData("sharing")]
     public async Task Client_of_the_app_works_with_the_server(string test)
     {
         Assert.SkipUnless(await RunCargoAsync("--version") is { ExitCode: 0 }, "Rust is not installed.");
@@ -60,16 +61,20 @@ public class ClientTests
         Assert.Contains("1 passed", result.Value.Output);
         if (test == "vault")
         {
-            await AssertNothingIsReadableAsync(server);
+            // The entries, one of them deleted, its earlier versions, the directory and the settings
+            await AssertNothingIsReadableAsync(server, 7, "mail 🔑", "Koti ä", "correct horse battery");
+        }
+        else if (test == "sharing")
+        {
+            await AssertNothingIsReadableAsync(server, 6, "secret ", "Shared 🔑", "correct horse battery");
         }
     }
 
     /// <summary>
-    /// Searches the database and the log for what vault.rs has saved.
+    /// Searches the database and the log for what the test has saved.
     /// </summary>
-    private static async Task AssertNothingIsReadableAsync(TestServer server)
+    private static async Task AssertNothingIsReadableAsync(TestServer server, int minCount, params string[] texts)
     {
-        string[] texts = ["mail 🔑", "Koti ä", "correct horse battery"];
         var cancellation = TestContext.Current.CancellationToken;
         await using var context = TestDatabase.CreateContext();
         var data = new List<byte[]>();
@@ -78,8 +83,7 @@ public class ClientTests
         data.AddRange(await context.VaultDirectories.Select(row => row.EncryptedProperties).ToListAsync(cancellation));
         data.AddRange(await context.UserSettings.Select(row => row.EncryptedSettings).ToListAsync(cancellation));
 
-        // The entries, one of them deleted, its earlier versions, the directory and the settings
-        Assert.InRange(data.Count, 7, 20);
+        Assert.InRange(data.Count, minCount, 20);
         Assert.NotEmpty(server.Log);
         foreach (var text in texts)
         {
