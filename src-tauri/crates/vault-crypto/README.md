@@ -4,7 +4,7 @@ End-to-end encryption for PasswordKeeper: phase 1 of the [server migration plan]
 
 The library has no user interface, network or file code. It takes and returns bytes, which the app sends to the server.
 
-It hasn't had an independent security review, which is required before release.
+It has been [reviewed by AI](../../../docs/security-review.md) only. A review by a security expert is still needed.
 
 ## Usage
 

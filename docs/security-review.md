@@ -6,6 +6,24 @@ Phase 6 of the [server migration plan](server-migration-plan.md). Reviewed 2026-
 
 The review was done from the code and the documents in the repository, without the session data of those who wrote them.
 
+## Release decision
+
+The maintainer decided on 2026-12-22 that a review by AI is enough for this release. **A review by a security expert is still needed, and isn't part of this release.** It should cover at least `vault-crypto`, the fixes of the findings, above all of finding 1, and what this review [didn't cover](#not-covered).
+
+## Use of AI
+
+| Work | Done by |
+|---|---|
+| Writing the reviewed code | Developed with Claude Opus 5.5 and 5.6, as named in the commits |
+| The review, its proof of concept tests and this report | Claude Sonnet 5.6 in Claude Code, in a session apart from those that wrote the code |
+| Fixing the findings | Claude Opus 5.6 |
+
+The review agent read the code and the documents, ran attacks as tests against a copy of the two Rust libraries, and showed notes with hostile content in a browser.
+
+**No human reviewer has checked the findings or the fixes.** The review wasn't repeated on the fixed code. The review agent only ran the unit tests of `vault-crypto` and `server-client` on it, at `b020491`. They include the tests for findings 1 and 2, and pass.
+
+A review by AI can miss problems. The code and the review also come from models of the same company, which may share blind spots.
+
 ## What was done
 
 | # | Fix | Tests |
@@ -27,9 +45,9 @@ The signed formats changed, so shared folders, and all other data saved to a ser
 
 The tests in [security-review-tests.rs](security-review-tests.rs) work only with the reviewed version, as the attacks fail now and the signed formats are different.
 
-## Result
+## Result of the review
 
-Not ready for release. Two findings break what the design promises against a server that lies, and one lets a user with write access attack other users through a shared note.
+The code at `1fa96db` wasn't ready for release. Two findings break what the design promises against a server that lies, and one lets a user with write access attack other users through a shared note.
 
 | # | Severity | Finding | Shown by |
 |---|---|---|---|
@@ -117,5 +135,3 @@ The unit tests of `vault-crypto` and `server-client` pass.
 - The packaged app. Findings 3 and 4 were shown in a browser, not in the Tauri window.
 - A running server: the server's tests and the client's tests that need a server weren't run.
 - Known vulnerabilities in dependencies, the updater, the installers and the parts of the user interface other than notes.
-
-A review by a person with experience in cryptography is still worth having for the encryption library and the fix of finding 1.
