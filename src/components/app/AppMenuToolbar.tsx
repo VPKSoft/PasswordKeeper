@@ -38,16 +38,12 @@ type AppMenuToolbarProps = Omit<AppMenuProps, "onItemClick"> &
         darkMode: boolean;
         /** Occurs when the  item was clicked. */
         exitClick: () => void;
-        /** Occurs when the new file item was clicked. */
-        newFileClick: () => void;
         /** Occurs when the preferences item was clicked. */
         settingsClick: () => void;
         /** Occurs when the server account item was clicked. */
         serverClick: () => void;
         /** Occurs when the about item was clicked. */
         aboutShowClick: () => void;
-        /** Occurs when the close file item was clicked. */
-        fileCloseClick: () => void;
         /** Occurs when the help item was clicked. */
         onHelpClick: () => void;
         /** Occurs when an item for the vault on the server was clicked. */
@@ -62,26 +58,19 @@ type AppMenuToolbarProps = Omit<AppMenuProps, "onItemClick"> &
 const AppMenuToolbar = ({
     className, //
     entry,
-    isNewFile,
-    isfileChanged,
-    isVault,
+    isOpen,
     readOnly,
     searchValue,
     darkMode,
     searchValueChanged,
-    loadFileClick,
-    saveFileClick,
-    saveFileAsClick,
     editClick,
     addClick,
     exitClick,
     deleteClick,
-    newFileClick,
     settingsClick,
     serverClick,
     aboutShowClick,
     lockViewClick,
-    fileCloseClick,
     onHelpClick,
     filePreferencesClick,
     onVaultAction,
@@ -90,18 +79,6 @@ const AppMenuToolbar = ({
     const onItemClick = React.useCallback(
         (action: ActionNames) => {
             switch (action) {
-                case "open": {
-                    loadFileClick();
-                    break;
-                }
-                case "save": {
-                    saveFileClick();
-                    break;
-                }
-                case "saveas": {
-                    saveFileAsClick();
-                    break;
-                }
                 case "exit": {
                     exitClick();
                     break;
@@ -118,10 +95,6 @@ const AppMenuToolbar = ({
                     deleteClick();
                     break;
                 }
-                case "new": {
-                    newFileClick();
-                    break;
-                }
                 case "settings": {
                     settingsClick();
                     break;
@@ -134,11 +107,6 @@ const AppMenuToolbar = ({
                     aboutShowClick();
                     break;
                 }
-                case "close": {
-                    fileCloseClick();
-                    break;
-                }
-
                 case "help": {
                     onHelpClick();
                     break;
@@ -161,14 +129,9 @@ const AppMenuToolbar = ({
             deleteClick,
             editClick,
             exitClick,
-            fileCloseClick,
             filePreferencesClick,
-            loadFileClick,
-            newFileClick,
             onHelpClick,
             onVaultAction,
-            saveFileAsClick,
-            saveFileClick,
             serverClick,
             settingsClick,
         ]
@@ -179,17 +142,12 @@ const AppMenuToolbar = ({
             <StyledAppMenu //
                 onItemClick={onItemClick}
                 entry={entry}
-                isNewFile={isNewFile}
-                isfileChanged={isfileChanged}
-                isVault={isVault}
+                isOpen={isOpen}
                 readOnly={readOnly}
                 darkMode={darkMode}
             />
             <StyledAppToolbar //
                 entry={entry}
-                saveFileClick={saveFileClick}
-                saveFileAsClick={saveFileAsClick}
-                loadFileClick={loadFileClick}
                 editClick={editClick}
                 addClick={addClick}
                 deleteClick={deleteClick}
@@ -198,7 +156,6 @@ const AppMenuToolbar = ({
                 searchValueChanged={searchValueChanged}
                 filePreferencesClick={filePreferencesClick}
                 testClick={testClick}
-                isVault={isVault}
                 readOnly={readOnly}
                 onVaultAction={onVaultAction}
                 darkMode={darkMode}

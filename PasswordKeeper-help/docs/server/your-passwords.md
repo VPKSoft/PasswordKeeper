@@ -8,7 +8,7 @@ import NotReleased from "./_not-released.mdx";
 
 <NotReleased />
 
-When you have signed in, the view shows your passwords on the server instead of a file. Save or close an open file first.
+The app starts with signing in, and then shows your passwords on the server.
 
 ![The passwords on the server](../img/server_vault.png)
 

@@ -75,11 +75,10 @@ const noSettings: VaultSettings = { revision: 0, values: {} };
  * A custom hook for the vault of the signed-in user. Every change is saved to the server at once.
  *
  * The functions that change something fail with a {@link ServerError}.
- * @param canOpen A value indicating whether the vault can be displayed. It must not hide unsaved changes to a file.
  * @param onSessionLost Occurs when the session has ended and the user must sign in again.
  * @returns The state of the vault and the functions to use it.
  */
-const useVault = (canOpen: boolean, onSessionLost: (error: ServerError) => void) => {
+const useVault = (onSessionLost: (error: ServerError) => void) => {
     const [status, setStatus] = React.useState<ServerStatus>();
     const [data, setData] = React.useState<VaultData>(emptyVault);
     const [settings, setSettings] = React.useState<VaultSettings>(noSettings);
@@ -103,8 +102,7 @@ const useVault = (canOpen: boolean, onSessionLost: (error: ServerError) => void)
     }, [onSessionLost]);
 
     const hasVault = status !== undefined && status.state !== "signedOut" && status.user?.role !== "admin";
-    const isUnlocked = hasVault && status.state === "unlocked";
-    const isOpen = isUnlocked && canOpen;
+    const isOpen = hasVault && status.state === "unlocked";
     const isOffline = isOpen && status.isOffline;
 
     const getId = React.useCallback((id: string) => {
@@ -525,8 +523,6 @@ const useVault = (canOpen: boolean, onSessionLost: (error: ServerError) => void)
         setStatus,
         /** Whether the vault is displayed. */
         isOpen,
-        /** Whether the vault is waiting for a file to be saved or closed. */
-        isWaiting: isUnlocked && !canOpen,
         isLocked: hasVault && status.state === "locked",
         /** Whether the vault was opened without a connection and can only be read. */
         isOffline,

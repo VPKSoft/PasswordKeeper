@@ -31,7 +31,6 @@ import {
     type FileOptions,
     type GeneralEntry,
     isDataEntry,
-    isGeneralEntry,
 } from "../../types/PasswordEntry";
 
 /**
@@ -44,8 +43,6 @@ type FileResult = {
     fileName: string;
     /** The file data containing all the categories and items saved into the file. */
     fileData: DataEntry[];
-    /** The tags stored in the file. */
-    tags: GeneralEntry<string>;
     /** An error message in case the file load or save operation was unsuccessful. */
     errorMessage?: string;
     /** Global file options. */
@@ -62,12 +59,10 @@ type BackendResult = {
     value: string;
 };
 
-const EmptyGeneralEntryString: GeneralEntry<string> = { type: "tags", values: [] };
-
 /**
  * A value for a failed {@link FileResult}.
  */
-const failed: FileResult = { ok: false, fileData: [], fileName: "", tags: EmptyGeneralEntryString };
+const failed: FileResult = { ok: false, fileData: [], fileName: "" };
 
 /**
  * Displays an open file dialog and returns the user selected file.
@@ -133,33 +128,20 @@ const loadFile = async (password: string, fileName: string) => {
 
     // In the old file "format" everything was in same array with different types.
     if (Array.isArray(items)) {
-        const itemsGeneral: GeneralEntry<string>[] = items.filter((f: DataEntry | GeneralEntry<string>) =>
-            isGeneralEntry(f)
-        ) as GeneralEntry<string>[];
-        const itemTag = itemsGeneral.filter(f => f.type === "tags");
-
         return {
             fileName: fileName,
             fileData: items.filter((f: DataEntry | GeneralEntry<string>) => isDataEntry(f)),
-            tags: itemTag.length > 0 ? itemTag[0] : EmptyGeneralEntryString,
             ok: true,
         } as FileResult;
     } else {
         // The new format.
         const data = items as FileData;
 
-        const itemTag = (data.metaData ?? []).filter(f => f.type === "tags");
-        const tags = itemTag.length > 0 ? itemTag[0] : EmptyGeneralEntryString;
-
         // The latest format will have a version
         if (!data.version) {
             // Convert the data to add the parent items as tags also
 
             for (const f of data.entries.filter(f => f.parentId === -1)) {
-                if (!tags.values.includes(f.name)) {
-                    tags.values.push(f.name);
-                }
-
                 for (const g of data.entries.filter(g => g.parentId === f.id)) {
                     if (!g.tags?.split("|").includes(f.name)) {
                         g.tags = g.tags ? `${f.name}|` + g.tags : f.name;
@@ -183,7 +165,6 @@ const loadFile = async (password: string, fileName: string) => {
         return {
             fileName: fileName,
             fileData: data.entries,
-            tags: itemTag.length > 0 ? itemTag[0] : EmptyGeneralEntryString,
             ok: true,
             dataOptions: data.dataOptions,
             version: data.version,
@@ -241,7 +222,6 @@ const saveFile = async (fileData: FileData, password: string, fileName: string) 
         return {
             fileName: fileName,
             fileData: [],
-            tags: EmptyGeneralEntryString,
             ok: saved,
         } as FileResult;
     } catch {

@@ -1,4 +1,9 @@
 {
+    "startTitle": "Your passwords are on a server",
+    "startHint": "Sign in to see them. If you have no account yet, ask the admin of your server for an invitation, or set up a server of your own.",
+    "startFileHint": "To move your passwords from a .pkd file, sign in and select File > Import a file. The file is not changed.",
+    "adminTitle": "The admin has no passwords",
+    "adminHint": "You are signed in as the admin, who takes care of the users and groups.",
     "general": "General",
     "damaged": "(can't be opened)",
     "waitingForKey": "(waiting for access)",
@@ -39,7 +44,6 @@
     "offline": "The server doesn't answer. You see the passwords as they were {{time}}, and can't change them.",
     "notLatest": "The latest changes could not be received.",
     "retry": "Try again",
-    "saveFileFirst": "Save or close the open file to see the passwords on the server.",
     "removeCopy": "Remove the passwords from this device",
     "removeCopyQuery": "Remove the encrypted copy from this device and sign out? The passwords stay on the server.",
     "removeCopyHint": "An encrypted copy is kept on this device for reading without a connection."

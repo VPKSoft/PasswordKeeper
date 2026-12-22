@@ -38,8 +38,6 @@ import { darkModeMenuBackground, lightModeMenuBackground } from "../../app/AntdC
 type FilePreferencesPopupProps = {
     /** A value indicating whether this popup is visible. */
     visible: boolean;
-    /** An optional title to use instead of the default one. */
-    title?: string;
     /** The file options to modify. */
     fileOptions: FileOptions | undefined;
     /** A value indicating whether to use dark mode with the application. */
@@ -61,12 +59,12 @@ type FilePreferencesPopupProps = {
 const FilePreferencesPopup = ({
     className, //
     visible,
-    title,
     fileOptions,
     onClose,
 }: FilePreferencesPopupProps) => {
     const [fileOptionsInternal, setFileOptionsInternal] = React.useState<FileOptions | undefined>(fileOptions);
     const ls = useLocalize("settings");
+    const lv = useLocalize("vault");
     const lu = useLocalize("ui");
 
     // Store the settings passed via the prop to the internal state of the component.
@@ -98,7 +96,7 @@ const FilePreferencesPopup = ({
 
     return (
         <Modal //
-            title={title ?? ls("filePreferences")}
+            title={lv("notePreferences")}
             open={visible}
             width={600}
             centered

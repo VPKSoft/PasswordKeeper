@@ -8,7 +8,7 @@ import NotReleased from "./_not-released.mdx";
 
 <NotReleased />
 
-With a PasswordKeeper server your passwords are the same on all of your devices, and you can share some of them with others. You use the same views as with a file.
+With a PasswordKeeper server your passwords are the same on all of your devices, and you can share some of them with others.
 
 The passwords are encrypted on your device before they are sent. The server can't open them, and neither can the admin who takes care of it.
 

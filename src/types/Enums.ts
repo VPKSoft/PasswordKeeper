@@ -38,10 +38,8 @@ export enum ModifyType {
 export enum FileQueryMode {
     /** A file is being opened. */
     Open,
-    /** An existing file is being saved. */
+    /** A file is being saved. */
     Save,
-    /** An existing file is being saved with a new name. */
-    SaveAs,
 }
 
 /**

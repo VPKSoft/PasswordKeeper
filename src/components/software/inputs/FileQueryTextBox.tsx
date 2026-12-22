@@ -48,7 +48,7 @@ type FileQueryTextBoxProps = {
 } & CommonProps;
 
 /**
- * A component for inputting a file name in either open, save or save as mode.
+ * A component for inputting a file name in either open or save mode.
  * @param param0 The component props: {@link FileQueryTextBoxProps}.
  * @returns A component.
  */
