@@ -6,7 +6,7 @@
         "useIgnoreFile": false
     },
     "files": {
-        "include": ["src/**/*.ts", "src/**/*.tsx"],
+        "include": ["src/**/*.ts", "src/**/*.tsx", "tests/app/**/*.mjs"],
         "ignoreUnknown": false,
         "ignore": ["vite-env.d.ts", "PasswordKeeper-help"]
     },
@@ -136,6 +136,17 @@
         },
         "ignore": ["**/.eslintrc.cjs", "src/localization/rust_i18n_transform", "**/vite.config.ts"]
     },
+    "overrides": [
+        {
+            "include": ["tests/app/**"],
+            "linter": {
+                "rules": {
+                    "style": { "useFilenamingConvention": "off" },
+                    "suspicious": { "noConsole": "off" }
+                }
+            }
+        }
+    ],
     "javascript": {
         "formatter": {
             "quoteStyle": "double",

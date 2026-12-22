@@ -29,3 +29,6 @@ dist-ssr
 /src/assets/css/devextreme
 /src/assets/css/fontawesome-free-6.4.0-web
 /.vs/PasswordKeeper/FileContentIndex
+
+# What the tests of the app write
+/tests/app/.output

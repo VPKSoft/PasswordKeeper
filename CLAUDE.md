@@ -11,7 +11,7 @@ Run from the repository root unless noted. The package manager is npm.
 - First-time setup: `./init.ps1` (Windows) or `./init.sh` (Linux/macOS)
 - Run the app in development: `npm run tauri dev`. This starts Vite on fixed port 1420. `npm run dev` alone serves only the frontend, which needs the Tauri runtime to work.
 - Type-check and build the frontend: `npm run build`
-- Lint and format check (Biome, `src/**/*.{ts,tsx}` only): `npm run lint`; auto-fix: `npm run lint-fix`
+- Lint and format check (Biome, only `src/**/*.{ts,tsx}` and `tests/app/**/*.mjs`): `npm run lint`; auto-fix: `npm run lint-fix`
 - Check only the Rust code: `cargo check --manifest-path src-tauri/Cargo.toml`
 - Release binary without installers: `npm run test-release`; with installers: `npm run release` (updater artifacts need `TAURI_SIGNING_PRIVATE_KEY`)
 - Test the Rust code: `cargo test --manifest-path src-tauri/Cargo.toml --workspace`. Needs `dist/`, so run `npm run build` first on a fresh clone. The test of `server-client` with a real server is run by `ClientTests.cs` of the server
@@ -24,7 +24,12 @@ Server, run from `server/` (details in `server/README.md`):
 - Format: `dotnet format PasswordKeeper.slnx --exclude src/PasswordKeeper.Data/Context src/PasswordKeeper.Data/Entities`
 - Lint the SQL: `sqlfluff lint migrations` in `server/database`
 
-Only the file encryption, the one-time codes and the libraries in `src-tauri/crates` have unit tests. The user interface has no automated tests, so try its changes in the running app.
+Tests of the whole app with a real server, only on Windows (details in `tests/app/README.md`):
+
+- Everything, including building the server and the test copy of the app: `npm run test-app`. Needs the test database of the server (`./setup.ps1 -Test`), and can't run at the same time as the tests of the server, as both empty it
+- One scenario without building again: `npm run test-app -- --no-build sharing`
+
+Apart from those, only the file encryption, the one-time codes and the libraries in `src-tauri/crates` have unit tests. The tests of the app find things by their English texts and CSS classes, so changing those can break them. When you change what the user can do, change or add a step in `tests/app`, and see it fail without your change.
 
 `PasswordKeeper-help/` is a separate Docusaurus site with its own `package.json` (`npm start`, `npm run build`). Pushes to `develop` that touch it deploy to GitHub Pages at once, so say what isn't released. The pages describe the coming server version; until it is released, a notice about that is in `announcementBar` of `docusaurus.config.js`.
 
