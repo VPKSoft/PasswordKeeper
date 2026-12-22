@@ -350,11 +350,14 @@ Each phase ends with something that works and is merged on its own. The file-bas
 
 ## Before the release
 
-- Someone with experience in cryptography checks `vault-crypto` and the fix of finding 1 in the [security review](security-review.md).
 - The app is tried on macOS and Linux, including the saved account key, the content security policy and links in notes.
 - The help pages in `PasswordKeeper-help` describe the server version. With the release, remove the notice about it not being released (`announcementBar` in `docusaurus.config.js`).
 - `README.md` also describes the file version.
 - The release notes tell those who update from 0.9.2 that they need a server, and that they can stay with 0.9.2 if they don't want one. The app updates itself when the user accepts it, and the new version can't show a file without signing in.
+
+## Not part of the release
+
+- A review by a security expert. It is still needed, but the release relies on the [security review](security-review.md) done by AI.
 
 ## Testing
 
@@ -370,7 +373,7 @@ The [server workflow](../.github/workflows/server.yml) lints the SQL, compares t
 
 | Risk | Handling |
 | --- | --- |
-| A mistake in the encryption design | Standard methods only, a separate library and an independent review before release |
+| A mistake in the encryption design | Standard methods only, a separate library, a review by AI before the release and one by a security expert still to be done |
 | Users losing both their password and recovery key | Setup can't be finished before the recovery key is confirmed |
 | The device itself is compromised | Not solvable by the server. Keys are kept in memory only while the view is unlocked |
 | A compromised server withholds or returns old data | The app remembers the latest revisions it has seen and warns if they go backwards |
