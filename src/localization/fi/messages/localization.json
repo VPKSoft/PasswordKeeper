@@ -4,6 +4,7 @@
     "passwordFailLockWarning": "Virheellinen salasana. Ohjelma lopetetaan {{lockAfter}} virheellisen yrityksen jälkeen.",
     "otpAuthKeyGenFailed": "OTP-avaimen luonti epäonnistui.",
     "qrCodeImageReadFailed": "QR-koodin kuvan dataluku epäonnistui viestillä: '{{message}}'.",
+    "qrCodeNotFound": "Kuvasta ei löytynyt QR-koodia.",
     "dragDropFilesHere": "Raahaa ja pudota tiedosto tähän tai",
     "pasteFromClipboard": "Liitä tiedosto leikepöydältä tai",
     "uploadFile": "Valitse tiedosto",
