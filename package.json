@@ -37,7 +37,6 @@
 		"marked": "^15.0.7",
 		"qrcode": "^1.5.4",
 		"react": "^19.1.0",
-		"react-countdown-circle-timer": "^3.2.1",
 		"react-dom": "^19.1.0",
 		"react-i18next": "^17.1.13",
 		"styled-components": "^6.1.17",
