@@ -84,5 +84,13 @@ export const pageHelpers = () => {
         violations.push(`${event.effectiveDirective} ${event.blockedURI}`)
     );
 
-    window.appTest = { answers, asked, find, findAll, focusField, getClickPoint, isVisible, violations };
+    // Cleaning a note first parses it in a document that is never displayed. See the test of the notes
+    const parsed = [];
+    const { parseFromString } = DOMParser.prototype;
+    DOMParser.prototype.parseFromString = function (html, type) {
+        parsed.push(String(html));
+        return parseFromString.call(this, html, type);
+    };
+
+    window.appTest = { answers, asked, find, findAll, focusField, getClickPoint, isVisible, parsed, violations };
 };

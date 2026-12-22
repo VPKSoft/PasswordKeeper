@@ -362,9 +362,9 @@ Each phase ends with something that works and is merged on its own. The file-bas
 - **Permissions:** every endpoint is tested with every role and directory permission, including no access.
 - **Encryption:** fixed test values, so that a change can't make existing data unreadable unnoticed.
 - **Leaks:** a test saves known texts and then searches the database, the logs and the network traffic for them.
-- **App:** the [tests of the app](../tests/app/README.md) use the real app like a user does, with a real server: signing in, importing, exporting, editing, locking, one-time codes, hostile notes, and sharing between two copies of the app. They work only on Windows and are run by hand with `npm run test-app`.
+- **App:** the [tests of the app](../tests/app/README.md) use the real app like a user does, with a real server: signing in, importing, exporting, editing, locking, one-time codes, hostile notes, and sharing between two copies of the app. They work only on Windows and are run by hand with `npm run test-app` or the workflow below.
 
-The [server workflow](../.github/workflows/server.yml) lints the SQL, compares the entities with the migrations, runs the tests and tries the Docker installation. No workflow runs the tests of the app yet.
+The [server workflow](../.github/workflows/server.yml) lints the SQL, compares the entities with the migrations, runs the tests and tries the Docker installation. The [workflow for the tests of the app](../.github/workflows/app_tests.yml) is started by hand from the Actions tab.
 
 ## Risks
 

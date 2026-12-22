@@ -26,10 +26,11 @@ SOFTWARE.
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { browserArguments } from "./browser-arguments.mjs";
 import { connect } from "./devtools.mjs";
 import { pageHelpers } from "./page-helpers.mjs";
 import { appConfig, testApp } from "./paths.mjs";
-import { getFreePort, isRunning, start, stop, waitFor } from "./processes.mjs";
+import { isRunning, start, stop, waitFor } from "./processes.mjs";
 import { password } from "./server.mjs";
 
 const clickable = "button, .ant-tabs-tab, .ant-menu-item, .ant-select-item";
@@ -46,20 +47,12 @@ export const deleteAppData = () => {
 /** Starts a copy of the app that has never been used. */
 export const startApp = async () => {
     const dataFolder = mkdtempSync(join(tmpdir(), "password-keeper-app-test-"));
-    const port = await getFreePort();
     const child = start(testApp, [], {
         env: {
             ...process.env,
             // The data of the page is what makes this a separate copy
             WEBVIEW2_USER_DATA_FOLDER: dataFolder,
-            // A window that is behind others must work as usual
-            WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: [
-                `--remote-debugging-port=${port}`,
-                "--disable-features=CalculateNativeWinOcclusion",
-                "--disable-backgrounding-occluded-windows",
-                "--disable-renderer-backgrounding",
-                "--disable-background-timer-throttling",
-            ].join(" "),
+            WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: browserArguments,
         },
     });
     const dispose = async () => {
@@ -68,7 +61,7 @@ export const startApp = async () => {
         rmSync(dataFolder, { recursive: true, force: true, maxRetries: 50, retryDelay: 100 });
     };
     try {
-        const app = createApp(child, await connect(port), dispose);
+        const app = createApp(child, await connect(dataFolder), dispose);
         await app.prepare();
         return app;
     } catch (error) {
