@@ -23,14 +23,14 @@ SOFTWARE.
 */
 
 import { invoke } from "@tauri-apps/api/core";
-import { Button, Modal } from "antd";
+import { Button, Modal, Spin } from "antd";
 import classNames from "classnames";
 import { decodeMigrationUriData, makeOtpAuthKey } from "gauth-decode";
-import { Html5Qrcode } from "html5-qrcode/esm/html5-qrcode";
 import * as React from "react";
 import { styled } from "styled-components";
 import { useLocalize } from "../../../I18n";
 import { useAntdTheme } from "../../../context/AntdThemeContext";
+import { readQrCode } from "../../../utilities/app/QrCodeReader";
 import type { Auth2Fa, CommonProps } from "../../Types";
 import { DragDropFileStyled } from "../../reusable/DragDropFile";
 import { useNotify } from "../../reusable/Notify";
@@ -55,56 +55,72 @@ const QrCodeInputPopup = ({
     onClose,
 }: QrCodeInputPopupProps) => {
     const [otpAuthPath, setOtpAuthPath] = React.useState("");
+    const [reading, setReading] = React.useState(false);
+    // Identifies the latest reading, the only one with a result that is still needed.
+    const readingId = React.useRef(0);
     const [contextHolder, notification] = useNotify();
     const { antdTheme } = useAntdTheme();
 
     const lm = useLocalize("messages");
     const lu = useLocalize("ui");
 
-    const onFilesUpdated = React.useCallback(
-        (e: File | File[]) => {
-            const scanner = new Html5Qrcode("reader");
-            const file = Array.isArray(e) ? e[0] : e;
+    // Forget everything when the popup closes, also by locking the view, so that an unfinished reading has no effect.
+    React.useEffect(() => {
+        if (visible) {
+            return () => {
+                readingId.current++;
+                setReading(false);
+                setOtpAuthPath("");
+            };
+        }
+    }, [visible]);
 
-            scanner
-                .scanFile(file, false)
-                .then((decodedText: string) => {
-                    if (decodedText.startsWith("otpauth-migration")) {
-                        try {
-                            const queryParams = new URL(decodedText).search;
-                            const data = new URLSearchParams(queryParams).get("data");
-                            if (data) {
-                                void decodeMigrationUriData(data).then(otpData => {
-                                    if (otpData.length > 0) {
-                                        setOtpAuthPath(makeOtpAuthKey(otpData[0]));
-                                        if (otpData.length !== 1) {
-                                            notification("warning", lm("qrMoreThan1"), 5);
-                                        }
-                                        notification("success", lm("qrSuccess"), 5);
-                                    } else {
-                                        notification("error", lm("otpAuthKeyGenFailed"), 5);
-                                    }
-                                });
-                            } else {
-                                notification("error", lm("otpAuthKeyGenFailed"), 5);
-                            }
-                        } catch {
-                            notification("error", lm("otpAuthKeyGenFailed"), 5);
-                        }
-                    } else {
-                        void invoke<Auth2Fa>("gen_otpauth", { otpauth: decodedText }).then((f: Auth2Fa) => {
-                            if (f.success) {
-                                notification("success", lm("qrSuccess"), 5);
-                                setOtpAuthPath(decodedText);
-                            } else {
-                                notification("error", lm("otpAuthKeyGenFailed"), 5);
-                            }
-                        });
-                    }
-                })
-                .catch(error => {
-                    notification("error", lm("qrCodeImageReadFailed", undefined, { message: error }), 5);
-                });
+    // Read the OTP authentication key from the QR code in the given image file.
+    const onFilesUpdated = React.useCallback(
+        async (e: File | File[]) => {
+            const file = Array.isArray(e) ? e[0] : e;
+            const id = ++readingId.current;
+            const isCancelled = () => id !== readingId.current;
+
+            setOtpAuthPath("");
+            setReading(true);
+
+            try {
+                const text = await readQrCode(file, isOtpAuth, isCancelled);
+                if (isCancelled()) {
+                    return;
+                }
+
+                if (text === undefined) {
+                    notification("error", lm("qrCodeNotFound"), 5);
+                    return;
+                }
+
+                const result = await getOtpAuthKey(text).catch(() => undefined);
+                if (isCancelled()) {
+                    return;
+                }
+
+                if (result === undefined) {
+                    notification("error", lm("otpAuthKeyGenFailed"), 5);
+                    return;
+                }
+
+                setOtpAuthPath(result.key);
+                if (result.hasMore) {
+                    notification("warning", lm("qrMoreThan1"), 5);
+                }
+                notification("success", lm("qrSuccess"), 5);
+            } catch (error) {
+                if (!isCancelled()) {
+                    const message = error instanceof Error ? error.message : String(error);
+                    notification("error", lm("qrCodeImageReadFailed", undefined, { message }), 5);
+                }
+            } finally {
+                if (!isCancelled()) {
+                    setReading(false);
+                }
+            }
         },
         [lm, notification]
     );
@@ -130,17 +146,18 @@ const QrCodeInputPopup = ({
             footer={null}
         >
             <div className={classNames(QrCodeInputPopupStyled.name, className)}>
-                <div id="reader" />
                 {contextHolder}
                 {visible && (
-                    <DragDropFileStyled //
-                        onFileChange={onFilesUpdated}
-                        multiple={false}
-                        dragDropFileHereText={lm("dragDropFilesHere")}
-                        pasteFileText={lm("pasteFromClipboard")}
-                        uploadFileText={lm("uploadFile")}
-                        darkMode={antdTheme === "dark"}
-                    />
+                    <Spin spinning={reading}>
+                        <DragDropFileStyled //
+                            onFileChange={onFilesUpdated}
+                            multiple={false}
+                            dragDropFileHereText={lm("dragDropFilesHere")}
+                            pasteFileText={lm("pasteFromClipboard")}
+                            uploadFileText={lm("uploadFile")}
+                            darkMode={antdTheme === "dark"}
+                        />
+                    </Spin>
                 )}
                 <div className="Popup-ButtonRow">
                     <Button //
@@ -160,6 +177,29 @@ const QrCodeInputPopup = ({
     );
 };
 
+/**
+ * Checks if the text of a QR code is for OTP authentication.
+ * @param text The text of the QR code.
+ * @returns `true` if the text is an OTP authentication URL or a Google Authenticator export, `false` otherwise.
+ */
+const isOtpAuth = (text: string) => /^otpauth(-migration)?:/i.test(text);
+
+/**
+ * Gets the OTP authentication key from the text of a QR code.
+ * @param text The text of the QR code.
+ * @returns The key and whether the QR code had also other keys, or `undefined` if there is no valid key.
+ */
+const getOtpAuthKey = async (text: string): Promise<{ key: string; hasMore: boolean } | undefined> => {
+    if (/^otpauth-migration:/i.test(text)) {
+        const data = new URL(text).searchParams.get("data");
+        const otpData = data ? await decodeMigrationUriData(data) : [];
+        return otpData.length > 0 ? { key: makeOtpAuthKey(otpData[0]), hasMore: otpData.length > 1 } : undefined;
+    }
+
+    const { success } = await invoke<Auth2Fa>("gen_otpauth", { otpauth: text });
+    return success ? { key: text, hasMore: false } : undefined;
+};
+
 const QrCodeInputPopupStyled = styled(QrCodeInputPopup)`
     display: flex;
     flex-direction: column;
@@ -172,9 +212,6 @@ const QrCodeInputPopupStyled = styled(QrCodeInputPopup)`
         width: 100%;
         flex-direction: row;
         justify-content: flex-end;
-    }
-    #reader {
-        display: none;
     }
 `;
 
