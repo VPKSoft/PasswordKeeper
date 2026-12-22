@@ -23,7 +23,7 @@ SOFTWARE.
 */
 
 import { invoke } from "@tauri-apps/api/core";
-import { Button, Modal, Spin } from "antd";
+import { Button, Modal, Select, Spin } from "antd";
 import classNames from "classnames";
 import { decodeMigrationUriData, makeOtpAuthKey } from "gauth-decode";
 import * as React from "react";
@@ -45,6 +45,18 @@ type QrCodeInputPopupProps = {
 } & CommonProps;
 
 /**
+ * An account for one-time passwords read from a QR code.
+ */
+type OtpAccount = {
+    /** The OTP authentication URL of the account. */
+    otpAuthKey: string;
+    /** The issuer and the name of the account to display. */
+    name: string;
+    /** A value indicating whether one-time passwords can be generated for the account. */
+    isSupported: boolean;
+};
+
+/**
  * A popup component for querying the a QR code image from the user.
  * @param param0 The component props: {@link QrCodeInputPopupProps}.
  * @returns A component.
@@ -54,7 +66,8 @@ const QrCodeInputPopup = ({
     visible,
     onClose,
 }: QrCodeInputPopupProps) => {
-    const [otpAuthPath, setOtpAuthPath] = React.useState("");
+    const [accounts, setAccounts] = React.useState<OtpAccount[]>([]);
+    const [selectedIndex, setSelectedIndex] = React.useState<number>();
     const [reading, setReading] = React.useState(false);
     // Identifies the latest reading, the only one with a result that is still needed.
     const readingId = React.useRef(0);
@@ -64,25 +77,30 @@ const QrCodeInputPopup = ({
     const lm = useLocalize("messages");
     const lu = useLocalize("ui");
 
+    const clearAccounts = React.useCallback(() => {
+        setAccounts([]);
+        setSelectedIndex(undefined);
+    }, []);
+
     // Forget everything when the popup closes, also by locking the view, so that an unfinished reading has no effect.
     React.useEffect(() => {
         if (visible) {
             return () => {
                 readingId.current++;
                 setReading(false);
-                setOtpAuthPath("");
+                clearAccounts();
             };
         }
-    }, [visible]);
+    }, [visible, clearAccounts]);
 
-    // Read the OTP authentication key from the QR code in the given image file.
+    // Read the accounts from the QR code in the given image file.
     const onFilesUpdated = React.useCallback(
         async (e: File | File[]) => {
             const file = Array.isArray(e) ? e[0] : e;
             const id = ++readingId.current;
             const isCancelled = () => id !== readingId.current;
 
-            setOtpAuthPath("");
+            clearAccounts();
             setReading(true);
 
             try {
@@ -96,20 +114,19 @@ const QrCodeInputPopup = ({
                     return;
                 }
 
-                const result = await getOtpAuthKey(text).catch(() => undefined);
+                const newAccounts = await getOtpAccounts(text).catch(() => []);
                 if (isCancelled()) {
                     return;
                 }
 
-                if (result === undefined) {
+                if (!newAccounts.some(f => f.isSupported)) {
                     notification("error", lm("otpAuthKeyGenFailed"), 5);
                     return;
                 }
 
-                setOtpAuthPath(result.key);
-                if (result.hasMore) {
-                    notification("warning", lm("qrMoreThan1"), 5);
-                }
+                setAccounts(newAccounts);
+                // The user must choose from several accounts
+                setSelectedIndex(newAccounts.length === 1 ? 0 : undefined);
                 notification("success", lm("qrSuccess"), 5);
             } catch (error) {
                 if (!isCancelled()) {
@@ -122,19 +139,35 @@ const QrCodeInputPopup = ({
                 }
             }
         },
-        [lm, notification]
+        [lm, notification, clearAccounts]
+    );
+
+    const selectedKey = selectedIndex === undefined ? undefined : accounts[selectedIndex]?.otpAuthKey;
+
+    // The accounts to choose from. They are numbered, as several may have the same name.
+    const accountOptions = React.useMemo(
+        () =>
+            accounts.map(({ name, isSupported }, index) => {
+                const label = `${index + 1}. ${name}`;
+                return {
+                    value: index,
+                    label: isSupported ? label : lm("otpAccountNotSupported", undefined, { name: label }, false),
+                    disabled: !isSupported,
+                };
+            }),
+        [accounts, lm]
     );
 
     // The OK button was clicked.
     const onOkClick = React.useCallback(() => {
-        onClose(true, otpAuthPath);
-        setOtpAuthPath("");
-    }, [onClose, otpAuthPath]);
+        onClose(true, selectedKey);
+        clearAccounts();
+    }, [onClose, selectedKey, clearAccounts]);
 
     const onCancelClick = React.useCallback(() => {
         onClose(false);
-        setOtpAuthPath("");
-    }, [onClose]);
+        clearAccounts();
+    }, [onClose, clearAccounts]);
 
     return (
         <Modal //
@@ -159,10 +192,23 @@ const QrCodeInputPopup = ({
                         />
                     </Spin>
                 )}
+                {visible && accounts.length > 1 && (
+                    <div className="Popup-accounts">
+                        <div>{lm("otpSelectAccount")}</div>
+                        <Select //
+                            value={selectedIndex}
+                            onChange={setSelectedIndex}
+                            options={accountOptions}
+                            placeholder={lm("otpSelectAccountPlaceholder")}
+                            showSearch
+                            optionFilterProp="label"
+                        />
+                    </div>
+                )}
                 <div className="Popup-ButtonRow">
                     <Button //
                         onClick={onOkClick}
-                        disabled={otpAuthPath === ""}
+                        disabled={selectedKey === undefined}
                     >
                         {lu("ok")}
                     </Button>
@@ -185,20 +231,35 @@ const QrCodeInputPopup = ({
 const isOtpAuth = (text: string) => /^otpauth(-migration)?:/i.test(text);
 
 /**
- * Gets the OTP authentication key from the text of a QR code.
+ * Gets the accounts for one-time passwords from the text of a QR code.
  * @param text The text of the QR code.
- * @returns The key and whether the QR code had also other keys, or `undefined` if there is no valid key.
+ * @returns The accounts, of which a Google Authenticator export may have several.
  */
-const getOtpAuthKey = async (text: string): Promise<{ key: string; hasMore: boolean } | undefined> => {
-    if (/^otpauth-migration:/i.test(text)) {
-        const data = new URL(text).searchParams.get("data");
-        const otpData = data ? await decodeMigrationUriData(data) : [];
-        return otpData.length > 0 ? { key: makeOtpAuthKey(otpData[0]), hasMore: otpData.length > 1 } : undefined;
+const getOtpAccounts = async (text: string): Promise<OtpAccount[]> => {
+    if (!/^otpauth-migration:/i.test(text)) {
+        return [{ otpAuthKey: text, name: "", isSupported: await canGenerate(text) }];
     }
 
-    const { success } = await invoke<Auth2Fa>("gen_otpauth", { otpauth: text });
-    return success ? { key: text, hasMore: false } : undefined;
+    const data = new URL(text).searchParams.get("data");
+    const otpData = data ? await decodeMigrationUriData(data) : [];
+    return Promise.all(
+        otpData.map(async f => {
+            const otpAuthKey = makeOtpAuthKey(f);
+            // The name may already begin with the issuer
+            const hasIssuer = f.issuer === "" || f.name.startsWith(`${f.issuer}:`);
+            const name = hasIssuer ? f.name : [f.issuer, f.name].filter(Boolean).join(": ");
+            return { otpAuthKey, name, isSupported: await canGenerate(otpAuthKey) };
+        })
+    );
 };
+
+/**
+ * Checks if one-time passwords can be generated, which isn't possible for example for counter-based ones.
+ * @param otpAuthKey The OTP authentication URL.
+ * @returns `true` if the passwords can be generated, `false` otherwise.
+ */
+const canGenerate = async (otpAuthKey: string) =>
+    (await invoke<Auth2Fa>("gen_otpauth", { otpauth: otpAuthKey })).success;
 
 const QrCodeInputPopupStyled = styled(QrCodeInputPopup)`
     display: flex;
@@ -206,6 +267,12 @@ const QrCodeInputPopupStyled = styled(QrCodeInputPopup)`
     height: 100%;
     .Popup-entryEditor {
         height: 100%;
+    }
+    .Popup-accounts {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        margin: 8px 0;
     }
     .Popup-ButtonRow {
         display: flex;
