@@ -41,8 +41,6 @@ type OpenSaveFilePopupProps = {
     visible: boolean;
     /** The mode the query the file name in. */
     mode: FileQueryMode;
-    /** The current existing file name of the file. This only used if the {@link mode} is set to {@link FileQueryMode.SaveAs}. */
-    currentFile: string | undefined;
     /** A value indicating whether to use dark mode with the application. */
     darkMode: boolean;
     /**
@@ -56,7 +54,7 @@ type OpenSaveFilePopupProps = {
 } & CommonProps;
 
 /**
- * A popup component to either open an existing file, save new file or save existing file as.
+ * A popup component to query the name and the password of a file to import or to export to.
  * @param param0 The component props: {@link OpenSaveFilePopupProps}.
  * @returns A component.
  */
@@ -64,7 +62,6 @@ const OpenSaveFilePopup = ({
     className, //
     visible,
     mode,
-    currentFile,
     onClose,
 }: OpenSaveFilePopupProps) => {
     const [password, setPassword] = React.useState("");
@@ -73,34 +70,12 @@ const OpenSaveFilePopup = ({
 
     const inputRef = React.useRef<InputRef>(null);
 
-    // Set the file name if passed via props and the mode is FileQueryMode.SaveAs.
-    React.useEffect(() => {
-        if (mode === FileQueryMode.SaveAs && currentFile !== undefined) {
-            setFileName(currentFile);
-        }
-    }, [currentFile, mode]);
-
     const le = useLocalize("entries");
     const lu = useLocalize("ui");
     const lc = useLocalize("common");
+    const lv = useLocalize("vault");
 
-    // Memoize the popup title based on the mode.
-    const title = React.useMemo(() => {
-        switch (mode) {
-            case FileQueryMode.Open: {
-                return lc("openFile");
-            }
-            case FileQueryMode.Save: {
-                return lc("saveFile");
-            }
-            case FileQueryMode.SaveAs: {
-                return lc("saveFileAs");
-            }
-            default: {
-                return lc("openFile");
-            }
-        }
-    }, [lc, mode]);
+    const title = mode === FileQueryMode.Open ? lv("importFile") : lv("exportFile");
 
     // If the file name is set focus to the password text box.
     React.useEffect(() => {
@@ -114,6 +89,7 @@ const OpenSaveFilePopup = ({
         (userAccepted: boolean, fileName?: string, password?: string) => {
             onClose(userAccepted, fileName, password);
             setPassword("");
+            setPassword2("");
             // eslint-disable-next-line unicorn/no-useless-undefined
             setFileName(undefined);
         },
@@ -132,7 +108,7 @@ const OpenSaveFilePopup = ({
 
     // Memoize the value whether the popup can be "accepted". E.g. closed via the OK button.
     const canAccept = React.useMemo(() => {
-        if (mode === FileQueryMode.SaveAs) {
+        if (mode === FileQueryMode.Save) {
             return password !== "" && password === password2 && (fileName ?? "") !== "";
         }
 
@@ -217,7 +193,7 @@ const OpenSaveFilePopup = ({
                                 </div>
                             </td>
                         </tr>
-                        {mode === FileQueryMode.SaveAs && (
+                        {mode === FileQueryMode.Save && (
                             <tr>
                                 <td>
                                     <div>{lc("retypePassword")}</div>

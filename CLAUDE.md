@@ -2,7 +2,7 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-PasswordKeeper is a cross-platform desktop password manager: a Tauri 2 app with a Rust backend (`src-tauri/`) and a React 19 / TypeScript / Ant Design frontend (`src/`), built with Vite. Data is stored in a single encrypted `.pkd` file. A server version is being built in `server/` (ASP.NET Core and PostgreSQL).
+PasswordKeeper is a cross-platform desktop password manager: a Tauri 2 app with a Rust backend (`src-tauri/`) and a React 19 / TypeScript / Ant Design frontend (`src/`), built with Vite. The passwords are on a server (`server/`, ASP.NET Core and PostgreSQL), encrypted by the app. Encrypted `.pkd` files are only imported and exported. The released versions up to 0.9.2 work only with files.
 
 ## Commands
 
@@ -29,7 +29,7 @@ Only the file encryption and the libraries in `src-tauri/crates` have unit tests
 - Everything, including installing `tauri-driver` and building the release binary: `npm i`, then `./run_e2e.ps1` or `./run_e2e.sh` from `webdriver/webdriverio`. Windows needs Microsoft Edge WebDriver on the path, Linux needs `webkit2gtk-driver`, and macOS is not supported.
 - One spec, with the binary already built: `npx wdio run wdio.conf.ts --spec test/specs/main_initial.e2e.ts`
 
-`PasswordKeeper-help/` is a separate Docusaurus site with its own `package.json` (`npm start`, `npm run build`). Pushes to `develop` that touch it deploy to GitHub Pages.
+`PasswordKeeper-help/` is a separate Docusaurus site with its own `package.json` (`npm start`, `npm run build`). Pushes to `develop` that touch it deploy to GitHub Pages at once, so it must describe the released version, or say what isn't released.
 
 ## Architecture
 
@@ -57,8 +57,8 @@ Only the file encryption and the libraries in `src-tauri/crates` have unit tests
 - `lockView` calls `server_lock` through `useVault`, which erases the keys. `lock_count` in the client makes a sign-in that was going on end up locked too.
 - Signing in needs the test server at `http://localhost:8080`. To try the app without touching the user's own settings, use `npm run tauri dev -- --config '{"identifier":"PasswordKeeperTest"}'`. Saved account keys are in the system's credential store regardless of it.
 
-**Vault in the app.** `App.tsx` shows either a file or the vault of the signed-in user (`isVault`) in the same views. `src/hooks/UseVault.ts` has the state and saves each change at once, and `src/utilities/app/Vault.ts` converts between the server's items and `DataEntry`, and imports and exports `.pkd` files.
-- In the vault the folder is chosen separately and `tags` doesn't affect it. Don't use `updateDataSource` or `deleteEntryOrCategory` there.
+**Vault in the app.** `App.tsx` shows the vault of the signed-in user (`isOpen`), or `StartView` when nobody has signed in or the user is the admin. `src/hooks/UseVault.ts` has the state and saves each change at once, and `src/utilities/app/Vault.ts` converts between the server's items and `DataEntry`, and imports and exports `.pkd` files.
+- The folder of an entry is chosen separately and `tags` doesn't affect it.
 - The server's commands tell each change only once, so all of them go through the queue (`run`) of `useVault`. Results that arrive after locking or signing out must be dropped.
 - Nothing of the vault may stay in the view or its state after locking or signing out.
 - Each item has the user's permission in `vault`: check `canWrite` and `canModify` before offering a change. A new way to save entries must not pick a shared folder by itself, as importing and **Add item** don't.
@@ -67,16 +67,16 @@ Only the file encryption and the libraries in `src-tauri/crates` have unit tests
 
 **Data model** (`src/types/PasswordEntry.ts`, `src/misc/DataUtils.ts`, `src/utilities/app/Files.ts`):
 - Entries and categories are both `DataEntry` items in one flat array. Categories have `parentId === -1`; entries point at their category's `id`.
-- `tags` is a `|`-separated string, and in a file the first tag determines an entry's category. `updateDataSource` and `deleteEntryOrCategory` keep `parentId` in sync and create missing categories, so change data through them.
-- Uncategorized entries belong to the special category with id `generalId` (-1000) and name `#NO_CATEGORY#`, which cannot be deleted.
+- `tags` is a `|`-separated string, and in a file made with an earlier version the first tag is the category of the entry.
+- In a file the uncategorized entries belong to the special category with id `generalId` (-1000) and name `#NO_CATEGORY#`. In the vault they are in the folder marked with `isGeneral`.
 - `loadFile` migrates older data: a bare array, then an unversioned `FileData`, then `version: 1`. Keep these paths working when changing the model.
 
-**App state.** `src/App.tsx` owns nearly all state (data source, tags, current file, dirty flag, lock state, popup visibility) and passes it down as props; the only context is `AntdThemeContext`. Closing a file resets state by reloading the window.
+**App state.** `src/App.tsx` owns nearly all state (selection, lock state, popup visibility) and passes it down as props, except the vault, which is in `useVault`. The only context is `AntdThemeContext`.
 
 **Security behavior** that changes should preserve:
 - `lockView` clears the selected entry, search and popups after the inactivity timeout. A new popup that shows sensitive data must be closed there too.
 - Copied values are cleared from the clipboard after 15 seconds, if the clipboard still holds them. Copies made from code (not a user copy event) must call `clipboardNotifyOther()` to trigger this.
-- The file password is kept in `react-secure-storage` so the file can be saved without asking again. Finish every file-close path through `reloadAsClosed` in `App.tsx`, which clears it, and exit the app through `exitApp`, not `exit(0)` directly. Window closing is handled only in the `onCloseRequested` listener in `App.tsx`, which asks about unsaved changes and then clears the password; UI that closes the window should just call `appWindow.close()`.
+- No password is stored, not even that of an imported or exported file. Versions up to 0.9.2 kept the file password in the local storage (`@secure.` keys), and `App.tsx` erases it at start, so keep that. UI that closes the window should just call `appWindow.close()`.
 - Notes may be written by someone else. Show them only through `NoteView`, and give them to an editor only after `cleanNoteHtml`. The content security policy is in `tauri.conf.json` and doesn't apply in `npm run tauri dev`, so try anything that loads something in a built app. `stay_in_app` in `lib.rs` keeps the window from leaving the app.
 
 **Settings** are stored in `config.json` in the app config directory, but `loadSettings` prefers the copy cached in `localStorage`. Hand edits to `config.json` are therefore ignored until that cache is cleared.

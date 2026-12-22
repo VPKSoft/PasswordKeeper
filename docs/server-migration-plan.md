@@ -1,6 +1,6 @@
 # Server migration plan
 
-Status: **phases 1–5 are implemented**: the encryption library in [`src-tauri/crates/vault-crypto`](../src-tauri/crates/vault-crypto/README.md), and the database and server base in [`server`](../server/README.md). The app signs in to a server in **Tools > Server account**, through [`src-tauri/crates/server-client`](../src-tauri/crates/server-client/src/lib.rs). It then shows the user's own passwords from the server instead of a file, and can import and export `.pkd` files. Without a server the app works with files as before. Folders can be shared with users and groups. Phase 6, the release, has started: the [backup and restore guide](../server/BACKUP.md) and the help pages are written, and the four findings of the [security review](security-review.md) are fixed. The file mode is still there. The choices still open are in [Decisions to confirm](#decisions-to-confirm).
+Status: **all phases are implemented**, but the server version hasn't been released: the encryption library in [`src-tauri/crates/vault-crypto`](../src-tauri/crates/vault-crypto/README.md), and the database and server base in [`server`](../server/README.md). The app signs in to a server in **Tools > Server account**, through [`src-tauri/crates/server-client`](../src-tauri/crates/server-client/src/lib.rs). It then shows the user's passwords from the server, and can import and export `.pkd` files. The app no longer works without a server. Folders can be shared with users and groups. The [backup and restore guide](../server/BACKUP.md) and the help pages are written, and the four findings of the [security review](security-review.md) are fixed. What to do before the release is in [Before the release](#before-the-release). The choices still open are in [Decisions to confirm](#decisions-to-confirm).
 
 ## Goal
 
@@ -275,7 +275,7 @@ HTTPS and JSON, with encrypted values as Base64. The OpenAPI description is gene
 | `load_file` and `save_file` in `src-tauri/src/lib.rs` handle a whole file | New Rust commands sign in, synchronize and save single entries |
 | `encryption.rs` encrypts the file | Kept for importing and exporting `.pkd` files. A new Rust module handles the server encryption |
 | `src/utilities/app/Files.ts` loads and saves files | Import and export only |
-| The file password is kept in `react-secure-storage` | Removed. Keys stay in Rust memory and are erased when the view is locked |
+| The file password is kept in `react-secure-storage` | Removed, and what an earlier version has left there is erased. Keys stay in Rust memory and are erased when the view is locked |
 | `App.tsx` tracks the open file and unsaved changes | Tracks the signed-in user, and each entry is saved on its own |
 | `lockView` hides the data | Also erases the keys, so unlocking needs the master password |
 | No content security policy (`"csp": null`) | A strict policy, as shared notes can contain HTML written by others |
@@ -333,7 +333,7 @@ src-tauri/
 
 ## Phases
 
-Each phase ends with something that works and is merged on its own. The current file-based version keeps working until phase 6.
+Each phase ends with something that works and is merged on its own. The file-based version kept working until phase 6.
 
 1. **Encryption library.** `vault-crypto` with keys, entries, sharing and signatures.
    *Done when* fixed test values pass, and changed, swapped or replayed data is rejected.
@@ -347,6 +347,14 @@ Each phase ends with something that works and is merged on its own. The current 
    *Done when* a removed user can't open anything saved after the removal.
 6. **Release.** Independent security review, backup and restore guide, help pages and removal of the file mode.
    *Done when* the findings of the review are fixed.
+
+## Before the release
+
+- Someone with experience in cryptography checks `vault-crypto` and the fix of finding 1 in the [security review](security-review.md).
+- The app is tried on macOS and Linux, including the saved account key, the content security policy and links in notes.
+- The help pages in `PasswordKeeper-help` still describe the released file version, as they are published from `develop` at once. With the release, replace the pages in `docs/getting-started`, the introduction and the front page, and remove the notes about the server not being released.
+- `README.md` also describes the file version.
+- The release notes tell those who update from 0.9.2 that they need a server, and that they can stay with 0.9.2 if they don't want one. The app updates itself when the user accepts it, and the new version can't show a file without signing in.
 
 ## Testing
 
@@ -377,5 +385,5 @@ The plan assumes the first option in each that is still open.
 2. **Account key:** required in addition to the master password. *Confirmed when phase 1 started.*
 3. **Admin account:** management only. *Confirmed when phase 1 started.*
 4. **Offline use:** read only, or also editing? Editing needs merging of changes and is much more work.
-5. **File mode:** removed in phase 6 and kept only for import and export, or kept as an alternative to the server?
+5. **File mode:** removed, and `.pkd` files are kept only for import and export. *Done in phase 6.*
 6. **.NET version:** 10 (long-term support), or 11?

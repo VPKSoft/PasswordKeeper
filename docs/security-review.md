@@ -23,7 +23,7 @@ The signed formats changed, so shared folders, and all other data saved to a ser
 - Someone the user shares with for the first time is trusted as the server shows them, unless the users compare their fingerprints. The same is true of a whole folder that a new device sees for the first time, if someone who has had its key helps the server.
 - A device that synchronizes for the first time, or for the first time after someone was removed, can't tell if an entry with the old key was saved before the removal.
 
-**Smaller points:** a shared folder shown as a personal one no longer opens. The others haven't been changed.
+**Smaller points:** a shared folder shown as a personal one no longer opens, and the file password is no longer stored, as the file mode has been removed. The others haven't been changed.
 
 The tests in [security-review-tests.rs](security-review-tests.rs) work only with the reviewed version, as the attacks fail now and the signed formats are different.
 

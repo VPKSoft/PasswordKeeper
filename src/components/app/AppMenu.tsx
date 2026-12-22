@@ -23,19 +23,14 @@ SOFTWARE.
 */
 
 import type { IconDefinition } from "@fortawesome/fontawesome-svg-core";
-import { faFloppyDisk as faFloppyDiskSave } from "@fortawesome/free-regular-svg-icons";
 import {
     //
     faCircleInfo,
     faCircleQuestion,
-    faCircleXmark,
     faClockRotateLeft,
     faDoorOpen,
-    faFile,
     faFileExport,
     faFileImport,
-    faFloppyDisk,
-    faFolderOpen,
     faFolderPlus,
     faGear,
     faPen,
@@ -60,7 +55,7 @@ import type { DataEntry } from "../../types/PasswordEntry";
 import type { CommonProps } from "../Types";
 import { darkModeMenuBackground, lightModeMenuBackground } from "./AntdConstants";
 
-/** The actions that are available only when the vault on the server is displayed. */
+/** The actions that are available only when the vault is displayed. */
 type VaultActionNames =
     | "sync"
     | "import"
@@ -72,17 +67,12 @@ type VaultActionNames =
     | "groups";
 
 type ActionNames =
-    | "new"
-    | "open"
-    | "save"
-    | "saveas"
     | "exit"
     | "additem"
     | "edit"
     | "delete"
     | "settings"
     | "about"
-    | "close"
     | "help"
     | "file_preferences"
     | "server"
@@ -96,21 +86,18 @@ const makeKey = (action: ActionNames) => {
  * Creates the application menu structure with localization for the menu item names.
  * @param localize The localization function.
  * @param entry The currently selected item.
- * @param isNewFile A value indicating whether the file is a new file.
- * @param isfileChanged A value indicating whether the file has been changed.
  * @param localizeVault The localization function for the vault.
  * @param localizeSharing The localization function for sharing.
- * @param isVault A value indicating whether the vault on the server is displayed instead of a file.
+ * @param isOpen A value indicating whether the vault is displayed.
  * @param readOnly A value indicating whether nothing can be changed.
  * @returns A localized menu structure for the application.
  */
 const appMenuData = (
     localize: (entryName: string, defaultValue?: string | undefined) => string,
     entry: DataEntry | undefined,
-    isfileChanged: boolean,
     localizeVault: (entryName: string) => string,
     localizeSharing: (entryName: string) => string,
-    isVault: boolean,
+    isOpen: boolean,
     readOnly: boolean
 ): MenuProps["items"] => {
     const vaultItem = (action: VaultActionNames, text: string, icon: IconDefinition, disabled: boolean) => ({
@@ -119,64 +106,26 @@ const appMenuData = (
         icon: <FontAwesomeIcon icon={icon} />,
         disabled,
     });
-    const exitItem = {
-        label: localize("appExit"),
-        key: makeKey("exit"),
-        icon: <FontAwesomeIcon icon={faDoorOpen} />,
-    };
-    const vaultFileItems = [
-        vaultItem("sync", "sync", faRotate, readOnly),
-        vaultItem("import", "importFile", faFileImport, readOnly),
-        vaultItem("export", "exportFile", faFileExport, false),
-        {
-            label: localizeVault("notePreferences"),
-            key: makeKey("file_preferences"),
-            icon: <FontAwesomeIcon icon={faSliders} />,
-            disabled: readOnly,
-        },
-        exitItem,
-    ];
     const result: MenuProps["items"] = [
         {
             label: localize("menuFile"),
             key: "menu:menuFile",
-            children: isVault
-                ? vaultFileItems
-                : [
-                      {
-                          label: localize("fileNew"),
-                          key: makeKey("new"),
-                          icon: <FontAwesomeIcon icon={faFile} />,
-                      },
-                      {
-                          key: makeKey("open"),
-                          label: localize("fileOpen"),
-                          icon: <FontAwesomeIcon icon={faFolderOpen} />,
-                          disabled: isfileChanged,
-                      },
-                      {
-                          label: localize("filePreferences"),
-                          key: makeKey("file_preferences"),
-                          icon: <FontAwesomeIcon icon={faSliders} />,
-                      },
-                      {
-                          label: localize("fileClose"),
-                          key: makeKey("close"),
-                          icon: <FontAwesomeIcon icon={faCircleXmark} />,
-                      },
-                      {
-                          label: localize("fileSave"),
-                          key: makeKey("save"),
-                          icon: <FontAwesomeIcon icon={faFloppyDiskSave} />,
-                          disabled: isfileChanged !== true,
-                      },
-                      {
-                          label: localize("fileSaveAs"),
-                          key: makeKey("saveas"),
-                          icon: <FontAwesomeIcon icon={faFloppyDisk} />,
-                      },
-                      exitItem,
-                  ],
+            children: [
+                vaultItem("sync", "sync", faRotate, readOnly),
+                vaultItem("import", "importFile", faFileImport, readOnly),
+                vaultItem("export", "exportFile", faFileExport, !isOpen),
+                {
+                    label: localizeVault("notePreferences"),
+                    key: makeKey("file_preferences"),
+                    icon: <FontAwesomeIcon icon={faSliders} />,
+                    disabled: readOnly,
+                },
+                {
+                    label: localize("appExit"),
+                    key: makeKey("exit"),
+                    icon: <FontAwesomeIcon icon={faDoorOpen} />,
+                },
+            ],
         },
         {
             label: localize("menuItems"),
@@ -188,7 +137,7 @@ const appMenuData = (
                     icon: <FontAwesomeIcon icon={faSquarePlus} />,
                     disabled: readOnly,
                 },
-                ...(isVault ? [vaultItem("add_directory", "addDirectory", faFolderPlus, readOnly)] : []),
+                vaultItem("add_directory", "addDirectory", faFolderPlus, readOnly),
                 {
                     label: localize("itemEdit"),
                     key: makeKey("edit"),
@@ -201,23 +150,19 @@ const appMenuData = (
                     icon: <FontAwesomeIcon icon={faTrashCan} />,
                     disabled: entry === undefined || readOnly || !canModify(entry),
                 },
-                ...(isVault
-                    ? [
-                          vaultItem(
-                              "history",
-                              "history",
-                              faClockRotateLeft,
-                              readOnly || entry === undefined || entry.parentId === -1
-                          ),
-                          {
-                              label: localizeSharing("sharing"),
-                              key: makeKey("sharing"),
-                              icon: <FontAwesomeIcon icon={faUserPlus} />,
-                              disabled: !entry?.vault?.isShared,
-                          },
-                          vaultItem("deleted_entries", "deletedEntries", faTrashArrowUp, readOnly),
-                      ]
-                    : []),
+                vaultItem(
+                    "history",
+                    "history",
+                    faClockRotateLeft,
+                    readOnly || entry === undefined || entry.parentId === -1
+                ),
+                {
+                    label: localizeSharing("sharing"),
+                    key: makeKey("sharing"),
+                    icon: <FontAwesomeIcon icon={faUserPlus} />,
+                    disabled: !entry?.vault?.isShared,
+                },
+                vaultItem("deleted_entries", "deletedEntries", faTrashArrowUp, readOnly),
             ],
         },
         {
@@ -234,15 +179,12 @@ const appMenuData = (
                     key: makeKey("server"),
                     icon: <FontAwesomeIcon icon={faServer} />,
                 },
-                ...(isVault
-                    ? [
-                          {
-                              label: localizeSharing("groups"),
-                              key: makeKey("groups"),
-                              icon: <FontAwesomeIcon icon={faUserGroup} />,
-                          },
-                      ]
-                    : []),
+                {
+                    label: localizeSharing("groups"),
+                    key: makeKey("groups"),
+                    icon: <FontAwesomeIcon icon={faUserGroup} />,
+                    disabled: !isOpen,
+                },
                 {
                     label: localize("help"),
                     key: makeKey("help"),
@@ -266,12 +208,8 @@ const appMenuData = (
 export type AppMenuProps = {
     /** The currently selected {@link DataEntry} item. */
     entry: DataEntry | undefined;
-    /** A value indicating whether the current file is a new file. E.g. doesn't exist in the file system. */
-    isNewFile: boolean;
-    /** A value indicating whether the current file has been changed. */
-    isfileChanged: boolean;
-    /** A value indicating whether the vault on the server is displayed instead of a file. */
-    isVault: boolean;
+    /** A value indicating whether the vault is displayed. */
+    isOpen: boolean;
     /** A value indicating whether nothing can be changed. */
     readOnly: boolean;
     /** The mode of the application menu. */
@@ -290,8 +228,7 @@ export type AppMenuProps = {
 const AppMenu = ({
     className, //
     entry,
-    isfileChanged,
-    isVault,
+    isOpen,
     readOnly,
     mode = "horizontal",
     onItemClick,
@@ -302,8 +239,8 @@ const AppMenu = ({
 
     // Memoize the menu to prevent re-rendering all the time.
     const menuData = React.useMemo(() => {
-        return appMenuData(lm, entry, isfileChanged, lv, lh, isVault, readOnly);
-    }, [entry, isVault, isfileChanged, lh, lm, lv, readOnly]);
+        return appMenuData(lm, entry, lv, lh, isOpen, readOnly);
+    }, [entry, isOpen, lh, lm, lv, readOnly]);
 
     const onClick: MenuProps["onClick"] = React.useCallback(
         (e: MenuInfo) => {

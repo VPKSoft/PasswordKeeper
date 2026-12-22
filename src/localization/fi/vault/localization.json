@@ -1,4 +1,9 @@
 {
+    "startTitle": "Salasanasi ovat palvelimella",
+    "startHint": "Kirjaudu sisään, niin näet ne. Jos sinulla ei ole vielä tiliä, pyydä kutsu palvelimen ylläpitäjältä tai ota käyttöön oma palvelin.",
+    "startFileHint": "Jos haluat siirtää salasanasi .pkd-tiedostosta, kirjaudu sisään ja valitse Tiedosto > Tuo tiedosto. Tiedostoa ei muuteta.",
+    "adminTitle": "Ylläpitäjällä ei ole salasanoja",
+    "adminHint": "Olet kirjautunut ylläpitäjänä, joka huolehtii käyttäjistä ja ryhmistä.",
     "general": "Yleiset",
     "damaged": "(ei voida avata)",
     "waitingForKey": "(odottaa pääsyä)",
@@ -39,7 +44,6 @@
     "offline": "Palvelin ei vastaa. Näet salasanat sellaisina kuin ne olivat {{time}}, etkä voi muuttaa niitä.",
     "notLatest": "Uusimpia muutoksia ei saatu haettua.",
     "retry": "Yritä uudelleen",
-    "saveFileFirst": "Tallenna tai sulje avoin tiedosto, niin näet palvelimella olevat salasanat.",
     "removeCopy": "Poista salasanat tältä laitteelta",
     "removeCopyQuery": "Poistetaanko salattu kopio tältä laitteelta ja kirjaudutaanko ulos? Salasanat säilyvät palvelimella.",
     "removeCopyHint": "Tällä laitteella on salattu kopio, jota voi lukea ilman yhteyttä."

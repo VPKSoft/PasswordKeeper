@@ -12,9 +12,7 @@ import classNames from "classnames";
 import * as React from "react";
 import { styled } from "styled-components";
 import { useLocalize } from "../../I18n";
-import { generalId } from "../../misc/DataUtils";
 import type { DataEntry } from "../../types/PasswordEntry";
-import { unCategorized } from "../../utilities/app/Files";
 import type { CommonProps } from "../Types";
 import { darkModeMenuBackground, lightModeMenuBackground } from "../app/AntdConstants";
 import { SearchMode, type SearchTextBoxValue } from "./inputs/SearchTextBox";
@@ -33,8 +31,6 @@ type PasswordListProps = {
     lastAddedDeletedId: number;
     /** A value indicating whether to use dark mode with the application. */
     darkMode: boolean;
-    /** A value indicating whether to display the category for the uncategorized entries also when it doesn't exist. */
-    showGeneral?: boolean;
     /** The height of the {@link Tree} component. */
     height: number | undefined;
     /** Set the identifier to added, updated or deleted data entry. */
@@ -57,24 +53,16 @@ const PasswordList = ({
     searchValue,
     expandedKeys,
     lastAddedDeletedId,
-    showGeneral = true,
     height,
     setLastAddedDeletedId,
     setExpandedKeys,
     setEntry,
 }: PasswordListProps) => {
     const [selectedKey, setSelectedKey] = React.useState<string>();
-    const lm = useLocalize("messages");
 
     // Memoize a suitable data source for the Tree.
     const treeData = React.useMemo(() => {
-        const generalName = lm("categoryGeneral");
-        const generalNode = dataSource.find(f => f.id === generalId) ?? {
-            name: unCategorized,
-            id: generalId,
-            parentId: -1,
-        };
-        let parents = dataSource.filter(f => f.parentId === -1 && f.id !== generalId);
+        let parents = dataSource.filter(f => f.parentId === -1);
         let children = dataSource.filter(f => f.parentId !== -1);
         parents = parents.sort((a, b) => (a.name.toLowerCase() > b.name.toLowerCase() ? 1 : -1));
         children = children.sort((a, b) => (a.name.toLowerCase() > b.name.toLowerCase() ? 1 : -1));
@@ -98,13 +86,13 @@ const PasswordList = ({
                 }
             }
         }
-        let result = [...(showGeneral ? [generalNode] : []), ...parents].map(f => createNode(f, children, generalName));
+        let result = parents.map(f => createNode(f, children));
         if (searching) {
             result = result.filter(f => f.children && f.children.length > 0);
         }
 
         return result;
-    }, [dataSource, lm, searchValue.searchMode, searchValue.value, showGeneral]);
+    }, [dataSource, searchValue.searchMode, searchValue.value]);
 
     // Expand all search results if any results were found.
     React.useEffect(() => {
@@ -202,10 +190,10 @@ const PasswordList = ({
  * @param values The data source to use for possible node children.
  * @returns A {@link TreeNode} created from the specified {@link DataEntry}.
  */
-const createNode = (value: DataEntry, values: DataEntry[], generalName: string) => {
+const createNode = (value: DataEntry, values: DataEntry[]) => {
     let icon = <TagsOutlined />;
     if (isGroup(value)) {
-        icon = value.id === generalId ? <FolderOpenFilled /> : <FolderOpenOutlined />;
+        icon = <FolderOpenOutlined />;
     }
     if (isGroup(value) && value.vault?.isShared) {
         icon = <TeamOutlined />;
@@ -214,11 +202,11 @@ const createNode = (value: DataEntry, values: DataEntry[], generalName: string) 
         icon = value.vault.isWaiting ? <ClockCircleOutlined /> : <WarningOutlined />;
     }
     const result: DataNode & { data: DataEntry } = {
-        title: value.id === generalId ? generalName : value.name,
+        title: value.name,
         key: value.id.toString(),
         icon: icon,
         children: isGroup(value)
-            ? values.filter(f => f.parentId === value.id).map(f => createNode(f, values, generalName))
+            ? values.filter(f => f.parentId === value.id).map(f => createNode(f, values))
             : undefined,
         selectable: true,
         data: value,
