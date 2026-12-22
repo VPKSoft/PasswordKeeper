@@ -23,17 +23,21 @@ SOFTWARE.
 */
 // Connects to the debugging port of WebView2 with the Chrome DevTools Protocol.
 
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { waitFor } from "./processes.mjs";
 
 /**
  * Connects to the page of the app.
- * @param port The debugging port.
+ * @param dataFolder The data folder of WebView2, where it writes its debugging port.
  * @returns The functions to use the page, and the errors it has written to the console.
  */
-export const connect = async port => {
+export const connect = async dataFolder => {
+    const portFile = join(dataFolder, "EBWebView", "DevToolsActivePort");
     const page = await waitFor(
         "the window of the app",
         async () => {
+            const [port] = readFileSync(portFile, "utf8").split("\n");
             const pages = await (await fetch(`http://127.0.0.1:${port}/json`)).json();
             return pages.find(({ type, url }) => type === "page" && url.startsWith("http://tauri.localhost"));
         },

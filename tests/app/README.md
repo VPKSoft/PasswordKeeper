@@ -10,6 +10,8 @@ npm run test-app -- --no-build sharing      # Without building first
 
 Before the first time, install what the app and the [server](../../server/README.md) need, run `npm ci`, and create the test database with `./setup.ps1 -Test` in the `server` folder.
 
+On GitHub, start the workflow **App tests** by hand from the Actions tab. When a step fails, the pictures of the windows are saved with the run.
+
 | File | What it tests |
 | --- | --- |
 | `vault.test.mjs` | Signing in, importing, exporting, editing, locking and signing out |
@@ -24,6 +26,7 @@ Before the first time, install what the app and the [server](../../server/README
 - The windows of the app open on the screen. They can be behind other windows, but don't click them.
 - The test copy of the app has its own identifier, `PasswordKeeperAppTests`, so it doesn't touch the settings or data of the real one. Windows keeps the account keys of all copies in the same Credential Manager. The server of each test file has its own port, and only the keys saved for that port are deleted.
 - The steps of a file continue from each other. When one fails, the rest are skipped, and a picture of each window is saved to `tests/app/.output`.
+- On GitHub, WebView2 ignores the environment variable that opens its debugging port, so the workflow sets a policy in the registry instead. Both use `support/browser-arguments.mjs`.
 - The dialogs for choosing a file and the links that open the browser are answered by the test, as they are outside of the page. See `support/page-helpers.mjs`.
 - `support/devtools.mjs` runs functions inside the page. They can't use the variables around them, only their arguments and `appTest`.
 

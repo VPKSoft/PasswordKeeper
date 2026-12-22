@@ -173,11 +173,19 @@ step("the HTML editor gets only the harmless parts", async () => {
 
 step("the security policy had nothing to stop", async () => {
     // It is the second line of defence: the notes have been cleaned before it
-    const violations = await app.run(() => appTest.violations);
-    // A library for the QR codes tries WebAssembly when the app starts, and does without it
+    const { violations, parsed, isParsingReported } = await app.run(async () => {
+        const violations = [...appTest.violations];
+        const parsed = appTest.parsed.filter(html => html.includes("onerror=")).length;
+        new DOMParser().parseFromString('<img alt="" onerror="void 0">', "text/html");
+        await new Promise(resolve => setTimeout(resolve, 300));
+        return { violations, parsed, isParsingReported: appTest.violations.length > violations.length };
+    });
+    assert.ok(parsed > 0, "the notes have been cleaned");
+    // WebView2 158 also reports what is only parsed for cleaning, but 159 doesn't. One more would be from the page
     assert.deepEqual(
+        // A library for the QR codes tries WebAssembly when the app starts, and does without it
         violations.filter(violation => violation !== "script-src wasm-eval"),
-        []
+        Array(isParsingReported ? parsed : 0).fill("script-src-attr inline")
     );
 });
 

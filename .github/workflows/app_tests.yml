@@ -1,0 +1,82 @@
+# Runs tests/app: the real app with a real server. Started by hand from the Actions tab.
+name: App tests
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: app-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Test the app
+    runs-on: windows-latest
+    timeout-minutes: 45
+    env:
+      PGPASSWORD: only-for-this-test-run
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '10.0.x'
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: 'npm'
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: './src-tauri -> target'
+
+      # The runner has only version 17, and the migrations need 18. The installer takes 10 minutes, but these files seconds
+      - name: Start PostgreSQL
+        run: |
+          $ProgressPreference = 'SilentlyContinue'
+          $archive = "$env:RUNNER_TEMP\postgresql.zip"
+          Invoke-WebRequest https://get.enterprisedb.com/postgresql/postgresql-18.3-1-windows-x64-binaries.zip -OutFile $archive
+          if ((Get-FileHash $archive).Hash -ne '4DA1A93CBC69E99936616D53C34466F79E4295FC56134CE4A395E88351213D60') {
+            throw 'The checksum of the PostgreSQL download is wrong.'
+          }
+          tar -xf $archive -C $env:RUNNER_TEMP pgsql/bin pgsql/lib pgsql/share
+          $bin = "$env:RUNNER_TEMP\pgsql\bin"
+          $data = "$env:RUNNER_TEMP\postgresql-data"
+          Set-Content "$env:RUNNER_TEMP\postgresql-password" $env:PGPASSWORD -NoNewline
+          & $bin\initdb.exe -D $data -U postgres -A scram-sha-256 --pwfile "$env:RUNNER_TEMP\postgresql-password" -E UTF8 --locale=C
+          if ($LASTEXITCODE -ne 0) { throw 'Creating the PostgreSQL data folder failed.' }
+          & $bin\pg_ctl.exe start -w -D $data -l "$env:RUNNER_TEMP\postgresql.log"
+
+      - name: Keep Flyway for the next time
+        uses: actions/cache@v6
+        with:
+          path: server/.tools
+          key: flyway-windows-${{ hashFiles('server/database/flyway-downloads.txt') }}
+
+      - name: Set up the databases
+        run: ./server/setup.ps1 -Test
+
+      - name: Install the packages
+        run: npm ci
+
+      # WebView2 ignores the environment variable for these on the runner
+      - name: Let the tests control the app
+        run: |
+          $arguments = node -p "require('./tests/app/support/browser-arguments.mjs').browserArguments"
+          $key = 'HKLM:\SOFTWARE\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments'
+          New-Item $key -Force | Out-Null
+          Set-ItemProperty $key 'PasswordKeeperAppTests.exe' $arguments
+
+      - name: Test
+        run: npm run test-app
+
+      # Pictures of the windows at the moment a step failed. All of the data in them is made up
+      - name: Save the pictures of failures
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: app-test-failures
+          path: tests/app/.output/*.png
+          include-hidden-files: true
+          if-no-files-found: ignore
