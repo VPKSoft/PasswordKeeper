@@ -1,6 +1,6 @@
 # Server migration plan
 
-Status: **phases 1–5 are implemented**: the encryption library in [`src-tauri/crates/vault-crypto`](../src-tauri/crates/vault-crypto/README.md), and the database and server base in [`server`](../server/README.md). The app signs in to a server in **Tools > Server account**, through [`src-tauri/crates/server-client`](../src-tauri/crates/server-client/src/lib.rs). It then shows the user's own passwords from the server instead of a file, and can import and export `.pkd` files. Without a server the app works with files as before. Folders can be shared with users and groups. Phase 6, the release, is next. The choices still open are in [Decisions to confirm](#decisions-to-confirm).
+Status: **phases 1–5 are implemented**: the encryption library in [`src-tauri/crates/vault-crypto`](../src-tauri/crates/vault-crypto/README.md), and the database and server base in [`server`](../server/README.md). The app signs in to a server in **Tools > Server account**, through [`src-tauri/crates/server-client`](../src-tauri/crates/server-client/src/lib.rs). It then shows the user's own passwords from the server instead of a file, and can import and export `.pkd` files. Without a server the app works with files as before. Folders can be shared with users and groups. Phase 6, the release, has started: the [backup and restore guide](../server/BACKUP.md) and the help pages are written. The choices still open are in [Decisions to confirm](#decisions-to-confirm).
 
 ## Goal
 
@@ -365,7 +365,8 @@ The [server workflow](../.github/workflows/server.yml) lints the SQL, compares t
 | Users losing both their password and recovery key | Setup can't be finished before the recovery key is confirmed |
 | The device itself is compromised | Not solvable by the server. Keys are kept in memory only while the view is unlocked |
 | A compromised server withholds or returns old data | The app remembers the latest revisions it has seen and warns if they go backwards |
-| Losing the database | Scheduled `pg_dump` backups and a tested restore. Backups contain only encrypted password data |
+| Losing the database | Scheduled `pg_dump` backups and a [tested restore](../server/BACKUP.md). Backups contain only encrypted password data |
+| A restored backup gives removed users their access back | The guide tells to remove them again before anything new is saved |
 
 ## Decisions to confirm
 

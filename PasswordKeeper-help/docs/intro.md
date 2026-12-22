@@ -6,8 +6,10 @@ sidebar_position: 1
 
 PasswordKeeper is a file-based credential manager with [TOTP](https://en.wikipedia.org/wiki/Time-based_one-time_password) ([Time-based One-Time Password](https://en.wikipedia.org/wiki/Time-based_one-time_password)) support. The files are [AES](https://en.wikipedia.org/wiki/Advanced_Encryption_Standard) encrypted.
 
+A version that can also keep the passwords on a server and share them is being developed. See [About the server](server/about-the-server.md).
+
 ## The software
-The UI is on [DevExtreme](https://js.devexpress.com) JavaScript components. The UI is quite simple; items divided into categories in a tree list with search, menu and toolbar.
+The UI is on [Ant Design](https://ant.design) components. The UI is quite simple; items divided into categories in a tree list with search, menu and toolbar.
 
 ![Main window](./img/main_window_1.png)
 

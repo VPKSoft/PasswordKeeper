@@ -5,3 +5,4 @@ secrets
 tests
 database
 .env
+*.dump
