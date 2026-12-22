@@ -2,27 +2,23 @@
 sidebar_position: 2
 ---
 
-import NotReleased from "./_not-released.mdx";
-
 # Your account
 
-<NotReleased />
+The app starts with signing in. Later you find everything about your account in **Tools > Server account**.
 
-Everything about your account is in **Tools > Server account**.
-
-![Sign in](../img/server_sign_in.png)
+![Sign in](../img/sign_in.png)
 
 ## Create the account
 
 1. Ask the admin of the server for an invitation. It is one line of text.
-2. Select **Tools > Server account > I have an invitation** and paste it.
+2. In the sign-in view, select **I have an invitation** and paste it.
 3. Choose a master password with at least 12 characters. Several random words are a good choice.
 
-   ![Creating an account with an invitation](../img/server_invitation.png)
+   ![Creating an account with an invitation](../img/invitation.png)
 
 4. Write down the two keys the app shows, and type the end of the recovery key to show that you have it.
 
-   ![The recovery key and the account key](../img/server_keys.png)
+   ![The recovery key and the account key](../img/keys.png)
 
 ## Your keys
 
@@ -36,11 +32,11 @@ Everything about your account is in **Tools > Server account**.
 
 ## Sign in on another device
 
-Select **Tools > Server account**, and give the address of the server, your user name and the master password. The first time, the app also asks for the account key.
+Give the address of the server, your user name and the master password. The first time, the app also asks for the account key.
 
 The app signs out when you close it. When the view is locked, the keys are erased from the memory, and you need the master password to continue. Click the locked view to give it.
 
-![Unlocking the view](../img/server_unlock.png)
+![Unlocking the view](../img/unlock.png)
 
 ## If you lose a password, a key or a device
 
@@ -49,6 +45,6 @@ The app signs out when you close it. When the view is locked, the keys are erase
 
 ## Your account view
 
-![Server account](../img/server_account.png)
+![Server account](../img/account.png)
 
-The **key fingerprint** is a number that others can use to check that they share with you and not with someone else. See [Compare fingerprints](sharing.md#compare-fingerprints).
+The **key fingerprint** is a number that others can use to check that they share with you and not with someone else. See [Compare fingerprints](../sharing.md#compare-fingerprints).

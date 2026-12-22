@@ -352,7 +352,7 @@ Each phase ends with something that works and is merged on its own. The file-bas
 
 - Someone with experience in cryptography checks `vault-crypto` and the fix of finding 1 in the [security review](security-review.md).
 - The app is tried on macOS and Linux, including the saved account key, the content security policy and links in notes.
-- The help pages in `PasswordKeeper-help` still describe the released file version, as they are published from `develop` at once. With the release, replace the pages in `docs/getting-started`, the introduction and the front page, and remove the notes about the server not being released.
+- The help pages in `PasswordKeeper-help` describe the server version. With the release, remove the notice about it not being released (`announcementBar` in `docusaurus.config.js`).
 - `README.md` also describes the file version.
 - The release notes tell those who update from 0.9.2 that they need a server, and that they can stay with 0.9.2 if they don't want one. The app updates itself when the user accepts it, and the new version can't show a file without signing in.
 

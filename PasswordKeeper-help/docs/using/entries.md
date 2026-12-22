@@ -2,77 +2,49 @@
 sidebar_position: 2
 ---
 
-# Basic editing
+# Passwords and folders
 
-This covers the basic editing such as adding categories and items.
+Each password is in an entry, and each entry is in a folder. Changes are saved to the server at once, so there is no **Save**.
 
-## Adding categories
+## Add a folder
 
-Categories can be added via the add category button or from the Items menu. There is no requirement of selection for the category adding to work as the categories can not have sub-categories.
+Select **Items > Add folder** and give a name. With **Shared folder** you can [share](../sharing.md) what is in it. A manager role is needed for that.
 
-The category needs to have a name not consisting only of white space. There are no other limits to a category name.
+## Add an entry
 
-*The add category popup*
+1. Select the folder, and then **Items > Add item**.
+2. Fill in what you need. Only the name is worth giving always, as the list shows it.
+3. Click **Ok**.
 
-![Add Category](../img/add_category_1.png)
+![A new entry](../img/add.png)
 
-## Adding items
+- The button with the arrows next to the password generates a new one.
+- Use tags to find entries that belong together. They don't affect the folder.
+- To add a one-time code, see [One-time codes](one-time-codes.md).
+- Select **Use Markdown** to format the notes with [Markdown](https://www.markdownguide.org/basic-syntax/).
 
-Items can be added via the add item button or from the [Items menu](the-main-window/#menu). Adding an item requires a [category](#adding-categories) or an item within a category to be selected.
+## Use a password
 
-There are no requirements or validation for the data input accepted as an item.
+Select the entry and click the copy button next to the password. What you copy is cleared from the clipboard after 15 seconds. The button with the eye shows the password for a moment.
 
-*The add item popup*
+## Edit or move an entry
 
-![Add Item](../img/add_item_1.png)
+Select the entry and then **Items > Edit**. To move the entry, choose another folder for it. It then gets a new history in that folder.
 
-### Add OTP / 2FA authentication for an item
+## Delete
 
-A [2FA](https://en.wikipedia.org/wiki/Multi-factor_authentication) or [TOTP (Time-based One-Time Password)](https://en.wikipedia.org/wiki/Time-based_one-time_password) can be added using a [QR code](https://en.wikipedia.org/wiki/QR_code).
+Select an entry or a folder and then **Items > Delete**.
 
-The QR code can be given by
-- Specifying a file (an image) to read the QR code from
-- Dragging and dropping an image file into the *Read QR code* popup
-- Pasting the QR code image data from the clipboard into the *Read QR code* popup
+**Deleting a folder also deletes everything in it, and can't be undone.** The app tells how many entries there are.
 
-*The Read QR code popup*
+![Deleting a folder](../img/delete_folder.png)
 
-![Read QR code](../img/read_qr_popup_1.png)
+## Restore an old version or a deleted entry
 
-After the QR code has been successfully given to the dialog the following message is displayed and the **OK** button can be clicked for storing the QR code data.
+**Items > Earlier versions** shows how the selected entry was before. The server usually keeps the latest 20 versions. Choose a version and click **Restore**.
 
-![QR Success](../img/qr_success_1.png)
+![Earlier versions of an entry](../img/history.png)
 
-After the **OK** button click on success the code keeps generating. The actual [URL](https://en.wikipedia.org/wiki/URL) is not editable, it must be retrieved via the QR code.
+**Items > Deleted entries** shows the entries that can still be restored, usually for 30 days.
 
-*The code generating*
-
-![QR TOTP](../img/totp_generation_1.png)
-
-*The QR code used in the sample (see: [2FAS](https://2fas.com/check-token/))*
-
-![QR sample](../img/qr_sample.png)
-
-*In case of any failure the following message is displayed instead*
-
-![QR Fail](../img/qr_fail_1.png)
-
-## Ordering items
-
-Items and categories can be ordered via Drag & Drop using the drag column of the item list (![DragAndDrop](/img/icons/drag.svg)).
-
-Items can be also dragged into different categories.
-
-## Editing items
-
-Items can be edited by selecting the ![edit](/img/icons/edit.svg) edit function for a selected category or an item.
-
-## Removing items
-
-Items or categories can be deleted by selecting the ![trash](/img/icons/trash.svg) delete function for a selected category or an item. Both item and category deletions are confirmed via popup.
-
-**NOTE: Deleting a category also deletes the items within the category.**
-
-*Delete category confirmation popup*
-
-![QR Fail](../img/confirm_popup_delete_category_1.png)
+![Deleted entries](../img/deleted.png)

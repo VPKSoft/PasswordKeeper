@@ -29,7 +29,7 @@ Only the file encryption and the libraries in `src-tauri/crates` have unit tests
 - Everything, including installing `tauri-driver` and building the release binary: `npm i`, then `./run_e2e.ps1` or `./run_e2e.sh` from `webdriver/webdriverio`. Windows needs Microsoft Edge WebDriver on the path, Linux needs `webkit2gtk-driver`, and macOS is not supported.
 - One spec, with the binary already built: `npx wdio run wdio.conf.ts --spec test/specs/main_initial.e2e.ts`
 
-`PasswordKeeper-help/` is a separate Docusaurus site with its own `package.json` (`npm start`, `npm run build`). Pushes to `develop` that touch it deploy to GitHub Pages at once, so it must describe the released version, or say what isn't released.
+`PasswordKeeper-help/` is a separate Docusaurus site with its own `package.json` (`npm start`, `npm run build`). Pushes to `develop` that touch it deploy to GitHub Pages at once, so say what isn't released. The pages describe the coming server version; until it is released, a notice about that is in `announcementBar` of `docusaurus.config.js`.
 
 ## Architecture
 

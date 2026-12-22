@@ -9,7 +9,7 @@
         "message": "MIT"
     },
     "help.strongEncryptionText": {
-        "message": "Salausalgoritmina käytetään {aesGcmSivLink}:iä {argon2Link}- / Argon2id- avaimenjohtamistoimintoa. PasswordKeeper ei käytä pilveä - ainoastaan tiedostoja käyttöjärjestelmän levyjärjestelmässä."
+        "message": "Salasanat salataan laitteellasi {aesGcmSivLink}-salauksella ennen kuin ne lähetetään palvelimelle, ja avain johdetaan pääsalasanastasi {argon2Link}-toiminnolla. Palvelin ja sen ylläpitäjä eivät voi avata niitä."
     },
     "help.aesGcmSiv.linkLocation": {
         "message": "https://en.wikipedia.org/wiki/AES-GCM-SIV"

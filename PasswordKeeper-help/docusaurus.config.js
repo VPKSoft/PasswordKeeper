@@ -54,6 +54,13 @@ const config = {
         /** @type {import('@docusaurus/preset-classic').ThemeConfig} */
         ({
             image: "img/vpksoft-social-card.png",
+            // Remove when the server version is released
+            announcementBar: {
+                id: "server-version-not-released",
+                content:
+                    'This help describes the coming version, which keeps the passwords on a server. It is not released yet. For version 0.9.2, see <a target="_blank" rel="noopener noreferrer" href="https://github.com/VPKSoft/PasswordKeeper/tree/app-v0.9.2/PasswordKeeper-help/docs">its help on GitHub</a>.',
+                isCloseable: false,
+            },
             navbar: {
                 title: "PasswordKeeper help",
                 logo: {

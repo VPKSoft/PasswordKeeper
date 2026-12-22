@@ -63,7 +63,7 @@ const FeatureList: FeatureItem[] = [
                     ),
                 }}
             >
-                {"The encryption algorithm used is {aesGcmSivLink} with {argon2Link} / Argon2id key derivation function. The PasswordKeeper does not use cloud - only files within the OS file system."}
+                {"The passwords are encrypted on your device with {aesGcmSivLink} before they are sent to the server, and the key comes from your master password with {argon2Link}. The server and its admin can't open them."}
             </Translate>
         ),
     },
