@@ -4,63 +4,43 @@ sidebar_position: 1
 
 # The main window
 
-An overview of the main window of the application.
+![The main window](../img/vault.png)
 
-The main window consists of 
-- Title
-- Menu
-- Toolbar
-- Search box
-- Items view
+The folders and their entries are on the left, and the selected entry is on the right. The title shows your user name and the server. Folders with the picture of people are [shared](../sharing.md).
 
-![Main window](../img/main_window_1.png)
+## Menus
 
-## Title
+**File** is for getting the latest changes, and for importing and exporting files.
 
-The title displays the currently open file, e.g:
+![The File menu](../img/menu_file.png)
 
-![Main window Title](../img/main_window_title_1.png)
+**Items** is for entries and folders. What you can select depends on the selected entry or folder, and on your permission to it.
 
-## Menu
+![The Items menu](../img/menu_items.png)
 
-The menu contains the items required for saving, opening and editing credential data among miscellaneous functions.
+**Tools** has the settings, your account and your groups.
 
-![File Menu](../img/main_menu_1.png) ![Items Menu](../img/main_menu_2.png) ![Tools Menu](../img/main_menu_3.png)
+![The Tools menu](../img/menu_tools.png)
 
 ## Toolbar
 
-The toolbar contains to most common used items also included in the main [Menu](#menu).
+![The toolbar](../img/toolbar.png)
 
-![Toolbar](../img/toolbar_1.png)
+From left to right: add an entry, edit, delete, add a folder, sharing, get the latest changes, lock the view, and note preferences.
 
-## Search box
+## Search
 
-![Search Box](../img/search_box_1.png)
+Write one or more words in the search box. The app looks for them in all the fields of the entries, also in parts of words. Upper and lower case are the same.
 
-The search box allows you to filter the items by searching the following fields:
-- Name
-- Domain
-- User name
-- Password
-- Tags
-- Notes
+![Searching](../img/search.png)
 
-The search is <u>NOT</u> case-sensitive and the search terms can be separated by a space. The search strings don't need to be complete matches.
+The button next to the box chooses how several words are used:
 
-There are two modes of searching, the **OR** (`/`) and the **AND** (`&`) modes.
+- `/` finds the entries that have **any** of the words.
+- `&` finds the entries that have **all** of them.
 
-The **OR** mode is a match if one of the given search strings is a match.
+The last button clears the search.
 
-The **AND** mode is a match if all of the given search strings match.
+## Lock the view
 
-# Items view
-
-The items view consists of tree list of items in their categories. On the left there is a detailed view of the selected item.
-
-*The tree list*
-
-![Tree List](../img/tree_list_1.png)
-
-*The item detailed view*
-
-![Item Details](../img/item_details_1.png)
+Click the lock in the toolbar when you leave the computer. The app also locks itself after a while, which you can change in the [settings](settings.md). Click the locked view and give your master password to continue.

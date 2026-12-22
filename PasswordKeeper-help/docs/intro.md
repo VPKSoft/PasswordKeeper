@@ -4,28 +4,17 @@ sidebar_position: 1
 
 # About PasswordKeeper
 
-PasswordKeeper is a file-based credential manager with [TOTP](https://en.wikipedia.org/wiki/Time-based_one-time_password) ([Time-based One-Time Password](https://en.wikipedia.org/wiki/Time-based_one-time_password)) support. The files are [AES](https://en.wikipedia.org/wiki/Advanced_Encryption_Standard) encrypted.
+PasswordKeeper keeps your passwords on a server of your own, so they are the same on all of your devices. You can share some of them with others. It also creates [one-time codes](using/one-time-codes.md) for signing in to services that ask for them.
 
-A version that can also keep the passwords on a server and share them is being developed. See [About the server](server/about-the-server.md).
+The passwords are encrypted on your device before they are sent. The server can't open them, and neither can the admin who takes care of it. See [How your passwords are protected](security.md).
 
-## The software
-The UI is on [Ant Design](https://ant.design) components. The UI is quite simple; items divided into categories in a tree list with search, menu and toolbar.
+![The main window](./img/vault.png)
 
-![Main window](./img/main_window_1.png)
+## How to begin
 
-## Installation
+1. **Get a server.** Ask someone who already has one for an invitation, or [set up your own](running-a-server.md).
+2. **[Install the app](getting-started/installation.md)** on your computer.
+3. **[Create your account](getting-started/your-account.md)** with the invitation, and write down your keys.
+4. If you have used PasswordKeeper before, **[move your passwords from the file](getting-started/moving-from-files.md)**.
 
-### Windows
-Download the *PasswordKeeper_X.Y.Z_x64-setup.exe* from the latest [release](https://github.com/VPKSoft/PasswordKeeper/releases), ignore the warnings and install the software.
-If the installation fails you may need to install [webview2](https://developer.microsoft.com/en-us/microsoft-edge/webview2/#download-section).
-
-### Linux
-1. Download the *password-keeper_X.Y.Z_amd64.AppImage* from the latest [release](https://github.com/VPKSoft/PasswordKeeper/releases).
-2. Run `chmod +x password-keeper_X.Y.Z_amd64.AppImage` on the file.
-3. Run the *password-keeper_X.Y.Z_amd64.AppImage* file.
-
-### macOS
-1. Download the *PasswordKeeper_x64.app.tar.gz* from the latest [release](https://github.com/VPKSoft/PasswordKeeper/releases).
-2. Extract the `PasswordKeeper.app` from the file
-3. Run `xattr -c PasswordKeeper.app` on the file.
-4. Run the `PasswordKeeper.app`
+PasswordKeeper is free and open source. The code is on [GitHub](https://github.com/VPKSoft/PasswordKeeper).
