@@ -7,3 +7,5 @@ secrets/
 .tools/
 # The address chosen in the Docker setup
 .env
+# Backups
+*.dump

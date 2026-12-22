@@ -108,6 +108,35 @@ jobs:
           gateway="$(docker network inspect password-keeper_default --format '{{(index .IPAM.Config 0).Gateway}}')"
           grep -qF "\"$gateway\"" details.txt
 
+      # The same commands as in BACKUP.md
+      - name: Back up and restore
+        run: |
+          count() { docker compose exec -T db psql -U postgres -d "$1" -tAc 'SELECT count(*) FROM password_keeper.audit_log'; }
+          sign_in() { curl --silent --cacert root.crt https://localhost/api/auth/login --json '{"userName":"nobody","authKey":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=","deviceName":"test"}' >/dev/null; }
+          before="$(count password_keeper)"
+          docker compose exec -T db pg_dump -U postgres --format=custom --file=/tmp/password-keeper.dump password_keeper
+          docker compose cp db:/tmp/password-keeper.dump password-keeper.dump
+          docker compose exec -T db rm /tmp/password-keeper.dump
+          docker compose exec -T db pg_dump -U postgres --format=custom password_keeper > redirected.dump
+
+          docker compose cp redirected.dump db:/tmp/password-keeper.dump
+          docker compose exec -T db createdb -U postgres password_keeper_check
+          docker compose exec -T db pg_restore -U postgres --exit-on-error --dbname=password_keeper_check /tmp/password-keeper.dump
+          test "$(count password_keeper_check)" = "$before"
+          docker compose exec -T db dropdb -U postgres password_keeper_check
+
+          sign_in
+          test "$(count password_keeper)" -gt "$before"
+          docker compose stop server
+          docker compose cp password-keeper.dump db:/tmp/password-keeper.dump
+          docker compose exec -T db pg_restore -U postgres --clean --if-exists --create --exit-on-error --dbname=postgres /tmp/password-keeper.dump
+          test "$(count password_keeper)" = "$before"
+          ./setup.sh --docker --domain localhost
+          curl --fail --silent --show-error --retry 30 --retry-delay 2 --retry-all-errors http://localhost:8080/health/ready
+          # The server can still save
+          sign_in
+          test "$(count password_keeper)" -gt "$before"
+
       - name: Show the logs
         if: failure()
         run: docker compose logs

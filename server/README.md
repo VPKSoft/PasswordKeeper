@@ -53,6 +53,10 @@ The script creates the database and its users, updates the tables and stores the
 
 For connections from other computers, give a certificate to the server with the [Kestrel settings](https://learn.microsoft.com/aspnet/core/fundamentals/servers/kestrel/endpoints), or put an HTTPS proxy in front of it and set `BehindProxy=true`. With that setting the server trusts the client address it is told, so only the proxy may be able to connect to it. Without encryption, the API answers only to `localhost`.
 
+## Backups
+
+Back up the database every day, and before installing a new version: [Back up and restore the server](BACKUP.md).
+
 ## Old versions and deleted entries
 
 The server keeps the latest 20 earlier versions of each entry, and the contents of a deleted entry for 30 days. Change these with the settings `VaultHistory:Revisions` and `VaultHistory:DeletedDays` in `appsettings.json`, or with the environment variables `VaultHistory__Revisions` and `VaultHistory__DeletedDays`.
