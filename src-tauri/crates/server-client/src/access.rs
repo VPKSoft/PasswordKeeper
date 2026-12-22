@@ -29,8 +29,12 @@ SOFTWARE.
 //! someone they have made a manager signed, counts. A new version of a key starts again from its creator, who must have
 //! been a manager of the version before it.
 //!
-//! What the server can still do is to hide something, and to lie about someone this device hasn't seen before. The first
-//! is noticed only if it would make something older than it was. For the second, the users can compare their fingerprints.
+//! The signatures also tell which public keys each user had, and the shared keys tell who created them. So the server
+//! can't replace someone with itself, even on a device that hasn't seen them before.
+//!
+//! What the server can still do is to hide something, and to lie about someone the user has never shared anything with.
+//! The first is noticed only if it would make something older than it was. For the second, the users can compare their
+//! fingerprints.
 
 use crate::{
     data::{SealedDirectory, SharedKey, Signer},
@@ -39,11 +43,11 @@ use crate::{
 };
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use uuid::Uuid;
 use vault_crypto::{
-    verify_membership, verify_permission, GroupPublicKey, Membership, Permission, PermissionGrant,
-    RecipientId, UserPublicKeys,
+    verify_membership, verify_permission, GroupPublicKey, KeyDigest, Membership, Permission,
+    PermissionGrant, RecipientId, UserPublicKeys,
 };
 
 /// Everything the server tells about the access to the user's shared directories and groups.
@@ -220,8 +224,12 @@ pub(crate) struct TrustedGroup<'a> {
 pub(crate) struct GroupVersion {
     pub(crate) creator: Uuid,
     pub(crate) key: GroupPublicKey,
+    /// Who created this and the earlier versions, and the keys.
+    pub(crate) history: KeyDigest,
     /// The approved members, and whether they are managers.
     pub(crate) members: BTreeMap<Uuid, bool>,
+    /// Those a manager may have approved with other public keys than the server tells.
+    pub(crate) unverified: Vec<Uuid>,
 }
 
 impl TrustedGroup<'_> {
@@ -242,6 +250,10 @@ pub(crate) struct TrustedDirectory<'a> {
 
 pub(crate) struct DirectoryVersion {
     pub(crate) creator: Uuid,
+    /// Who created this and the earlier versions of the key.
+    pub(crate) history: KeyDigest,
+    /// Those who may have been given access with other public keys than the server tells.
+    pub(crate) unverified: Vec<RecipientId>,
     /// The accepted permissions. The same recipient can have several, and the highest of them counts.
     pub(crate) grants: Vec<(RecipientId, Permission)>,
     /// What each user can do, also through the groups.
@@ -249,9 +261,12 @@ pub(crate) struct DirectoryVersion {
 }
 
 impl TrustedDirectory<'_> {
+    pub(crate) fn version(&self, version: u32) -> Option<&DirectoryVersion> {
+        self.versions.get(index(version)?)
+    }
+
     pub(crate) fn permission(&self, user_id: Uuid, version: u32) -> Option<Permission> {
-        let version = self.versions.get(index(version)?)?;
-        version.rights.get(&user_id).copied()
+        self.version(version)?.rights.get(&user_id).copied()
     }
 
     pub(crate) fn can(&self, user_id: Uuid, version: u32, needed: Permission) -> bool {
@@ -349,7 +364,39 @@ impl<'a> Trust<'a> {
             let checked = trust.check_directory(directory, pins.directories.get(&directory.id));
             trust.directories.insert(directory.id, checked);
         }
+        trust.drop_unverified();
         trust
+    }
+
+    /// Stops trusting those whose public keys aren't the ones that something was signed for. Someone may have replaced
+    /// them, so nothing may be given to them even if the user asks for it.
+    fn drop_unverified(&mut self) {
+        let mut users = BTreeSet::new();
+        let mut groups = BTreeSet::new();
+        for version in self.groups.values().flatten().flat_map(|g| &g.versions) {
+            users.extend(&version.unverified);
+        }
+        for version in self
+            .directories
+            .values()
+            .flatten()
+            .flat_map(|d| &d.versions)
+        {
+            for recipient in &version.unverified {
+                match recipient {
+                    RecipientId::User(id) => users.insert(*id),
+                    RecipientId::Group(id) | RecipientId::GroupKey(id, _) => groups.insert(*id),
+                };
+            }
+        }
+        for id in users {
+            if id != self.user_id {
+                self.users.insert(id, None);
+            }
+        }
+        for id in groups {
+            self.groups.insert(id, None);
+        }
     }
 
     pub(crate) fn user(&self, id: Uuid) -> Option<&TrustedUser<'a>> {
@@ -418,10 +465,15 @@ impl<'a> Trust<'a> {
                 &key.signature.0,
             )
             .ok()?;
+            let previous = versions.last().map(|earlier| &earlier.history);
+            let history = KeyDigest::of_group(previous, &public, creator);
+            let (members, unverified) = self.check_members(info, version, creator_id);
             versions.push(GroupVersion {
                 creator: creator_id,
                 key: public,
-                members: self.check_members(info, version, creator_id),
+                history,
+                members,
+                unverified,
             });
         }
         let creators: Vec<_> = versions.iter().map(|version| version.creator).collect();
@@ -434,8 +486,9 @@ impl<'a> Trust<'a> {
         info: &GroupAccess,
         version: u32,
         creator: Uuid,
-    ) -> BTreeMap<Uuid, bool> {
+    ) -> (BTreeMap<Uuid, bool>, Vec<Uuid>) {
         let mut members = BTreeMap::from([(creator, true)]);
+        let mut unverified = Vec::new();
         let mut left: Vec<_> = info
             .memberships
             .iter()
@@ -448,22 +501,28 @@ impl<'a> Trust<'a> {
                 if members.get(&signed.signed_by.user_id) != Some(&true) {
                     return true;
                 }
-                let membership = Membership {
-                    group_id: info.id,
-                    group_key_version: version,
-                    user_id: signed.user_id,
-                    is_manager: signed.is_manager,
-                };
-                let is_valid = self.signer(&signed.signed_by).is_some_and(|signer| {
+                let is_valid = |signer: &UserPublicKeys, keys: &UserPublicKeys| {
+                    let membership = Membership {
+                        group_id: info.id,
+                        group_key_version: version,
+                        user_id: signed.user_id,
+                        user_keys: keys.digest(),
+                        is_manager: signed.is_manager,
+                    };
                     verify_membership(&membership, signer, &signed.signature.0).is_ok()
-                });
-                if is_valid {
+                };
+                let signer = self.signer(&signed.signed_by);
+                if signer.is_some_and(|signer| {
+                    self.has_keys(signed.user_id, |keys| is_valid(signer, keys))
+                }) {
                     *members.entry(signed.user_id).or_default() |= signed.is_manager;
+                } else {
+                    unverified.push(signed.user_id);
                 }
                 false
             });
             if left.len() == count {
-                return members;
+                return (members, unverified);
             }
         }
     }
@@ -475,14 +534,17 @@ impl<'a> Trust<'a> {
     ) -> Option<TrustedDirectory<'a>> {
         let mut versions: Vec<DirectoryVersion> = Vec::with_capacity(info.key_versions.len());
         for (version, key) in (1u32..).zip(&info.key_versions) {
-            let creator = self.signer(&key.created_by)?.user_id();
+            let creator_keys = self.signer(&key.created_by)?;
+            let creator = creator_keys.user_id();
             let was_manager = versions
                 .last()
                 .is_none_or(|earlier| earlier.rights.get(&creator) == Some(&Permission::Manage));
             if key.key_version != version || !was_manager {
                 return None;
             }
-            versions.push(self.check_permissions(info, version, creator));
+            let previous = versions.last().map(|earlier| &earlier.history);
+            let history = KeyDigest::of_directory(previous, info.id, version, creator_keys);
+            versions.push(self.check_permissions(info, version, creator, history));
         }
         let creators: Vec<_> = versions.iter().map(|version| version.creator).collect();
         (!versions.is_empty() && continues(&creators, pinned))
@@ -494,9 +556,12 @@ impl<'a> Trust<'a> {
         info: &DirectoryAccess,
         version: u32,
         creator: Uuid,
+        history: KeyDigest,
     ) -> DirectoryVersion {
         let mut checked = DirectoryVersion {
             creator,
+            history,
+            unverified: Vec::new(),
             grants: Vec::new(),
             rights: HashMap::from([(creator, Permission::Manage)]),
         };
@@ -511,7 +576,12 @@ impl<'a> Trust<'a> {
                 if checked.rights.get(&signed.signed_by.user_id) != Some(&Permission::Manage) {
                     return true;
                 }
-                if let Some((recipient, permission)) = self.check_permission(info.id, signed) {
+                let Some((recipient, permission)) = parse_signed(signed) else {
+                    return false;
+                };
+                if !self.is_signed(info.id, signed, recipient, permission) {
+                    checked.unverified.push(recipient);
+                } else {
                     checked.grants.push((recipient, permission));
                     for user_id in self.members(recipient) {
                         let right = checked.rights.entry(user_id).or_insert(permission);
@@ -526,25 +596,41 @@ impl<'a> Trust<'a> {
         }
     }
 
-    fn check_permission(
+    /// Tells if a permission was signed for the public keys the recipient has according to the server.
+    fn is_signed(
         &self,
         directory_id: Uuid,
         signed: &SignedPermission,
-    ) -> Option<(RecipientId, Permission)> {
-        let recipient = match (signed.user_id, signed.group_id, signed.group_key_version) {
-            (Some(id), None, None) => RecipientId::User(id),
-            (None, Some(id), Some(version)) => RecipientId::GroupKey(id, version),
-            _ => return None,
+        recipient: RecipientId,
+        permission: Permission,
+    ) -> bool {
+        let Some(signer) = self.signer(&signed.signed_by) else {
+            return false;
         };
-        let permission = parse_permission(&signed.permission)?;
-        let grant = PermissionGrant {
-            directory_id,
-            directory_key_version: signed.key_version,
-            recipient,
-            permission,
+        let is_for = |recipient_keys| {
+            let grant = PermissionGrant {
+                directory_id,
+                directory_key_version: signed.key_version,
+                recipient,
+                recipient_keys,
+                permission,
+            };
+            verify_permission(&grant, signer, &signed.signature.0).is_ok()
         };
-        verify_permission(&grant, self.signer(&signed.signed_by)?, &signed.signature.0).ok()?;
-        Some((recipient, permission))
+        match recipient {
+            RecipientId::User(id) => self.has_keys(id, |keys| is_for(keys.digest())),
+            RecipientId::GroupKey(id, version) => self
+                .group(id)
+                .and_then(|group| group.version(version))
+                .is_some_and(|version| is_for(version.history)),
+            RecipientId::Group(_) => false,
+        }
+    }
+
+    /// Tells if any version of the user's keys is right.
+    fn has_keys(&self, user_id: Uuid, is_right: impl Fn(&UserPublicKeys) -> bool) -> bool {
+        self.user(user_id)
+            .is_some_and(|user| user.keys.iter().any(is_right))
     }
 
     fn members(&self, recipient: RecipientId) -> Vec<Uuid> {
@@ -559,6 +645,15 @@ impl<'a> Trust<'a> {
             RecipientId::Group(_) => Vec::new(),
         }
     }
+}
+
+fn parse_signed(signed: &SignedPermission) -> Option<(RecipientId, Permission)> {
+    let recipient = match (signed.user_id, signed.group_id, signed.group_key_version) {
+        (Some(id), None, None) => RecipientId::User(id),
+        (None, Some(id), Some(version)) => RecipientId::GroupKey(id, version),
+        _ => return None,
+    };
+    Some((recipient, parse_permission(&signed.permission)?))
 }
 
 /// Tells if there are only new versions after those this device has already seen.

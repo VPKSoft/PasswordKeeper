@@ -37,7 +37,8 @@ The library proves who signed something, not whether they were allowed to. The a
 - the signer has the needed permission in the directory or group. Permissions (`sign_permission`) and memberships (`sign_membership`) are signed too, so this must be followed back to the creator of the directory or group
 - a permission for a group is given with `RecipientId::GroupKey`, which tells whose changes to accept. `RecipientId::Group` doesn't tell who the members were
 - the revision isn't older than the latest one seen (`ensure_not_older`)
-- the public keys of a user are the same as before, and otherwise warn. Users can compare fingerprints.
+- the public keys of a user are the same as before, and otherwise warn. Users can compare fingerprints
+- a key is shared only to the public keys that a permission or a membership was signed for (`recipient_keys`, `user_keys`), so that the server can't replace them.
 
 ## Formats
 
@@ -53,6 +54,8 @@ All numbers are big-endian. The first byte of encrypted data is the format versi
 **Symmetric encryption:** HKDF-SHA-512 derives 76 bytes from the key, the salt and the context: an AES-256-GCM-SIV key (32), a nonce (12) and a commitment (32). The commitment is compared before decrypting.
 
 **Shared keys:** HPKE base mode with X-Wing, HKDF-SHA-512 and AES-256-GCM. The context is the HPKE `info`, and the result is signed with Ed25519.
+
+**Key history:** a shared key is also signed with the SHA-512 digest of who created each version of it, with their public keys (`KeyDigest`). The recipient calculates it from what the server tells, and can't open the key if the server names another creator. A personal directory has no history.
 
 **Password:** Argon2id gives 32 bytes, and the account key is added after them. HKDF-SHA-512 derives the sign-in key and the wrapping key from the result.
 

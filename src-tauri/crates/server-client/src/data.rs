@@ -44,8 +44,8 @@ use uuid::Uuid;
 use vault_crypto::{
     open_directory_key, open_directory_properties, open_entry, open_group_key, open_settings,
     seal_directory_properties, seal_entry, share_directory_key, sign_permission, DirectoryKey,
-    GroupKeyPair, KeyShare, Permission, PermissionGrant, PrivateRecipient, PublicRecipient,
-    RecipientId, UserPublicKeys,
+    GroupKeyPair, KeyDigest, KeyShare, Permission, PermissionGrant, PrivateRecipient,
+    PublicRecipient, RecipientId, UserPublicKeys,
 };
 
 /// The largest entry the server accepts: 1 MiB after padding, and what the encryption adds.
@@ -237,8 +237,32 @@ pub(crate) struct SyncedData {
     pub(crate) pins: Pins,
     /// The version of the key each shared directory had when everything was last received. All entries saved with an
     /// earlier key were already there, so nobody can add new ones with a key they should no longer use.
+    /// Kept also for the directories that have disappeared, as the server could hide one and then show it again.
     #[serde(default)]
     settled: BTreeMap<Uuid, u32>,
+    /// What is remembered of the entries of the directories that have disappeared.
+    #[serde(default)]
+    hidden: BTreeMap<Uuid, SeenEntry>,
+}
+
+/// Enough of an entry to tell if a later one is the same or older.
+#[derive(Clone, Serialize, Deserialize)]
+struct SeenEntry {
+    directory_id: Uuid,
+    revision: u64,
+    signature: Bytes,
+    is_deleted: bool,
+}
+
+impl SeenEntry {
+    fn new(entry: &SealedEntry) -> Self {
+        Self {
+            directory_id: entry.directory_id,
+            revision: entry.revision,
+            signature: entry.signature.clone(),
+            is_deleted: entry.deleted_at.is_some(),
+        }
+    }
 }
 
 impl SyncedData {
@@ -273,10 +297,14 @@ impl SyncedData {
             if !directories.contains_key(&entry.directory_id) {
                 return Err(malformed());
             }
-            let is_known = self
-                .entries
-                .get(&entry.id)
-                .is_some_and(|known| known.revision == entry.revision);
+            let known = match self.entries.get(&entry.id) {
+                Some(known) => Some(SeenEntry::new(known)),
+                None => self.hidden.get(&entry.id).cloned(),
+            };
+            // The revision alone isn't enough, as someone who has been removed could sign another entry with it
+            let is_known = known.as_ref().is_some_and(|known| {
+                known.revision == entry.revision && known.signature == entry.signature
+            });
             let has_old_key = self
                 .settled
                 .get(&entry.directory_id)
@@ -284,15 +312,16 @@ impl SyncedData {
             if has_old_key && !is_known && entry.content.is_some() {
                 return Err(older());
             }
-            if let Some(known) = self.entries.get(&entry.id) {
+            if let Some(known) = known {
                 if entry.directory_id != known.directory_id {
                     return Err(malformed());
                 }
                 // Restoring a deleted entry makes a new revision
                 let is_brought_back = entry.revision == known.revision
-                    && known.deleted_at.is_some()
+                    && known.is_deleted
                     && entry.deleted_at.is_none();
-                if entry.revision < known.revision || is_brought_back {
+                let is_replaced = entry.revision == known.revision && !is_known;
+                if entry.revision < known.revision || is_brought_back || is_replaced {
                     return Err(older());
                 }
             }
@@ -319,15 +348,18 @@ impl SyncedData {
         self.directories = directories;
         let changed = &mut self.changed;
         let known_directories = &self.directories;
+        let hidden = &mut self.hidden;
         self.entries.retain(|id, entry| {
             let is_kept = known_directories.contains_key(&entry.directory_id);
             if !is_kept {
                 changed.insert(*id);
+                hidden.insert(*id, SeenEntry::new(entry));
             }
             is_kept
         });
         for entry in result.entries {
             changed.insert(entry.id);
+            self.hidden.remove(&entry.id);
             self.entries.insert(entry.id, entry);
         }
         if let Some(access) = result.access {
@@ -373,10 +405,14 @@ impl SyncedData {
         let mut pins = mem::take(&mut self.pins);
         Trust::new(vault, &pins, &self.access, None).add_to(&mut pins);
         self.pins = pins;
-        self.settled = self
+        let latest: Vec<_> = self
             .shared_directories()
             .map(|directory| (directory.id, directory.key_version))
             .collect();
+        for (id, version) in latest {
+            let settled = self.settled.entry(id).or_default();
+            *settled = version.max(*settled);
+        }
     }
 
     pub(crate) fn shared_directories(&self) -> impl Iterator<Item = &SealedDirectory> {
@@ -527,12 +563,18 @@ impl SyncedData {
     ) -> Result<NewDirectory> {
         let me = vault.latest_pair()?;
         let key = DirectoryKey::generate(Uuid::now_v7())?;
-        let share = share_directory_key(&key, PublicRecipient::User(me.public_keys()), me)?;
+        let share = {
+            let history = is_shared
+                .then(|| KeyDigest::of_directory(None, key.directory_id(), 1, me.public_keys()));
+            let recipient = PublicRecipient::User(me.public_keys());
+            share_directory_key(&key, recipient, me, history.as_ref())?
+        };
         let sealed = seal_directory_properties(&key, 1, properties.as_bytes(), me)?;
         let permission = PermissionGrant {
             directory_id: key.directory_id(),
             directory_key_version: 1,
             recipient: RecipientId::User(me.public_keys().user_id()),
+            recipient_keys: me.public_keys().digest(),
             permission: Permission::Manage,
         };
         Ok(NewDirectory {
@@ -803,6 +845,7 @@ impl<'a> Opener<'a> {
             self.trust
                 .signer(&shared.signed_by)
                 .ok_or_else(not_allowed)?,
+            &trusted.history,
         )?)
     }
 
@@ -825,6 +868,13 @@ impl<'a> Opener<'a> {
         shared: &SharedKey,
     ) -> Result<DirectoryKey> {
         let signer = self.sharer(directory, shared)?;
+        let history = if directory.is_personal {
+            None
+        } else {
+            let trusted = self.trust.directory(directory).ok_or_else(not_allowed)?;
+            let version = trusted.version(shared.version).ok_or_else(not_allowed)?;
+            Some(version.history)
+        };
         let vault = self.vault;
         let recipient = match shared.group_id {
             Some(id) => PrivateRecipient::Group(self.group_pair(id, shared.recipient_key_version)?),
@@ -836,6 +886,7 @@ impl<'a> Opener<'a> {
             shared.version,
             recipient,
             &signer,
+            history.as_ref(),
         )?)
     }
 

@@ -30,6 +30,7 @@ import { styled } from "styled-components";
 import type { Locales } from "../../I18n";
 import { useAntdTheme } from "../../context/AntdThemeContext";
 import { useFontFamily } from "../../hooks/UseFontFamily";
+import { cleanNoteHtml } from "../../misc/NoteHtml";
 import type { CommonProps } from "../Types";
 
 /**
@@ -104,6 +105,9 @@ const HtmlEditor = ({
         return result;
     }, [fontsObject, height, locale, antdTheme]);
 
+    // Someone else may have written the note
+    const safeValue = React.useMemo(() => cleanNoteHtml(value ?? ""), [value]);
+
     const onChangeCallback = (value: string) => {
         onChange(value);
     };
@@ -111,7 +115,7 @@ const HtmlEditor = ({
     return (
         <div className={classNames(HtmlEditor.name, className)}>
             <JoditEditor
-                value={value ?? ""}
+                value={safeValue}
                 config={joditConfig}
                 // For some reason the useCallBack function doesn't work in this case, need to use function that is regenerated on each render.
                 // eslint-disable-next-line react/jsx-no-bind
@@ -147,6 +151,9 @@ const HtmlEditorStyled = styled(HtmlEditor)`
     height: 100%;
     .jodit-react-container {
         overflow: auto;
+    }
+    .jodit-wysiwyg {
+        contain: paint;
     }
     .jodit-editor__resize {
         display: none;

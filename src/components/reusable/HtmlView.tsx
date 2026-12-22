@@ -23,11 +23,11 @@ SOFTWARE.
 */
 
 import classNames from "classnames";
-import DOMPurify from "dompurify";
-import parse from "html-react-parser";
 import * as React from "react";
+
 import { styled } from "styled-components";
 import type { CommonProps } from "../Types";
+import { NoteView } from "./NoteView";
 
 /**
  * The props for the {@link HtmlView} component.
@@ -45,22 +45,7 @@ type HtmlViewProps = {
 const HtmlView = ({
     className, //
     html,
-}: HtmlViewProps) => {
-    const htmlReact = React.useMemo(() => {
-        if (html) {
-            const result = DOMPurify.sanitize(html);
-            return parse(result);
-        }
-    }, [html]);
-
-    return (
-        <div //
-            className={classNames(HtmlView.name, className)}
-        >
-            {htmlReact}
-        </div>
-    );
-};
+}: HtmlViewProps) => <NoteView className={classNames(HtmlView.name, className)} html={html} />;
 
 const HtmlViewStyled = styled(HtmlView)`
     width: 100%;

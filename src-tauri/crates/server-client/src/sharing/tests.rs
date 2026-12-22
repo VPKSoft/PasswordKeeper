@@ -27,10 +27,10 @@ SOFTWARE.
 use super::*;
 use crate::{
     access::{
-        DirectoryAccess, GroupAccess, GroupKeyInfo, GroupMemberInfo, HeldKey, KeyCreator,
-        PublicKeys, PublicUser, SignedMembership, SignedPermission,
+        AccessState, DirectoryAccess, GroupAccess, GroupKeyInfo, GroupMemberInfo, HeldKey,
+        KeyCreator, PublicKeys, PublicUser, SignedMembership, SignedPermission,
     },
-    data::{NewDirectory, SealedEntry, SharedKey, Signer, SyncResult},
+    data::{NewDirectory, Opener, SealedEntry, SharedKey, Signer, SyncResult},
     models::{EntryChanges, EntryToSave},
 };
 
@@ -593,6 +593,22 @@ impl World {
     }
 }
 
+impl GroupState {
+    /// The history of the first version, if the given user created it.
+    fn history(&self, creator: &App) -> KeyDigest {
+        let creator = creator.vault.latest_pair().unwrap().public_keys();
+        let key = &self.info.keys[0];
+        let (id, public) = (self.info.id, &key.kem_public_key.0);
+        let public =
+            vault_crypto::GroupPublicKey::verify(id, 1, public, creator, &key.signature.0).unwrap();
+        KeyDigest::of_group(None, &public, creator)
+    }
+}
+
+fn digest(app: &App) -> KeyDigest {
+    app.vault.latest_pair().unwrap().public_keys().digest()
+}
+
 fn member(user_id: Uuid, is_manager: bool) -> GroupMemberInfo {
     GroupMemberInfo {
         user_id,
@@ -877,10 +893,15 @@ fn access_made_up_by_the_server_is_not_accepted() {
     let group_id = world.create_group(&mut mallory.on_new_device());
     // Mallory makes a permission and a membership, and saves an entry
     let sign = |key_version, recipient, permission| {
+        let recipient_keys = match recipient {
+            RecipientId::User(_) => digest(&mallory),
+            _ => world.groups[0].history(&mallory),
+        };
         let grant = PermissionGrant {
             directory_id: id,
             directory_key_version: key_version,
             recipient,
+            recipient_keys,
             permission,
         };
         Bytes(sign_permission(&grant, mallory.vault.latest_pair().unwrap()).to_vec())
@@ -971,11 +992,13 @@ fn own_directory_shown_as_shared_by_someone_else_is_not_given_away() {
     // Mallory signs everything needed to look like the creator, who has given Alice the permission to manage
     let mut answer = world.answer(alice.id());
     answer.directories[0].is_personal = false;
-    let signed = |user_id| {
+    let signed = |app: &App| {
+        let user_id = app.id();
         let grant = PermissionGrant {
             directory_id: id,
             directory_key_version: 1,
             recipient: RecipientId::User(user_id),
+            recipient_keys: digest(app),
             permission: Permission::Manage,
         };
         SignedPermission {
@@ -1003,7 +1026,7 @@ fn own_directory_shown_as_shared_by_someone_else_is_not_given_away() {
                 key_version: 1,
                 created_by: mallory.signer(),
             }],
-            permissions: vec![signed(mallory.id()), signed(alice.id())],
+            permissions: vec![signed(&mallory), signed(&alice)],
             held_keys: Vec::new(),
         });
     let mut alice = alice.on_new_device();
@@ -1170,6 +1193,7 @@ fn membership_signed_by_an_outsider_is_not_accepted() {
             group_id,
             group_key_version: 1,
             user_id: mallory.id(),
+            user_keys: digest(&mallory),
             is_manager: true,
         };
         let pair = signer.vault.latest_pair().unwrap();
@@ -1246,4 +1270,345 @@ fn removed_manager_can_not_replace_what_happened_after_that() {
         deleted: Vec::new(),
     };
     assert!(alice.data.seal_changes(&alice.vault, &changes).is_err());
+}
+
+/// Replaces the public keys of a user with those of the server. Returns the right ones.
+fn replace_keys(world: &mut World, victim: &App) -> Vec<PublicKeys> {
+    let fake = Vault::create(victim.id()).unwrap();
+    let keys = fake.latest_pair().unwrap().public_keys();
+    let keys = vec![PublicKeys {
+        version: 1,
+        kem_public_key: Bytes(keys.kem_public_key().to_vec()),
+        signing_public_key: Bytes(keys.signing_public_key().to_vec()),
+        signature: Bytes(keys.signature().to_vec()),
+    }];
+    std::mem::replace(&mut world.user(victim).keys, keys)
+}
+
+#[test]
+fn replaced_keys_of_a_user_get_no_directory_key() {
+    let (mut world, alice, mut bob, id) = setup();
+    let right = replace_keys(&mut world, &bob);
+    // It looks like Bob hasn't got the key yet
+    world.directory(id).keys.retain(|(who, _)| *who != bob.id());
+
+    let mut alice = alice.on_new_device();
+    let access = [
+        (user(&alice), Permission::Manage),
+        (user(&bob), Permission::Write),
+    ];
+    for needs_new_key in [false, true] {
+        world.directory(id).access.needs_new_key = needs_new_key;
+        assert_eq!(alice.keep_up(&mut world), 0);
+        // Asking for it doesn't help, and the user sees that something is wrong
+        assert_code(alice.change(&world, id, &access), codes::KEY_CHANGED);
+        let recipients = world.recipients();
+        let targets = alice.data.share_targets(&alice.vault, &recipients);
+        let shown = targets
+            .users
+            .iter()
+            .find(|user| user.id == bob.id().to_string());
+        assert!(shown.unwrap().fingerprint.is_none());
+        alice.data.pin_recipients(&alice.vault, &recipients);
+    }
+
+    // The wrong keys weren't remembered, so everything works again with the right ones
+    world.user(&bob).keys = right;
+    world.directory(id).access.needs_new_key = false;
+    assert_eq!(alice.keep_up(&mut world), 1);
+    bob.sync(&world);
+    assert_eq!(bob.texts(), some(&BOTH));
+
+    // Removing them is possible, and makes a new key
+    replace_keys(&mut world, &bob);
+    let mut alice = alice.on_new_device();
+    alice.sync(&world);
+    alice.give(&mut world, id, &access[..1]);
+    assert_eq!(world.directory(id).sealed.key_version, 2);
+    let state = world.directory(id);
+    assert!(state.keys.iter().all(|(who, _)| *who == alice.id()));
+}
+
+#[test]
+fn replaced_keys_of_a_member_get_no_group_key() {
+    let mut world = World::default();
+    let mut alice = world.add_user("alice");
+    let bob = world.add_user("bob");
+    let group_id = world.create_group(&mut alice);
+    let members = [(alice.id(), true), (bob.id(), false)];
+    alice.set_members(&mut world, group_id, &members);
+
+    let right = replace_keys(&mut world, &bob);
+    let state = world.group(group_id);
+    state.keys.retain(|(who, _)| *who != bob.id());
+    state.info.keys[0].held_by.retain(|who| *who != bob.id());
+    let mut alice = alice.on_new_device();
+    for needs_new_key in [false, true] {
+        world.group(group_id).info.needs_new_key = needs_new_key;
+        assert_eq!(alice.keep_up(&mut world), 0);
+        assert_code(
+            alice.change_group(&world, group_id, &members),
+            codes::KEY_CHANGED,
+        );
+    }
+    world.user(&bob).keys = right;
+    world.group(group_id).info.needs_new_key = false;
+    assert_eq!(alice.keep_up(&mut world), 1);
+}
+
+#[test]
+fn replaced_group_gets_no_directory_key() {
+    let mut world = World::default();
+    let mut alice = world.add_user("alice");
+    let mut mallory = world.add_user("mallory");
+    let group_id = world.create_group(&mut alice);
+    let id = world.create(&mut alice, true);
+    let access = [
+        (user(&alice), Permission::Manage),
+        (Recipient::Group(group_id), Permission::Read),
+    ];
+    alice.give(&mut world, id, &access);
+
+    // Another group with the same ID, made by Mallory
+    let mut other = World {
+        users: world.users.clone(),
+        ..World::default()
+    };
+    let other_id = other.create_group(&mut mallory);
+    let pair = GroupKeyPair::generate(group_id).unwrap();
+    let mallory_pair = mallory.vault.latest_pair().unwrap();
+    let public = pair.public_key(mallory_pair).unwrap();
+    let mut info = other.group(other_id).info.clone();
+    info.id = group_id;
+    info.memberships.clear();
+    info.access_revision = 100;
+    info.keys[0].kem_public_key = Bytes(public.kem_public_key().to_vec());
+    info.keys[0].signature = Bytes(public.signature().to_vec());
+    world.group(group_id).info = info;
+    world.directory(id).keys.retain(|(who, _)| *who != group_id);
+
+    let mut alice = alice.on_new_device();
+    assert_eq!(alice.keep_up(&mut world), 0);
+    assert_code(alice.change(&world, id, &access), codes::ACCESS_NOT_TRUSTED);
+}
+
+#[test]
+fn someone_shown_as_the_creator_of_a_directory_gets_no_key() {
+    let (mut world, mut alice, mut bob, id) = setup();
+    let mallory = world.add_user("mallory");
+    let both = [
+        (user(&alice), Permission::Manage),
+        (user(&bob), Permission::Manage),
+    ];
+    alice.give(&mut world, id, &both);
+    bob.sync(&world);
+
+    // Bob got his key from Alice, but the server says that Mallory created the directory and let them in
+    let access = &mut world.directory(id).access;
+    access.key_versions[0].created_by = mallory.signer();
+    access.permissions = [&mallory, &alice, &bob]
+        .into_iter()
+        .map(|app| {
+            let grant = PermissionGrant {
+                directory_id: id,
+                directory_key_version: 1,
+                recipient: RecipientId::User(app.id()),
+                recipient_keys: digest(app),
+                permission: Permission::Manage,
+            };
+            let signature = sign_permission(&grant, mallory.vault.latest_pair().unwrap());
+            SignedPermission {
+                key_version: 1,
+                user_id: Some(app.id()),
+                group_id: None,
+                group_key_version: None,
+                permission: "manage".to_owned(),
+                signature: Bytes(signature.to_vec()),
+                signed_by: mallory.signer(),
+            }
+        })
+        .collect();
+    let mut bob = bob.on_new_device();
+    assert_eq!(bob.keep_up(&mut world), 0);
+    assert_eq!(bob.texts(), [None, None]);
+}
+
+#[test]
+fn removed_manager_shown_as_the_creator_of_the_next_key_does_not_get_it() {
+    let (mut world, mut alice, bob, id) = setup();
+    let mut carol = world.add_user("carol");
+    let everyone = [
+        (user(&alice), Permission::Manage),
+        (user(&carol), Permission::Manage),
+        (user(&bob), Permission::Manage),
+    ];
+    alice.give(&mut world, id, &everyone);
+    carol.sync(&world);
+    carol.give(&mut world, id, &everyone[..2]);
+    carol.keep_up(&mut world);
+
+    // Carol removed Bob, but the server says that Bob made the second key
+    let access = &mut world.directory(id).access;
+    access.key_versions[1].created_by = bob.signer();
+    access.permissions.retain(|old| old.key_version == 1);
+    for app in [&alice, &carol, &bob] {
+        let grant = PermissionGrant {
+            directory_id: id,
+            directory_key_version: 2,
+            recipient: RecipientId::User(app.id()),
+            recipient_keys: digest(app),
+            permission: Permission::Manage,
+        };
+        let signature = sign_permission(&grant, bob.vault.latest_pair().unwrap());
+        access.permissions.push(SignedPermission {
+            key_version: 2,
+            user_id: Some(app.id()),
+            group_id: None,
+            group_key_version: None,
+            permission: "manage".to_owned(),
+            signature: Bytes(signature.to_vec()),
+            signed_by: bob.signer(),
+        });
+    }
+    // Also not the first key, if only that seems to be missing
+    let state = world.directory(id);
+    let second = state.keys.iter().find(|(_, key)| key.version == 2);
+    let second = second.unwrap().1.clone();
+    state
+        .keys
+        .retain(|(who, key)| *who == alice.id() || key.version == 2);
+    state.keys.push((carol.id(), second.clone()));
+    state.keys.push((bob.id(), second));
+    let mut alice = alice.on_new_device();
+    assert_eq!(alice.keep_up(&mut world), 0);
+}
+
+#[test]
+fn someone_shown_as_the_creator_of_a_group_gets_no_key() {
+    let mut world = World::default();
+    let mut alice = world.add_user("alice");
+    let mut bob = world.add_user("bob");
+    let mallory = world.add_user("mallory");
+    let group_id = world.create_group(&mut alice);
+    alice.set_members(
+        &mut world,
+        group_id,
+        &[(alice.id(), true), (bob.id(), true)],
+    );
+    bob.sync(&world);
+
+    // The same key, but signed by Mallory
+    let mallory_pair = mallory.vault.latest_pair().unwrap();
+    let public = Opener::new(&bob.vault, &bob.data)
+        .group_pair(group_id, 1)
+        .unwrap()
+        .public_key(mallory_pair)
+        .unwrap();
+    let info = &mut world.group(group_id).info;
+    info.keys[0].signature = Bytes(public.signature().to_vec());
+    info.keys[0].created_by = mallory.signer();
+    info.members.push(member(mallory.id(), true));
+    info.memberships = [&mallory, &alice, &bob]
+        .into_iter()
+        .map(|app| {
+            let membership = Membership {
+                group_id,
+                group_key_version: 1,
+                user_id: app.id(),
+                user_keys: digest(app),
+                is_manager: true,
+            };
+            SignedMembership {
+                key_version: 1,
+                user_id: app.id(),
+                is_manager: true,
+                signature: Bytes(sign_membership(&membership, mallory_pair).to_vec()),
+                signed_by: mallory.signer(),
+            }
+        })
+        .collect();
+    let mut bob = bob.on_new_device();
+    assert_eq!(bob.keep_up(&mut world), 0);
+}
+
+/// Bob, who has been removed, replaces Alice's entry using the old key, with the help of the server.
+fn replace_entry(is_hidden_first: bool, skipped: u64) -> Result<()> {
+    let (mut world, mut alice, bob, id) = setup();
+    let target = world
+        .entries
+        .iter()
+        .find(|entry| entry.signed_by.user_id == alice.id())
+        .unwrap()
+        .clone();
+    let changes = EntryChanges {
+        saved: vec![EntryToSave {
+            id: Some(target.id.to_string()),
+            directory_id: id.to_string(),
+            revision: target.revision + skipped,
+            content: "replaced".to_owned(),
+        }],
+        deleted: Vec::new(),
+    };
+    let mut requests = bob.data.seal_changes(&bob.vault, &changes).unwrap();
+    let late = requests.remove(0).saved.remove(0);
+    alice.give(&mut world, id, &[(user(&alice), Permission::Manage)]);
+    alice.keep_up(&mut world);
+
+    if is_hidden_first {
+        let nothing = world.answer_with(alice.id(), |_| false, |_, _| false);
+        alice.receive(nothing).unwrap();
+        assert!(alice.texts().is_empty());
+        // An honest server can show it again
+        let mut other = App {
+            vault: alice.on_new_device().vault,
+            data: std::mem::take(&mut alice.data),
+        };
+        other.sync(&world);
+        assert_eq!(other.texts(), some(&BOTH));
+        let nothing = world.answer_with(alice.id(), |_| false, |_, _| false);
+        other.receive(nothing).unwrap();
+        alice = other;
+    }
+    world.add_entry(SealedEntry {
+        revision: late.revision,
+        key_version: late.key_version,
+        wrapped_key: Some(late.wrapped_key),
+        content: Some(late.content),
+        signature: late.signature,
+        signed_by: bob.signer(),
+        ..target
+    });
+    alice.receive(world.answer(alice.id()))
+}
+
+#[test]
+fn removed_writer_can_not_replace_an_entry() {
+    for is_hidden_first in [false, true] {
+        for skipped in 0..3 {
+            let result = replace_entry(is_hidden_first, skipped);
+            assert_code(result, codes::OLDER_DATA);
+        }
+    }
+}
+
+#[test]
+fn hidden_entry_can_not_come_back_as_an_older_one() {
+    let (mut world, mut alice, _, id) = setup();
+    let old = world.entries[0].clone();
+    let changes = EntryChanges {
+        saved: vec![EntryToSave {
+            id: Some(old.id.to_string()),
+            directory_id: id.to_string(),
+            revision: old.revision,
+            content: "new".to_owned(),
+        }],
+        deleted: Vec::new(),
+    };
+    let requests = alice.data.seal_changes(&alice.vault, &changes).unwrap();
+    world.save(&alice, requests);
+    alice.sync(&world);
+    let nothing = world.answer_with(alice.id(), |_| false, |_, _| false);
+    alice.receive(nothing).unwrap();
+    world.add_entry(old);
+    assert_code(alice.receive(world.answer(alice.id())), codes::OLDER_DATA);
 }

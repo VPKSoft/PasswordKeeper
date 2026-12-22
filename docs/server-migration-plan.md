@@ -1,6 +1,6 @@
 # Server migration plan
 
-Status: **phases 1–5 are implemented**: the encryption library in [`src-tauri/crates/vault-crypto`](../src-tauri/crates/vault-crypto/README.md), and the database and server base in [`server`](../server/README.md). The app signs in to a server in **Tools > Server account**, through [`src-tauri/crates/server-client`](../src-tauri/crates/server-client/src/lib.rs). It then shows the user's own passwords from the server instead of a file, and can import and export `.pkd` files. Without a server the app works with files as before. Folders can be shared with users and groups. Phase 6, the release, has started: the [backup and restore guide](../server/BACKUP.md) and the help pages are written. The choices still open are in [Decisions to confirm](#decisions-to-confirm).
+Status: **phases 1–5 are implemented**: the encryption library in [`src-tauri/crates/vault-crypto`](../src-tauri/crates/vault-crypto/README.md), and the database and server base in [`server`](../server/README.md). The app signs in to a server in **Tools > Server account**, through [`src-tauri/crates/server-client`](../src-tauri/crates/server-client/src/lib.rs). It then shows the user's own passwords from the server instead of a file, and can import and export `.pkd` files. Without a server the app works with files as before. Folders can be shared with users and groups. Phase 6, the release, has started: the [backup and restore guide](../server/BACKUP.md) and the help pages are written, and the four findings of the [security review](security-review.md) are fixed. The file mode is still there. The choices still open are in [Decisions to confirm](#decisions-to-confirm).
 
 ## Goal
 
@@ -133,10 +133,11 @@ A group has its own key pair, and its private key is encrypted separately for ea
 - Everything starts from the user who created the directory or the group. Permissions and memberships count only if they were signed by the creator or by someone the creator, directly or through others, has made a manager.
 - Each new version of a key starts again from the one who made it, who must have been a manager of the version before. The permissions of the earlier versions are kept, as they tell who was allowed to save the older entries.
 - A permission for a group is for the members its key had at the time, so the server can't add anyone to it later.
-- The app remembers who created each version, and refuses another history. It also refuses new entries that use an earlier key than the directory had when it was last synchronized.
+- Permissions and memberships are signed for the exact public keys of the recipient, and each shared key is signed with who created every version of it. So the server can't replace a user, a group or a creator, even on a device that hasn't seen them before.
+- The app remembers who created each version, and refuses another history. It also refuses new entries that use an earlier key than the directory had when it was last synchronized, and another entry with the same revision. It remembers this also for a directory that has disappeared.
 - A device that sees a directory for the first time has nothing to compare with, so the app shows who created it.
 
-**Fake public keys:** a compromised server could hand out its own public key instead of the recipient's. The app remembers the keys of each user it has seen, and shares nothing with a user whose keys have changed. Users can also compare a short fingerprint with each other before sharing.
+**Fake public keys:** a compromised server could hand out its own public key instead of the recipient's. The app remembers the keys of each user it has seen, and shares nothing with a user whose keys have changed, or aren't the ones a permission was signed for. Someone the user shares with for the first time can't be checked like this, so users can compare a short fingerprint with each other before sharing.
 
 ## Users and permissions
 

@@ -23,7 +23,7 @@ SOFTWARE.
 */
 
 //! Fixed values that must open forever. If one of these tests fails, existing data has become
-//! unreadable: add a new format version instead of changing the values.
+//! unreadable: after the first release, add a new format version instead of changing the values.
 //!
 //! `tests/verify_vectors.py` checks the same values without using this library.
 
@@ -32,9 +32,10 @@ use crate::{
     derive_password_keys, open_directory_key, open_directory_properties, open_entry,
     open_group_key, open_settings, seal_directory_properties, seal_entry, seal_settings,
     share_directory_key, share_group_key, sign_membership, sign_permission, verify_membership,
-    verify_permission, AccountKey, DirectoryKey, GroupKeyPair, GroupPublicKey, KdfParams, KeyShare,
-    Membership, Permission, PermissionGrant, PrivateRecipient, PublicRecipient, RecipientId,
-    RecoveryKey, SealedContent, SealedEntry, UserKey, UserKeyPair,
+    verify_permission, AccountKey, DirectoryKey, GroupKeyPair, GroupPublicKey, KdfParams,
+    KeyDigest, KeyShare, Membership, Permission, PermissionGrant, PrivateRecipient,
+    PublicRecipient, RecipientId, RecoveryKey, SealedContent, SealedEntry, UserKey, UserKeyPair,
+    UserPublicKeys,
 };
 use serde_json::{json, Value};
 
@@ -62,27 +63,33 @@ fn share(value: &Value) -> KeyShare {
     }
 }
 
-fn grant() -> PermissionGrant {
+fn directory_history(creator: &UserPublicKeys) -> KeyDigest {
+    KeyDigest::of_directory(None, id(5), 1, creator)
+}
+
+fn grant(recipient_keys: KeyDigest) -> PermissionGrant {
     PermissionGrant {
         directory_id: id(5),
         directory_key_version: 1,
         recipient: RecipientId::Group(id(4)),
+        recipient_keys,
         permission: Permission::Write,
     }
 }
 
-fn group_key_grant() -> PermissionGrant {
+fn group_key_grant(recipient_keys: KeyDigest) -> PermissionGrant {
     PermissionGrant {
         recipient: RecipientId::GroupKey(id(4), 3),
-        ..grant()
+        ..grant(recipient_keys)
     }
 }
 
-fn membership() -> Membership {
+fn membership(user_keys: KeyDigest) -> Membership {
     Membership {
         group_id: id(4),
         group_key_version: 3,
         user_id: id(2),
+        user_keys,
         is_manager: true,
     }
 }
@@ -130,7 +137,15 @@ fn fixed_values_still_open() {
         &bytes(&v["group_public_key_signature"]),
     )
     .unwrap();
-    let group_pair = open_group_key(&share(&v["group_key_share"]), &group, &owner, public).unwrap();
+    let group_history = KeyDigest::of_group(None, &group, public);
+    let group_pair = open_group_key(
+        &share(&v["group_key_share"]),
+        &group,
+        &owner,
+        public,
+        &group_history,
+    )
+    .unwrap();
     let recipient = PrivateRecipient::Group(&group_pair);
     let key = open_directory_key(
         &share(&v["directory_key_share"]),
@@ -138,6 +153,7 @@ fn fixed_values_still_open() {
         1,
         recipient,
         public,
+        Some(&directory_history(public)),
     )
     .unwrap();
 
@@ -163,16 +179,24 @@ fn fixed_values_still_open() {
         b"{}"
     );
     assert_eq!(
-        verify_permission(&grant(), public, &bytes(&v["permission_signature"])),
+        verify_permission(
+            &grant(group_history),
+            public,
+            &bytes(&v["permission_signature"])
+        ),
         Ok(())
     );
     let signature = bytes(&v["group_key_permission_signature"]);
     assert_eq!(
-        verify_permission(&group_key_grant(), public, &signature),
+        verify_permission(&group_key_grant(group_history), public, &signature),
         Ok(())
     );
     assert_eq!(
-        verify_membership(&membership(), public, &bytes(&v["membership_signature"])),
+        verify_membership(
+            &membership(public.digest()),
+            public,
+            &bytes(&v["membership_signature"])
+        ),
         Ok(())
     );
 }
@@ -196,10 +220,16 @@ fn generate_vectors() {
     let public = owner.public_keys();
     let group = GroupKeyPair::generate(id(4)).unwrap();
     let group_public = group.public_key(&owner).unwrap();
+    let group_history = KeyDigest::of_group(None, &group_public, public);
     let key = DirectoryKey::generate(id(5)).unwrap();
-    let group_share = share_group_key(&group, public, &owner).unwrap();
-    let directory_share =
-        share_directory_key(&key, PublicRecipient::Group(&group_public), &owner).unwrap();
+    let group_share = share_group_key(&group, public, &owner, &group_history).unwrap();
+    let directory_share = share_directory_key(
+        &key,
+        PublicRecipient::Group(&group_public),
+        &owner,
+        Some(&directory_history(public)),
+    )
+    .unwrap();
     let entry = seal_entry(&key, id(6), 7, CONTENT, &owner).unwrap();
     let properties = seal_directory_properties(&key, 2, b"Work", &owner).unwrap();
 
@@ -234,9 +264,9 @@ fn generate_vectors() {
         },
         "properties": { "content": hex(&properties.content), "signature": hex(&properties.signature) },
         "settings": hex(&seal_settings(&user_key, 3, b"{}").unwrap()),
-        "permission_signature": hex(&sign_permission(&grant(), &owner)),
-        "group_key_permission_signature": hex(&sign_permission(&group_key_grant(), &owner)),
-        "membership_signature": hex(&sign_membership(&membership(), &owner)),
+        "permission_signature": hex(&sign_permission(&grant(group_history), &owner)),
+        "group_key_permission_signature": hex(&sign_permission(&group_key_grant(group_history), &owner)),
+        "membership_signature": hex(&sign_membership(&membership(public.digest()), &owner)),
     });
     std::fs::write(FILE, serde_json::to_string_pretty(&vectors).unwrap() + "\n").unwrap();
 }

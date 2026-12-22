@@ -29,8 +29,8 @@ SOFTWARE.
 
 use crate::{
     keys::{
-        DirectoryKey, GroupKeyPair, GroupPublicKey, KemPrivateKey, KemPublicKey, UserKeyPair,
-        UserPublicKeys,
+        DirectoryKey, GroupKeyPair, GroupPublicKey, KemPrivateKey, KemPublicKey, KeyDigest,
+        UserKeyPair, UserPublicKeys,
     },
     message::Message,
     secret::Secret,
@@ -127,13 +127,15 @@ pub struct KeyShare {
     pub signature: [u8; SIGNATURE_LEN],
 }
 
-/// What is shared, with whom and by whom.
+/// What is shared, with whom and by whom. The history tells who created each version of the key, so that the server
+/// can't show the recipient someone else as the creator. A personal directory has none, as there is nobody else.
 fn context(
     label: &str,
     id: Uuid,
     version: u32,
     recipient: (RecipientId, u32),
     signer: &UserPublicKeys,
+    history: Option<&KeyDigest>,
 ) -> Vec<u8> {
     let message = Message::new(label).id(id).u32(version);
     recipient
@@ -142,6 +144,7 @@ fn context(
         .u32(recipient.1)
         .id(signer.user_id)
         .u32(signer.version)
+        .bytes(history.map_or(&[], KeyDigest::as_bytes))
         .finish()
 }
 
@@ -212,10 +215,13 @@ fn open(
 }
 
 /// Encrypts a directory key for a user or a group.
+///
+/// The history is that of the same version of the key, and missing only for a personal directory.
 pub fn share_directory_key(
     key: &DirectoryKey,
     recipient: PublicRecipient<'_>,
     signer: &UserKeyPair,
+    history: Option<&KeyDigest>,
 ) -> Result<KeyShare> {
     let (id, version, public_key) = recipient.parts();
     let context = context(
@@ -224,6 +230,7 @@ pub fn share_directory_key(
         key.version,
         (id, version),
         signer.public_keys(),
+        history,
     );
     share(&key.key, &context, public_key, signer)
 }
@@ -237,6 +244,7 @@ pub fn open_directory_key(
     version: u32,
     recipient: PrivateRecipient<'_>,
     signer: &UserPublicKeys,
+    history: Option<&KeyDigest>,
 ) -> Result<DirectoryKey> {
     let (id, recipient_version, private_key) = recipient.parts()?;
     let context = context(
@@ -245,6 +253,7 @@ pub fn open_directory_key(
         version,
         (id, recipient_version),
         signer,
+        history,
     );
     Ok(DirectoryKey {
         directory_id,
@@ -258,6 +267,7 @@ pub fn share_group_key(
     key: &GroupKeyPair,
     member: &UserPublicKeys,
     signer: &UserKeyPair,
+    history: &KeyDigest,
 ) -> Result<KeyShare> {
     let recipient = (RecipientId::User(member.user_id), member.version);
     let context = context(
@@ -266,6 +276,7 @@ pub fn share_group_key(
         key.version,
         recipient,
         signer.public_keys(),
+        Some(history),
     );
     share(&key.kem_seed, &context, &member.kem, signer)
 }
@@ -278,6 +289,7 @@ pub fn open_group_key(
     group: &GroupPublicKey,
     member: &UserKeyPair,
     signer: &UserPublicKeys,
+    history: &KeyDigest,
 ) -> Result<GroupKeyPair> {
     let (id, version, private_key) = PrivateRecipient::User(member).parts()?;
     let context = context(
@@ -286,6 +298,7 @@ pub fn open_group_key(
         group.version,
         (id, version),
         signer,
+        Some(history),
     );
     let kem_seed = open(share, &context, &private_key, signer)?;
     let pair = GroupKeyPair {
@@ -320,6 +333,8 @@ pub struct PermissionGrant {
     pub directory_key_version: u32,
     /// Who the permission is for.
     pub recipient: RecipientId,
+    /// The public keys of the user, or the history of the group's key. The permission is only for those who have them.
+    pub recipient_keys: KeyDigest,
     /// The permission.
     pub permission: Permission,
 }
@@ -331,6 +346,7 @@ impl PermissionGrant {
             .u32(self.directory_key_version);
         self.recipient
             .add_to(message)
+            .bytes(self.recipient_keys.as_bytes())
             .u8(self.permission as u8)
             .id(signer.user_id)
             .u32(signer.version)
@@ -364,6 +380,8 @@ pub struct Membership {
     pub group_key_version: u32,
     /// The member.
     pub user_id: Uuid,
+    /// The public keys of the member.
+    pub user_keys: KeyDigest,
     /// Whether the member can add and remove others.
     pub is_manager: bool,
 }
@@ -374,6 +392,7 @@ impl Membership {
             .id(self.group_id)
             .u32(self.group_key_version)
             .id(self.user_id)
+            .bytes(self.user_keys.as_bytes())
             .u8(self.is_manager.into())
             .id(signer.user_id)
             .u32(signer.version)

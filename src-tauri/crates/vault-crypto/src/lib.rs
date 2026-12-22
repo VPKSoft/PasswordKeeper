@@ -52,7 +52,9 @@ pub use content::{
     seal_settings, SealedContent, SealedEntry,
 };
 pub use error::{Error, Result};
-pub use keys::{DirectoryKey, GroupKeyPair, GroupPublicKey, UserKey, UserKeyPair, UserPublicKeys};
+pub use keys::{
+    DirectoryKey, GroupKeyPair, GroupPublicKey, KeyDigest, UserKey, UserKeyPair, UserPublicKeys,
+};
 pub use password::{
     derive_password_keys, AccountKey, AuthKey, DerivedKeys, KdfParams, RecoveryKey, WrappingKey,
     SALT_LEN,

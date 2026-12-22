@@ -54,6 +54,56 @@ fn check_kem_public_key(bytes: &[u8]) -> Result<()> {
         .map_err(|_| Error::InvalidPublicKey)
 }
 
+/// Tells exactly which public keys, or which history of a key, something was signed for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct KeyDigest([u8; 64]);
+
+impl KeyDigest {
+    pub(crate) fn new(message: Message) -> Self {
+        Self(Sha512::digest(message.finish()).into())
+    }
+
+    pub(crate) fn as_bytes(&self) -> &[u8] {
+        &self.0
+    }
+
+    /// Who created each version of a group's key, and the public keys, up to the given one.
+    ///
+    /// The previous one is missing only for the first version.
+    pub fn of_group(
+        previous: Option<&Self>,
+        key: &GroupPublicKey,
+        creator: &UserPublicKeys,
+    ) -> Self {
+        Self::new(
+            Message::new("group key history")
+                .id(key.group_id)
+                .u32(key.version)
+                .bytes(previous.map_or(&[], Self::as_bytes))
+                .bytes(creator.digest().as_bytes())
+                .bytes(&key.kem),
+        )
+    }
+
+    /// Who created each version of the key of a shared directory, up to the given one.
+    ///
+    /// The previous one is missing only for the first version.
+    pub fn of_directory(
+        previous: Option<&Self>,
+        directory_id: Uuid,
+        version: u32,
+        creator: &UserPublicKeys,
+    ) -> Self {
+        Self::new(
+            Message::new("directory key history")
+                .id(directory_id)
+                .u32(version)
+                .bytes(previous.map_or(&[], Self::as_bytes))
+                .bytes(creator.digest().as_bytes()),
+        )
+    }
+}
+
 /// The key that protects a user's private keys and settings.
 #[derive(Clone, Debug)]
 pub struct UserKey {
@@ -282,6 +332,17 @@ impl UserPublicKeys {
     /// The signature over the keys, made with the user's own signing key.
     pub fn signature(&self) -> &[u8; SIGNATURE_LEN] {
         &self.signature
+    }
+
+    /// Identifies these keys in what others sign about the user.
+    pub fn digest(&self) -> KeyDigest {
+        KeyDigest::new(
+            Message::new("user keys digest")
+                .id(self.user_id)
+                .u32(self.version)
+                .bytes(&self.kem)
+                .bytes(self.signing.as_bytes()),
+        )
     }
 
     /// A number of 40 digits that two users can compare to be sure they have the right keys.
