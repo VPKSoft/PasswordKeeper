@@ -22,14 +22,12 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 */
 
-import { open } from "@tauri-apps/plugin-shell";
 import classNames from "classnames";
-import DOMPurify from "dompurify";
-import parse from "html-react-parser";
 import { marked } from "marked";
 import * as React from "react";
 import { styled } from "styled-components";
 import type { CommonProps } from "../Types";
+import { NoteView } from "./NoteView";
 
 /**
  * The props for the {@link MarkDownView} component.
@@ -50,67 +48,9 @@ const MarkDownView = ({
     className, //
     markDown,
 }: MarkDownViewProps) => {
-    const markDownContent = React.useMemo(() => {
-        if (!markDown) {
-            return null;
-        }
+    const html = React.useMemo(() => (markDown ? (marked.parse(markDown) as string) : undefined), [markDown]);
 
-        const markDownAsHtml = DOMPurify.sanitize(marked.parse(markDown) as string);
-        return parse(markDownAsHtml);
-    }, [markDown]);
-
-    // Add click handlers to the anchors of the document to prevent the
-    // default click handling and open them into an external browser instead.
-    React.useEffect(() => {
-        const anchors = getAnchors();
-        for (const anchor of anchors) {
-            anchor.addEventListener("click", linkClickToBrowser);
-        }
-
-        return () => {
-            for (const anchor of anchors) {
-                anchor.removeEventListener("click", linkClickToBrowser);
-            }
-        };
-    }, []);
-
-    return (
-        <div //
-            className={classNames(MarkDownView.name, className)}
-        >
-            {markDownContent}
-        </div>
-    );
-};
-
-/**
- * A function to prevent mouse click event of an anchor click and use Tauri API to open the link into an external browser.
- * @param e The mouse event of the anchor.
- */
-const linkClickToBrowser = (e: MouseEvent) => {
-    if (e.target) {
-        e.preventDefault();
-        e.stopPropagation();
-        const a: HTMLAnchorElement = e.target as HTMLAnchorElement;
-        const url = a.href;
-        try {
-            void open(url);
-        } catch {
-            // The link is possibly invalid?
-        }
-    }
-};
-
-/**
- * Gets the anchors elements of the document.
- * @returns The anchors elements of the document.
- */
-const getAnchors = () => {
-    const result: HTMLAnchorElement[] = [];
-    for (const link of document.querySelectorAll("a")) {
-        result.push(link);
-    }
-    return result;
+    return <NoteView className={classNames(MarkDownView.name, className)} html={html} />;
 };
 
 const MarkDownViewStyled = styled(MarkDownView)`

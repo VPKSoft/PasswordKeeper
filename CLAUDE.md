@@ -49,7 +49,7 @@ Only the file encryption and the libraries in `src-tauri/crates` have unit tests
 - Tests use the real test database as the server's own limited database user, and delete all its users. Tests that use it belong to the `DatabaseCollection`, which runs them one at a time.
 - Flyway's version is in both `flyway-downloads.txt` and `compose.yaml`; `dotnet-ef` must match the EF Core packages.
 
-**Sharing in the client.** `server-client/src/access.rs` decides what to trust, and `sharing.rs` makes the changes. Never use a permission, membership or public key from the server without going through `Trust`, and never give a key to someone automatically unless a manager has already approved them. `src/sharing/tests.rs` has a server that lies; a new rule needs a test there that fails without it.
+**Sharing in the client.** `server-client/src/access.rs` decides what to trust, and `sharing.rs` makes the changes. Never use a permission, membership or public key from the server without going through `Trust`, and never give a key to someone automatically unless a manager has already approved them with the same public keys. `Trust` stops trusting those whose keys aren't the signed ones (`drop_unverified`). `src/sharing/tests.rs` has a server that lies; a new rule needs a test there that fails without it.
 
 **Server account in the app.** `src-tauri/crates/server-client` does the work, `src-tauri/src/server.rs` has the commands, `src/utilities/app/Server.ts` mirrors the types, and `ServerPopup` shows the views in `src/components/software/server`.
 - Tokens and opened keys stay in Rust. Never return them to the frontend. Only the new keys, the account key and invitations are, to be written down or copied.
@@ -77,7 +77,7 @@ Only the file encryption and the libraries in `src-tauri/crates` have unit tests
 - `lockView` clears the selected entry, search and popups after the inactivity timeout. A new popup that shows sensitive data must be closed there too.
 - Copied values are cleared from the clipboard after 15 seconds, if the clipboard still holds them. Copies made from code (not a user copy event) must call `clipboardNotifyOther()` to trigger this.
 - The file password is kept in `react-secure-storage` so the file can be saved without asking again. Finish every file-close path through `reloadAsClosed` in `App.tsx`, which clears it, and exit the app through `exitApp`, not `exit(0)` directly. Window closing is handled only in the `onCloseRequested` listener in `App.tsx`, which asks about unsaved changes and then clears the password; UI that closes the window should just call `appWindow.close()`.
-- HTML notes are sanitized with DOMPurify before rendering.
+- Notes may be written by someone else. Show them only through `NoteView`, and give them to an editor only after `cleanNoteHtml`. The content security policy is in `tauri.conf.json` and doesn't apply in `npm run tauri dev`, so try anything that loads something in a built app. `stay_in_app` in `lib.rs` keeps the window from leaving the app.
 
 **Settings** are stored in `config.json` in the app config directory, but `loadSettings` prefers the copy cached in `localStorage`. Hand edits to `config.json` are therefore ignored until that cache is cleared.
 

@@ -145,12 +145,17 @@ assert " ".join(f"{number:05}" for number in numbers) == RAW["fingerprint"]
 
 # The group and the directory
 by_owner = (uid(1), u32(1))
+owner_keys = hashlib.sha512(message("user keys digest", uid(1), u32(1), kem_public, signing_public)).digest()
 group_public = data("group_public_key")
 signer.verify(data("group_public_key_signature"), message("group public key", uid(4), u32(1), group_public, *by_owner))
-context = message("group private key", uid(4), u32(1), u8(1), uid(1), u32(1), *by_owner)
+group_history = hashlib.sha512(
+    message("group key history", uid(4), u32(1), b"", owner_keys, group_public)
+).digest()
+context = message("group private key", uid(4), u32(1), u8(1), uid(1), u32(1), *by_owner, group_history)
 group_seed = open_share(kem_seed, context, "group_key_share", signer)
 assert public_bytes(group_seed) == group_public
-context = message("directory key", uid(5), u32(1), u8(2), uid(4), u32(1), *by_owner)
+directory_history = hashlib.sha512(message("directory key history", uid(5), u32(1), b"", owner_keys)).digest()
+context = message("directory key", uid(5), u32(1), u8(2), uid(4), u32(1), *by_owner, directory_history)
 directory_key = open_share(group_seed, context, "directory_key_share", signer)
 
 # The contents
@@ -164,11 +169,11 @@ content = data("properties", "content")
 signer.verify(data("properties", "signature"), message("signed directory properties", context, content))
 assert unpad(open_sealed(directory_key, context, content)) == b"Work"
 assert unpad(open_sealed(user_key, message("user settings", uid(1), u64(3)), data("settings"))) == b"{}"
-permission = message("permission", uid(5), u32(1), u8(2), uid(4), u8(2), *by_owner)
+permission = message("permission", uid(5), u32(1), u8(2), uid(4), group_history, u8(2), *by_owner)
 signer.verify(data("permission_signature"), permission)
-permission = message("permission", uid(5), u32(1), u8(3), uid(4), u32(3), u8(2), *by_owner)
+permission = message("permission", uid(5), u32(1), u8(3), uid(4), u32(3), group_history, u8(2), *by_owner)
 signer.verify(data("group_key_permission_signature"), permission)
-membership = message("group membership", uid(4), u32(3), uid(2), u8(1), *by_owner)
+membership = message("group membership", uid(4), u32(3), uid(2), owner_keys, u8(1), *by_owner)
 signer.verify(data("membership_signature"), membership)
 
 print("All values match")

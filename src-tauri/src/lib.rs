@@ -42,6 +42,23 @@ mod encryption;
 mod fonts;
 mod server;
 
+/// Keeps the window from moving to another page. The window has no address bar, so the page would look like the app.
+fn stay_in_app<R: tauri::Runtime>() -> tauri::plugin::TauriPlugin<R> {
+    tauri::plugin::Builder::new("stay-in-app")
+        .on_navigation(|_, url| is_app_url(url, tauri::is_dev()))
+        .build()
+}
+
+/// Tells if an address belongs to the app itself. During development the pages come from the Vite server.
+fn is_app_url(url: &tauri::Url, is_dev: bool) -> bool {
+    match (url.scheme(), url.host_str(), url.port()) {
+        ("tauri", Some("localhost"), None) => true,
+        ("http" | "https", Some("tauri.localhost"), None) => true,
+        ("http", Some(_), Some(1420)) => is_dev,
+        _ => false,
+    }
+}
+
 /// Run the Tauri application.
 #[tokio::main]
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -52,6 +69,7 @@ pub async fn run() {
             app.manage(server::create_client(app.handle()));
             Ok(())
         })
+        .plugin(stay_in_app())
         .plugin(tauri_plugin_os::init())
         .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_shell::init())
@@ -287,4 +305,30 @@ async fn load_settings(app_handle: tauri::AppHandle) -> AppConfig {
 async fn save_settings(config: AppConfig, app_handle: tauri::AppHandle) -> bool {
     let cfg_path = get_config_path(&app_handle).await;
     set_app_config(&cfg_path, config).await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::is_app_url;
+
+    #[test]
+    fn the_window_stays_in_the_app() {
+        let is_allowed = |url: &str, is_dev| is_app_url(&url.parse().unwrap(), is_dev);
+        for url in ["tauri://localhost/", "http://tauri.localhost/index.html"] {
+            assert!(is_allowed(url, false), "{url}");
+        }
+        for url in [
+            "https://example.com/",
+            "http://localhost:1420/",
+            "http://tauri.localhost.example.com/",
+            "http://tauri.localhost:8000/",
+            "http://tauri.localhost@example.com/",
+            "file:///C:/page.html",
+            "data:text/html,page",
+        ] {
+            assert!(!is_allowed(url, false), "{url}");
+        }
+        assert!(is_allowed("http://localhost:1420/", true));
+        assert!(!is_allowed("https://example.com/", true));
+    }
 }

@@ -2,9 +2,30 @@
 
 Phase 6 of the [server migration plan](server-migration-plan.md). Reviewed 2026-12-22, branch `develop` at `1fa96db`.
 
-**The findings aren't fixed yet.** The server mode they are about isn't in any release, as the latest one, 0.9.2, works only with files. The notes code of findings 3 and 4 is in 0.9.2 too.
+**Findings 1–4 have been fixed** after the review, as described in [What was done](#what-was-done). The rest of the text describes the code as it was at `1fa96db`. The server mode isn't in any release, as the latest one, 0.9.2, works only with files. The notes code of findings 3 and 4 is in 0.9.2 too, without the fixes.
 
 The review was done from the code and the documents in the repository, without the session data of those who wrote them.
+
+## What was done
+
+| # | Fix | Tests |
+|---|---|---|
+| 1 | Each permission and membership is signed for the recipient's exact public keys, or the exact key of a group. If the server tells other keys, nothing is shared, also when a user asks for it. | `replaced_...` in [tests.rs](../src-tauri/crates/server-client/src/sharing/tests.rs) |
+| 1 | Found while fixing: the server could also name itself as the creator of a folder or a group, or a removed manager as the creator of a later key, and get the key the same way. Each shared key is now signed with who created every version of it. | `someone_shown_as_the_creator_...`, `removed_manager_shown_as_...` |
+| 2 | An entry is known only if its signature is also the same. The app remembers the key version and the entries of a folder that disappears. | `removed_writer_can_not_replace_an_entry`, `hidden_entry_...` |
+| 3 | Only formatted text, images inside the note and links are left of a note, also in the editor, and it can't draw outside its area. A content security policy blocks everything from elsewhere. | Tried in the app on Windows |
+| 4 | Links open in the browser, and the window refuses to leave the app. | Tried in the app on Windows, `the_window_stays_in_the_app` |
+
+The signed formats changed, so shared folders, and all other data saved to a server before this, must be created again.
+
+**What is left of findings 1 and 2:**
+
+- Someone the user shares with for the first time is trusted as the server shows them, unless the users compare their fingerprints. The same is true of a whole folder that a new device sees for the first time, if someone who has had its key helps the server.
+- A device that synchronizes for the first time, or for the first time after someone was removed, can't tell if an entry with the old key was saved before the removal.
+
+**Smaller points:** a shared folder shown as a personal one no longer opens. The others haven't been changed.
+
+The tests in [security-review-tests.rs](security-review-tests.rs) work only with the reviewed version, as the attacks fail now and the signed formats are different.
 
 ## Result
 

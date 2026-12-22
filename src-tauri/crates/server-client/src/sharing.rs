@@ -27,7 +27,7 @@ SOFTWARE.
 //! Removing someone always makes a new key, which they don't get. Everything saved after that is encrypted with it.
 
 use crate::{
-    access::{parse_permission, permission_name, AccessState, Recipients, Trust, TrustedUser},
+    access::{parse_permission, permission_name, Recipients, Trust, TrustedUser},
     data::{directory_not_found, parse_id, ChangeRequest, Opener, SealedDirectory, SyncedData},
     error::codes,
     keys::Vault,
@@ -41,8 +41,8 @@ use std::collections::{btree_map::Entry, BTreeMap, BTreeSet};
 use uuid::Uuid;
 use vault_crypto::{
     seal_directory_properties, share_directory_key, share_group_key, sign_membership,
-    sign_permission, DirectoryKey, GroupKeyPair, Membership, Permission, PermissionGrant,
-    PublicRecipient, RecipientId, UserPublicKeys,
+    sign_permission, DirectoryKey, GroupKeyPair, KeyDigest, Membership, Permission,
+    PermissionGrant, PublicRecipient, RecipientId, UserPublicKeys,
 };
 
 #[derive(Serialize)]
@@ -198,10 +198,7 @@ pub(crate) fn parse_members(members: &[GroupMember]) -> Result<WantedMembers> {
 fn find_user<'t, 'a>(trust: &'t Trust<'a>, id: Uuid) -> Result<&'t TrustedUser<'a>> {
     match trust.users.get(&id) {
         Some(Some(user)) => Ok(user),
-        Some(None) => Err(Error::new(
-            codes::KEY_CHANGED,
-            "The keys of the user are not the same as before.",
-        )),
+        Some(None) => Err(key_changed()),
         None => Err(Error::new(
             codes::RECIPIENT_NOT_FOUND,
             "There is no such user.",
@@ -209,24 +206,40 @@ fn find_user<'t, 'a>(trust: &'t Trust<'a>, id: Uuid) -> Result<&'t TrustedUser<'
     }
 }
 
+fn key_changed() -> Error {
+    Error::new(
+        codes::KEY_CHANGED,
+        "The keys of the user are not the same as before.",
+    )
+}
+
 fn latest_keys<'t>(user: &'t TrustedUser<'_>) -> Result<&'t UserPublicKeys> {
     user.latest_keys().ok_or_else(not_trusted)
 }
 
-fn seal_group_key(pair: &GroupKeyPair, vault: &Vault) -> Result<NewGroupKey> {
-    let public = pair.public_key(vault.latest_pair()?)?;
-    Ok(NewGroupKey {
+/// Signs the public key of a new version, and adds it to the history.
+fn seal_group_key(
+    pair: &GroupKeyPair,
+    previous: Option<&KeyDigest>,
+    vault: &Vault,
+) -> Result<(NewGroupKey, KeyDigest)> {
+    let me = vault.latest_pair()?;
+    let public = pair.public_key(me)?;
+    let key = NewGroupKey {
         kem_public_key: Bytes(public.kem_public_key().to_vec()),
         signature: Bytes(public.signature().to_vec()),
-    })
+    };
+    let history = KeyDigest::of_group(previous, &public, me.public_keys());
+    Ok((key, history))
 }
 
 fn seal_group_share(
     pair: &GroupKeyPair,
     member: &UserPublicKeys,
     vault: &Vault,
+    history: &KeyDigest,
 ) -> Result<NewGroupKeyShare> {
-    let share = share_group_key(pair, member, vault.latest_pair()?)?;
+    let share = share_group_key(pair, member, vault.latest_pair()?, history)?;
     Ok(NewGroupKeyShare {
         user_id: member.user_id(),
         recipient_key_version: member.version(),
@@ -244,15 +257,17 @@ pub(crate) fn seal_group(vault: &Vault, name: &str) -> Result<NewGroup> {
         group_id: id,
         group_key_version: 1,
         user_id: vault.user_id(),
+        user_keys: me.public_keys().digest(),
         is_manager: true,
     };
+    let (key, history) = seal_group_key(&pair, None, vault)?;
     Ok(NewGroup {
         id,
         name: name.trim().to_owned(),
         signed_by_key_version: me.public_keys().version(),
-        key: seal_group_key(&pair, vault)?,
+        key,
         membership_signature: Bytes(sign_membership(&membership, me).to_vec()),
-        share: seal_group_share(&pair, me.public_keys(), vault)?,
+        share: seal_group_share(&pair, me.public_keys(), vault, &history)?,
     })
 }
 
@@ -293,6 +308,10 @@ impl SyncedData {
                 codes::PERMISSION_NEEDED,
                 "Only those who manage the directory can do this.",
             ));
+        }
+
+        if wanted.is_none() && !current.unverified.is_empty() {
+            return Err(key_changed());
         }
 
         let mut present = WantedAccess::new();
@@ -338,6 +357,8 @@ impl SyncedData {
         needs_new_key |= present.iter().any(|(recipient, permission)| {
             wanted.get(recipient).is_none_or(|new| new < permission)
         });
+        // They may have the key, so leaving them out needs a new one. Keeping them fails below
+        needs_new_key |= !current.unverified.is_empty();
 
         // Everyone's public key, and the versions of the directory key they have
         let mut targets = Vec::with_capacity(wanted.len());
@@ -358,6 +379,7 @@ impl SyncedData {
                         present: present.get(recipient).copied(),
                         permission: *permission,
                         held,
+                        public_keys: keys.digest(),
                         key: user
                             .is_active()
                             .then(|| TargetKey::User(Box::new(keys.clone()))),
@@ -387,6 +409,7 @@ impl SyncedData {
                             })
                             .map(|key| key.key_version)
                             .collect(),
+                        public_keys: latest.history,
                         key: Some(TargetKey::Group(Box::new(latest.key.clone()))),
                     });
                 }
@@ -397,6 +420,14 @@ impl SyncedData {
         let mut new_key = None;
         let mut all_keys: BTreeMap<u32, DirectoryKey> = BTreeMap::new();
         let mut target_version = version;
+        let mut histories: Vec<KeyDigest> = trusted.versions.iter().map(|v| v.history).collect();
+        // Opening the latest key proves who created each version of it, and so who can give access to others
+        let has_new_shares = targets
+            .iter()
+            .any(|target| target.key.is_some() && (1..=version).any(|v| !target.held.contains(&v)));
+        if has_new_shares {
+            opener.key(directory, version)?;
+        }
         if needs_new_key {
             let properties = opener.properties(directory)?;
             let key = opener.key(directory, version)?.rotate()?;
@@ -411,6 +442,12 @@ impl SyncedData {
                 properties: Bytes(sealed.content),
                 signature: Bytes(sealed.signature.to_vec()),
             });
+            histories.push(KeyDigest::of_directory(
+                histories.last(),
+                directory.id,
+                target_version,
+                me.public_keys(),
+            ));
             all_keys.insert(target_version, key);
         }
 
@@ -427,6 +464,7 @@ impl SyncedData {
                     directory_id: directory.id,
                     directory_key_version: target_version,
                     recipient: target.recipient,
+                    recipient_keys: target.public_keys,
                     permission: target.permission,
                 };
                 permissions.push(NewPermission {
@@ -440,7 +478,10 @@ impl SyncedData {
             let Some(public) = &target.key else {
                 continue;
             };
-            for key_version in (1..=target_version).filter(|key| !target.held.contains(key)) {
+            let missing = (1..=target_version)
+                .zip(&histories)
+                .filter(|(key, _)| !target.held.contains(key));
+            for (key_version, history) in missing {
                 let key = match all_keys.entry(key_version) {
                     Entry::Occupied(key) => key.into_mut(),
                     Entry::Vacant(place) => {
@@ -451,7 +492,7 @@ impl SyncedData {
                     TargetKey::User(keys) => PublicRecipient::User(keys),
                     TargetKey::Group(key) => PublicRecipient::Group(key),
                 };
-                let share = share_directory_key(key, public, me)?;
+                let share = share_directory_key(key, public, me, Some(history))?;
                 keys.push(NewSharedKey {
                     key_version,
                     user_id,
@@ -517,6 +558,14 @@ impl SyncedData {
             _ => (WantedMembers::new(), BTreeSet::new(), 0),
         };
 
+        let previous = group.current().map(|current| current.history);
+        let has_unverified = group
+            .current()
+            .is_some_and(|current| !current.unverified.is_empty());
+        if wanted.is_none() && has_unverified {
+            return Err(key_changed());
+        }
+
         // Those the admin has removed are not in the group any more
         let kept: WantedMembers = present
             .iter()
@@ -525,7 +574,7 @@ impl SyncedData {
             .collect();
         let wanted = wanted.unwrap_or(&kept);
         let is_active = |id: &Uuid| find_user(trust, *id).map(TrustedUser::is_active);
-        let mut needs_new_key = version == 0 || info.needs_new_key;
+        let mut needs_new_key = version == 0 || info.needs_new_key || has_unverified;
         for (id, was_manager) in &present {
             let is_kept = wanted
                 .get(id)
@@ -541,8 +590,10 @@ impl SyncedData {
             .map(|(id, is_manager)| (*id, *is_manager))
             .collect();
         let mut public_keys = Vec::with_capacity(members.len());
+        let mut digests = BTreeMap::new();
         for (id, _) in &members {
             let user = find_user(trust, *id)?;
+            digests.insert(*id, latest_keys(user)?.digest());
             if user.is_active() && (needs_new_key || !held_by.contains(id)) {
                 public_keys.push(latest_keys(user)?.clone());
             }
@@ -563,6 +614,13 @@ impl SyncedData {
             }
             _ => opener.group_pair(id, version)?.clone(),
         };
+        let (new_key, history) = match previous {
+            Some(history) if !needs_new_key => (None, history),
+            previous => {
+                let (key, history) = seal_group_key(&pair, previous.as_ref(), vault)?;
+                (Some(key), history)
+            }
+        };
         let signed = members
             .iter()
             .filter(|(id, is_manager)| needs_new_key || present.get(id) != Some(is_manager))
@@ -571,6 +629,7 @@ impl SyncedData {
                     group_id: id,
                     group_key_version: pair.version(),
                     user_id: *member_id,
+                    user_keys: digests[member_id],
                     is_manager: *is_manager,
                 };
                 NewMembership {
@@ -584,13 +643,11 @@ impl SyncedData {
             access_revision,
             key_version: pair.version(),
             signed_by_key_version: me.public_keys().version(),
-            new_key: needs_new_key
-                .then(|| seal_group_key(&pair, vault))
-                .transpose()?,
+            new_key,
             members: signed,
             keys: public_keys
                 .iter()
-                .map(|member| seal_group_share(&pair, member, vault))
+                .map(|member| seal_group_share(&pair, member, vault, &history))
                 .collect::<Result<_>>()?,
         }))
     }
@@ -637,18 +694,26 @@ impl SyncedData {
 
     /// Everyone and every group that something can be shared with.
     pub(crate) fn share_targets(&self, vault: &Vault, recipients: &Recipients) -> ShareTargets {
-        let state = AccessState::default();
-        let trust = Trust::new(vault, &self.pins, &state, Some(recipients));
+        // Also with what the user already has, as it may show that someone's keys have been replaced
+        let trust = Trust::new(vault, &self.pins, &self.access, Some(recipients));
+        let users: BTreeSet<_> = recipients.users.iter().map(|u| u.id.to_string()).collect();
+        let groups: BTreeSet<_> = recipients.groups.iter().map(|g| g.id.to_string()).collect();
         ShareTargets {
-            users: known_users(&trust),
-            groups: opened_groups(&trust),
+            users: known_users(&trust)
+                .into_iter()
+                .filter(|user| users.contains(&user.id))
+                .collect(),
+            groups: opened_groups(&trust)
+                .into_iter()
+                .filter(|group| groups.contains(&group.id))
+                .collect(),
         }
     }
 
     /// Remembers who was seen in the list, so that the one who is given access is the same.
     pub(crate) fn pin_recipients(&mut self, vault: &Vault, recipients: &Recipients) {
         let mut pins = self.pins.clone();
-        Trust::new(vault, &self.pins, &AccessState::default(), Some(recipients)).add_to(&mut pins);
+        Trust::new(vault, &self.pins, &self.access, Some(recipients)).add_to(&mut pins);
         self.pins = pins;
     }
 }
@@ -658,6 +723,8 @@ struct Target {
     present: Option<Permission>,
     permission: Permission,
     held: BTreeSet<u32>,
+    /// What the permission is signed for.
+    public_keys: KeyDigest,
     /// Missing if the user is disabled. They get the keys after being enabled again.
     key: Option<TargetKey>,
 }
