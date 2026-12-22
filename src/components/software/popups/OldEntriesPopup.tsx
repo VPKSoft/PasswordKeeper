@@ -28,6 +28,7 @@ import * as React from "react";
 import { styled } from "styled-components";
 import { type Locales, useLocalize } from "../../../I18n";
 import { useServerAction } from "../../../hooks/UseServerAction";
+import { canWrite } from "../../../misc/DataUtils";
 import type { DataEntry, FileOptions } from "../../../types/PasswordEntry";
 import type { OpenedEntry } from "../../../utilities/app/Server";
 import type { CommonProps } from "../../Types";
@@ -110,6 +111,8 @@ const OldEntriesPopup = ({
     }, [onRestore, run, selected]);
 
     const displayed = React.useMemo(() => selected && toDisplayed(selected), [selected, toDisplayed]);
+    const directory = directories.find(f => f.vault?.id === selected?.directoryId);
+    const canRestore = displayed?.vault?.isDamaged === false && directory !== undefined && canWrite(directory);
     const rowKey = React.useCallback((item: OpenedEntry) => `${item.id}/${item.revision}`, []);
 
     return (
@@ -183,7 +186,7 @@ const OldEntriesPopup = ({
                     />
                 </div>
                 <div className="Popup-ButtonRow">
-                    <Button onClick={onRestoreClick} disabled={!displayed || displayed.vault?.isDamaged} loading={busy}>
+                    <Button onClick={onRestoreClick} disabled={!canRestore} loading={busy}>
                         {lv("restore")}
                     </Button>
                     <Button onClick={onClose}>{lu("close")}</Button>

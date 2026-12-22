@@ -40,6 +40,10 @@ type VaultNoticeProps = {
     error: ServerError | undefined;
     /** The current locale code. */
     locale: string;
+    /** The names of the groups in which someone is waiting for the user. */
+    waitingGroups: string[];
+    /** Occurs when the user wants to see the groups. */
+    onShowGroups: () => void;
     /** Occurs when the user wants to sign in again. */
     onSignIn: () => void;
     /** Occurs when the user wants to try the connection again. */
@@ -51,9 +55,19 @@ type VaultNoticeProps = {
  * @param param0 The component props: {@link VaultNoticeProps}.
  * @returns A component.
  */
-const VaultNotice = ({ status, isOffline, error, locale, onSignIn, onRetry }: VaultNoticeProps) => {
+const VaultNotice = ({
+    status,
+    isOffline,
+    error,
+    locale,
+    waitingGroups,
+    onShowGroups,
+    onSignIn,
+    onRetry,
+}: VaultNoticeProps) => {
     const lv = useLocalize("vault");
     const ls = useLocalize("server");
+    const lh = useLocalize("sharing");
 
     if (isOffline) {
         const time = status?.syncedAt ? formatTime(new Date(status.syncedAt).toISOString(), locale) : "?";
@@ -80,6 +94,20 @@ const VaultNotice = ({ status, isOffline, error, locale, onSignIn, onRetry }: Va
                 action={
                     <Button size="small" onClick={onRetry}>
                         {lv("retry")}
+                    </Button>
+                }
+            />
+        );
+    }
+    if (waitingGroups.length > 0) {
+        return (
+            <Alert
+                type="info"
+                banner
+                message={lh("groupsNeedYou", undefined, { names: waitingGroups.join(", ") }, false)}
+                action={
+                    <Button size="small" onClick={onShowGroups}>
+                        {lh("openGroups")}
                     </Button>
                 }
             />

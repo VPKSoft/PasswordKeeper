@@ -1,4 +1,11 @@
-import { FolderOpenFilled, FolderOpenOutlined, TagsOutlined, WarningOutlined } from "@ant-design/icons";
+import {
+    ClockCircleOutlined,
+    FolderOpenFilled,
+    FolderOpenOutlined,
+    TagsOutlined,
+    TeamOutlined,
+    WarningOutlined,
+} from "@ant-design/icons";
 import type { DataNode, EventDataNode } from "antd/es/tree";
 import Tree from "antd/es/tree/Tree";
 import classNames from "classnames";
@@ -200,8 +207,11 @@ const createNode = (value: DataEntry, values: DataEntry[], generalName: string) 
     if (isGroup(value)) {
         icon = value.id === generalId ? <FolderOpenFilled /> : <FolderOpenOutlined />;
     }
+    if (isGroup(value) && value.vault?.isShared) {
+        icon = <TeamOutlined />;
+    }
     if (value.vault?.isDamaged) {
-        icon = <WarningOutlined />;
+        icon = value.vault.isWaiting ? <ClockCircleOutlined /> : <WarningOutlined />;
     }
     const result: DataNode & { data: DataEntry } = {
         title: value.id === generalId ? generalName : value.name,

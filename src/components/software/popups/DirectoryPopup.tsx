@@ -22,7 +22,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 */
 
-import { Button, Form, Input, Modal } from "antd";
+import { Button, Checkbox, Form, Input, Modal } from "antd";
 import * as React from "react";
 import { useLocalize } from "../../../I18n";
 import type { DataEntry } from "../../../types/PasswordEntry";
@@ -35,10 +35,12 @@ type DirectoryPopupProps = {
     visible: boolean;
     /** The directory to rename, or `undefined` to create a new one. */
     directory: DataEntry | undefined;
+    /** A value indicating whether the user can create shared directories. */
+    canShare: boolean;
     /** A value indicating whether the directory is being saved. */
     busy: boolean;
     /** Occurs when the popup is closed. The name is given if the user accepted the popup. */
-    onClose: (name?: string) => void;
+    onClose: (name?: string, isShared?: boolean) => void;
 };
 
 /**
@@ -46,12 +48,16 @@ type DirectoryPopupProps = {
  * @param param0 The component props: {@link DirectoryPopupProps}.
  * @returns A component.
  */
-const DirectoryPopup = ({ visible, directory, busy, onClose }: DirectoryPopupProps) => {
+const DirectoryPopup = ({ visible, directory, canShare, busy, onClose }: DirectoryPopupProps) => {
     const lv = useLocalize("vault");
     const le = useLocalize("entries");
     const lu = useLocalize("ui");
+    const lh = useLocalize("sharing");
 
-    const onFinish = React.useCallback(({ name }: { name: string }) => onClose(name.trim()), [onClose]);
+    const onFinish = React.useCallback(
+        ({ name, isShared }: { name: string; isShared?: boolean }) => onClose(name.trim(), isShared),
+        [onClose]
+    );
     const onCancel = React.useCallback(() => onClose(), [onClose]);
 
     return (
@@ -72,6 +78,11 @@ const DirectoryPopup = ({ visible, directory, busy, onClose }: DirectoryPopupPro
                 >
                     <Input autoComplete="off" autoFocus />
                 </Form.Item>
+                {canShare && !directory && (
+                    <Form.Item name="isShared" valuePropName="checked" extra={lh("sharedFolderHint")}>
+                        <Checkbox>{lh("sharedFolder")}</Checkbox>
+                    </Form.Item>
+                )}
                 <div className="Popup-ButtonRow">
                     <Button htmlType="submit" loading={busy}>
                         {lu("ok")}

@@ -61,6 +61,8 @@ Only the file encryption and the libraries in `src-tauri/crates` have unit tests
 - In the vault the folder is chosen separately and `tags` doesn't affect it. Don't use `updateDataSource` or `deleteEntryOrCategory` there.
 - The server's commands tell each change only once, so all of them go through the queue (`run`) of `useVault`. Results that arrive after locking or signing out must be dropped.
 - Nothing of the vault may stay in the view or its state after locking or signing out.
+- Each item has the user's permission in `vault`: check `canWrite` and `canModify` before offering a change. A new way to save entries must not pick a shared folder by itself, as importing and **Add item** don't.
+- `SharingPopup` and `GroupsPopup` read the vault from `useVault` and keep only unsaved changes, with the revision they are based on. Neither reads names or access from anywhere but `server-client`, which has checked them.
 - `server-client/src/offline.rs` keeps the encrypted copy for reading without a connection in the `vaults` folder of the app's local data. It must never contain readable data. The copy also remembers what has been received, so that older data from the server is refused.
 
 **Data model** (`src/types/PasswordEntry.ts`, `src/misc/DataUtils.ts`, `src/utilities/app/Files.ts`):

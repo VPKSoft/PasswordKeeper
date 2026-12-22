@@ -26,7 +26,9 @@ import * as React from "react";
 import { useLocalize } from "../I18n";
 import type { DataEntry, FileOptions } from "../types/PasswordEntry";
 import {
+    type AccessGrant,
     type EntryChanges,
+    type GroupMember,
     type OpenedEntry,
     type ServerError,
     type ServerStatus,
@@ -36,6 +38,7 @@ import {
 } from "../utilities/app/Server";
 import {
     type ImportResult,
+    type PlaceholderNames,
     type VaultData,
     applyChanges,
     compareImported,
@@ -82,7 +85,10 @@ const useVault = (canOpen: boolean, onSessionLost: (error: ServerError) => void)
     const [settings, setSettings] = React.useState<VaultSettings>(noSettings);
     const [connectionError, setConnectionError] = React.useState<ServerError>();
     const lv = useLocalize("vault");
-    const damagedName = lv("damaged");
+    const names = React.useMemo<PlaceholderNames>(
+        () => ({ damaged: lv("damaged"), waiting: lv("waitingForKey") }),
+        [lv]
+    );
 
     const dataRef = React.useRef<VaultData>(emptyVault);
     const settingsRef = React.useRef<VaultSettings>(noSettings);
@@ -324,15 +330,17 @@ const useVault = (canOpen: boolean, onSessionLost: (error: ServerError) => void)
     );
 
     /**
-     * Creates a directory, or changes the name of an existing one.
+     * Creates a directory, or changes the name of an existing one. Only a new directory can be made a shared one.
      * @returns The identifier of the directory in the user interface.
      */
     const saveDirectory = React.useCallback(
-        (name: string, directory?: DataEntry, isGeneral?: boolean) =>
+        (name: string, directory?: DataEntry, options?: { isGeneral?: boolean; isShared?: boolean }) =>
             run(async isCurrent => {
                 if (!directory?.vault) {
-                    const properties = JSON.stringify({ name, ...(isGeneral && { isGeneral }) });
-                    const [id, changes] = await serverCommands.createDirectory(properties);
+                    const properties = JSON.stringify({ name, ...(options?.isGeneral && { isGeneral: true }) });
+                    const [id, changes] = options?.isShared
+                        ? await serverCommands.createSharedDirectory(properties)
+                        : await serverCommands.createDirectory(properties);
                     apply(changes, isCurrent);
                     return getId(id);
                 }
@@ -358,6 +366,45 @@ const useVault = (canOpen: boolean, onSessionLost: (error: ServerError) => void)
     );
 
     /**
+     * Gets who a directory can be shared with.
+     */
+    const loadShareTargets = React.useCallback(() => run(() => serverCommands.shareTargets()), [run]);
+
+    /**
+     * Changes who can use a shared directory.
+     */
+    const saveAccess = React.useCallback(
+        (directoryId: string, revision: number, grants: AccessGrant[]) =>
+            run(async isCurrent =>
+                apply(await serverCommands.setDirectoryAccess(directoryId, revision, grants), isCurrent)
+            ),
+        [apply, run]
+    );
+
+    /**
+     * Creates a group.
+     * @returns The identifier of the group.
+     */
+    const createGroup = React.useCallback(
+        (name: string) =>
+            run(async isCurrent => {
+                const [id, changes] = await serverCommands.createGroup(name);
+                apply(changes, isCurrent);
+                return id;
+            }),
+        [apply, run]
+    );
+
+    /**
+     * Changes the members of a group.
+     */
+    const saveMembers = React.useCallback(
+        (groupId: string, revision: number, members: GroupMember[]) =>
+            run(async isCurrent => apply(await serverCommands.setGroupMembers(groupId, revision, members), isCurrent)),
+        [apply, run]
+    );
+
+    /**
      * Gets the earlier versions of an entry, or the deleted entries of all directories if no entry is given.
      */
     const loadOldEntries = React.useCallback(
@@ -367,8 +414,10 @@ const useVault = (canOpen: boolean, onSessionLost: (error: ServerError) => void)
                     return await serverCommands.entryRevisions(entry.vault.id);
                 }
                 const result: OpenedEntry[] = [];
-                for (const { id } of dataRef.current.directories) {
-                    result.push(...(await serverCommands.deletedEntries(id)));
+                for (const { id, isWaitingForKey } of dataRef.current.directories) {
+                    if (!isWaitingForKey) {
+                        result.push(...(await serverCommands.deletedEntries(id)));
+                    }
                 }
                 return result.sort((a, b) => (b.deletedAt ?? "").localeCompare(a.deletedAt ?? ""));
             }),
@@ -393,8 +442,8 @@ const useVault = (canOpen: boolean, onSessionLost: (error: ServerError) => void)
     );
 
     const toDisplayed = React.useCallback(
-        (entry: OpenedEntry) => toDataEntry(entry, getId(entry.id), getId(entry.directoryId), damagedName),
-        [damagedName, getId]
+        (entry: OpenedEntry) => toDataEntry(entry, getId(entry.id), getId(entry.directoryId), names.damaged),
+        [getId, names]
     );
 
     const saveOptions = React.useCallback(
@@ -469,7 +518,7 @@ const useVault = (canOpen: boolean, onSessionLost: (error: ServerError) => void)
         []
     );
 
-    const dataSource = React.useMemo(() => toDataSource(data, getId, damagedName), [damagedName, data, getId]);
+    const dataSource = React.useMemo(() => toDataSource(data, getId, names), [data, getId, names]);
 
     return {
         status,
@@ -483,6 +532,8 @@ const useVault = (canOpen: boolean, onSessionLost: (error: ServerError) => void)
         isOffline,
         connectionError,
         dataSource,
+        /** The vault as it came from the backend. */
+        data,
         options: settings.values.fileOptions,
         refresh,
         lock,
@@ -493,6 +544,10 @@ const useVault = (canOpen: boolean, onSessionLost: (error: ServerError) => void)
         deleteEntry,
         saveDirectory,
         deleteDirectory,
+        loadShareTargets,
+        saveAccess,
+        createGroup,
+        saveMembers,
         loadOldEntries,
         restoreEntry,
         toDisplayed,

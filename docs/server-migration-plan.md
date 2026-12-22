@@ -1,6 +1,6 @@
 # Server migration plan
 
-Status: **phases 1–4 are implemented**: the encryption library in [`src-tauri/crates/vault-crypto`](../src-tauri/crates/vault-crypto/README.md), and the database and server base in [`server`](../server/README.md). The app signs in to a server in **Tools > Server account**, through [`src-tauri/crates/server-client`](../src-tauri/crates/server-client/src/lib.rs). It then shows the user's own passwords from the server instead of a file, and can import and export `.pkd` files. Without a server the app works with files as before. The server and `server-client` also have sharing, the first part of phase 5; the app has no views for it yet. The choices still open are in [Decisions to confirm](#decisions-to-confirm).
+Status: **phases 1–5 are implemented**: the encryption library in [`src-tauri/crates/vault-crypto`](../src-tauri/crates/vault-crypto/README.md), and the database and server base in [`server`](../server/README.md). The app signs in to a server in **Tools > Server account**, through [`src-tauri/crates/server-client`](../src-tauri/crates/server-client/src/lib.rs). It then shows the user's own passwords from the server instead of a file, and can import and export `.pkd` files. Without a server the app works with files as before. Folders can be shared with users and groups. Phase 6, the release, is next. The choices still open are in [Decisions to confirm](#decisions-to-confirm).
 
 ## Goal
 
@@ -292,6 +292,10 @@ HTTPS and JSON, with encrypted values as Base64. The OpenAPI description is gene
   - The copy is one file for each user and server, with the same encrypted contents and keys as on the server. Opening it needs the master password and the account key.
   - It is used when the server doesn't answer at sign-in. Without a connection the server can't refuse anything: a removed user or device can still open the copy it has, and a changed master password applies to it only after the next sign-in with a connection.
 - **Vault and files:** a signed-in user sees the vault in the same views as a file. If a file has unsaved changes, the vault waits until it is saved or closed.
+- **Sharing:** a user with the role `manager` chooses when creating a folder whether it is shared. It can't be changed later, so that nothing personal is shared by accident. Importing a file never uses a shared folder, and shared folders are marked when choosing where to save.
+  - **Items > Sharing** shows who has access and their fingerprints, and **Tools > Groups** the groups. Those who can't change them can still see them, also offline.
+  - After removing someone the app lists the entries with a password or a 2FA key they have seen. It doesn't do so when the admin removes someone, as the admin's app can't see the entries.
+  - A notice tells the managers of a group when someone waits for them.
 - **Editing on two devices:** if an entry has changed on another device, the app asks before saving over it. The other version stays in the earlier versions.
 
 ### Moving existing data

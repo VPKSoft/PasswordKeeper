@@ -48,18 +48,20 @@ import { StyledConfirmPopup } from "./components/software/popups/ConfirmPopup";
 import { DirectoryPopup } from "./components/software/popups/DirectoryPopup";
 import { StyledEditEntryPopup } from "./components/software/popups/EditEntryPopup";
 import { FilePreferencesPopupStyled } from "./components/software/popups/FilePreferencesPopup";
+import { StyledGroupsPopup } from "./components/software/popups/GroupsPopup";
 import { ImportResultPopup } from "./components/software/popups/ImportResultPopup";
 import { StyledOldEntriesPopup } from "./components/software/popups/OldEntriesPopup";
 import { StyledOpenSaveFilePopup } from "./components/software/popups/OpenSaveFilePopup";
 import { StyledPreferencesPopup } from "./components/software/popups/PreferencesPopup";
 import { StyledQueryPasswordPopup } from "./components/software/popups/QueryPasswordPopup";
 import { StyledServerPopup } from "./components/software/popups/ServerPopup";
+import { StyledSharingPopup } from "./components/software/popups/SharingPopup";
 import { useAntdTheme, useAntdToken } from "./context/AntdThemeContext";
 import { useCaptureClipboardCopy } from "./hooks/UseCaptureClipboardCopy";
 import { useSecureStorage } from "./hooks/UseSecureStorage";
 import { TimeInterval, useTimeout } from "./hooks/UseTimeout";
 import { useVault } from "./hooks/UseVault";
-import { deleteEntryOrCategory, generalId, newEntry, updateDataSource } from "./misc/DataUtils";
+import { canWrite, deleteEntryOrCategory, generalId, newEntry, updateDataSource } from "./misc/DataUtils";
 import { DialogButtons, DialogResult, FileQueryMode, ModifyType, PopupType } from "./types/Enums";
 import type { DataEntry, FileData, FileOptions, GeneralEntry } from "./types/PasswordEntry";
 import { generateTags, loadFile, saveFile } from "./utilities/app/Files";
@@ -90,6 +92,7 @@ const App = ({ className }: AppProps) => {
     const lm = useLocalize("messages");
     const ls = useLocalize("server");
     const lv = useLocalize("vault");
+    const lh = useLocalize("sharing");
 
     const { token } = useAntdToken();
 
@@ -129,6 +132,8 @@ const App = ({ className }: AppProps) => {
     const [saving, setSaving] = React.useState(false);
     const [directoryVisible, setDirectoryVisible] = React.useState(false);
     const [editDirectory, setEditDirectory] = React.useState<DataEntry>();
+    const [sharedDirectoryId, setSharedDirectoryId] = React.useState<number>();
+    const [groupsVisible, setGroupsVisible] = React.useState(false);
     const [conflictEntry, setConflictEntry] = React.useState<DataEntry>();
     const [oldEntriesVisible, setOldEntriesVisible] = React.useState(false);
     const [historyEntry, setHistoryEntry] = React.useState<DataEntry>();
@@ -204,6 +209,8 @@ const App = ({ className }: AppProps) => {
     // Closes the popups that display something from the vault.
     const closeVaultPopups = React.useCallback(() => {
         setDirectoryVisible(false);
+        setSharedDirectoryId(undefined);
+        setGroupsVisible(false);
         setConflictEntry(undefined);
         setOldEntriesVisible(false);
         setHistoryEntry(undefined);
@@ -485,12 +492,16 @@ const App = ({ className }: AppProps) => {
 
     // The name for a new or renamed directory was given.
     const onDirectoryClose = React.useCallback(
-        async (name?: string) => {
+        async (name?: string, isShared?: boolean) => {
             if (name !== undefined) {
                 setSaving(true);
                 try {
                     if (name !== editDirectory?.name) {
-                        selectVaultItem(await vault.saveDirectory(name, editDirectory));
+                        const id = await vault.saveDirectory(name, editDirectory, { isShared });
+                        selectVaultItem(id);
+                        if (isShared && !editDirectory) {
+                            setSharedDirectoryId(id);
+                        }
                     }
                 } catch (error) {
                     notifyServerError(error);
@@ -570,6 +581,10 @@ const App = ({ className }: AppProps) => {
 
     const onImportResultClose = React.useCallback(() => setImportedFile(undefined), []);
 
+    const onSharingClose = React.useCallback(() => setSharedDirectoryId(undefined), []);
+    const onGroupsShow = React.useCallback(() => setGroupsVisible(true), []);
+    const onGroupsClose = React.useCallback(() => setGroupsVisible(false), []);
+
     // Gets the latest changes from the server.
     const refreshVault = React.useCallback(() => {
         vault.refresh().catch(notifyServerError);
@@ -594,6 +609,14 @@ const App = ({ className }: AppProps) => {
                 case "add_directory": {
                     setEditDirectory(undefined);
                     setDirectoryVisible(true);
+                    break;
+                }
+                case "sharing": {
+                    setSharedDirectoryId(entry?.parentId === -1 ? entry.id : entry?.parentId);
+                    break;
+                }
+                case "groups": {
+                    setGroupsVisible(true);
                     break;
                 }
                 case "history": {
@@ -790,13 +813,14 @@ const App = ({ className }: AppProps) => {
     const addItem = React.useCallback(async () => {
         setEntryEditMode(ModifyType.New);
         if (isVault) {
-            const directories = dataSource.filter(f => f.parentId === -1 && !f.vault?.isDamaged);
+            const directories = dataSource.filter(f => f.parentId === -1 && !f.vault?.isDamaged && canWrite(f));
             const selectedId = entry?.parentId === -1 ? entry.id : entry?.parentId;
-            let parentId = (directories.find(f => f.id === selectedId) ?? directories[0])?.id;
+            const personal = directories.find(f => !f.vault?.isShared);
+            let parentId = (directories.find(f => f.id === selectedId) ?? personal)?.id;
             if (parentId === undefined) {
-                // The vault is empty. The entries need a directory.
+                // There is no directory of the user's own. A shared one is used only if the user has selected it.
                 try {
-                    parentId = await vault.saveDirectory(lv("general"), undefined, true);
+                    parentId = await vault.saveDirectory(lv("general"), undefined, { isGeneral: true });
                 } catch (error) {
                     notifyServerError(error);
                     return;
@@ -816,16 +840,20 @@ const App = ({ className }: AppProps) => {
     const deleteQueryMessage = React.useMemo(() => {
         if (isVault) {
             const count = dataSource.filter(f => f.parentId === entry?.id).length;
-            return entry?.parentId === -1
-                ? lv("queryDeleteDirectory", undefined, { name: entry.name, count }, false)
-                : lv("queryDeleteEntry", undefined, { entry: entry?.name }, false);
+            if (entry?.parentId === -1) {
+                const values = { name: entry.name, count };
+                return entry.vault?.isShared
+                    ? lh("queryDeleteShared", undefined, values, false)
+                    : lv("queryDeleteDirectory", undefined, values, false);
+            }
+            return lv("queryDeleteEntry", undefined, { entry: entry?.name }, false);
         }
         const message =
             entry?.parentId === -1
                 ? lm("queryDeleteTag", undefined, { tag: entry?.name })
                 : lm("queryDeleteEntry", undefined, { entry: entry?.name });
         return message;
-    }, [dataSource, entry, isVault, lm, lv]);
+    }, [dataSource, entry, isVault, lh, lm, lv]);
 
     // A callback for the ConfirmPopup after querying about deleting a selected category or entry.
     const deleteEntry = React.useCallback(
@@ -1078,6 +1106,15 @@ const App = ({ className }: AppProps) => {
     }, [onTreeResize]);
 
     const directories = React.useMemo(() => dataSource.filter(f => f.parentId === -1), [dataSource]);
+    const sharedDirectory = directories.find(f => f.id === sharedDirectoryId)?.vault?.id;
+    // Someone waits until the user approves them or takes the group into use
+    const waitingGroups = React.useMemo(
+        () =>
+            vault.data.groups
+                .filter(f => f.isManager && !f.isDeleted && (!f.isInUse || f.members.some(m => m.isWaiting)))
+                .map(f => f.name),
+        [vault.data.groups]
+    );
     const allTags = React.useMemo(
         () => (isVault ? generateTags(dataSource) : dataTags.values),
         [dataSource, dataTags.values, isVault]
@@ -1137,6 +1174,8 @@ const App = ({ className }: AppProps) => {
                         isOffline={vault.isOffline}
                         error={vault.connectionError}
                         locale={settings.locale}
+                        waitingGroups={waitingGroups}
+                        onShowGroups={onGroupsShow}
                         onSignIn={signInAgain}
                         onRetry={refreshVault}
                     />
@@ -1203,8 +1242,30 @@ const App = ({ className }: AppProps) => {
                 <DirectoryPopup //
                     visible={directoryVisible}
                     directory={editDirectory}
+                    canShare={vault.status?.user?.role === "manager"}
                     busy={saving}
                     onClose={onDirectoryClose}
+                />
+                <StyledSharingPopup //
+                    directoryId={sharedDirectory}
+                    data={vault.data}
+                    status={vault.status}
+                    readOnly={vault.isOffline}
+                    loadTargets={vault.loadShareTargets}
+                    onSave={vault.saveAccess}
+                    onRefresh={vault.refresh}
+                    onClose={onSharingClose}
+                />
+                <StyledGroupsPopup //
+                    visible={isVault && groupsVisible}
+                    data={vault.data}
+                    status={vault.status}
+                    readOnly={vault.isOffline}
+                    loadTargets={vault.loadShareTargets}
+                    onCreate={vault.createGroup}
+                    onSave={vault.saveMembers}
+                    onRefresh={vault.refresh}
+                    onClose={onGroupsClose}
                 />
                 <StyledOldEntriesPopup //
                     visible={oldEntriesVisible}

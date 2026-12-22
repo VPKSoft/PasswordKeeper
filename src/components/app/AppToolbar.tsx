@@ -34,6 +34,7 @@ import {
     faSliders,
     faSquarePlus,
     faTrashCan,
+    faUserPlus,
 } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { Button, Tooltip } from "antd";
@@ -41,6 +42,7 @@ import classNames from "classnames";
 import * as React from "react";
 import { styled } from "styled-components";
 import { useLocalize } from "../../I18n";
+import { canModify } from "../../misc/DataUtils";
 import type { DataEntry } from "../../types/PasswordEntry";
 import type { CommonProps } from "../Types";
 import { type SearchTextBoxValue, StyledSearchTextBox } from "../reusable/inputs/SearchTextBox";
@@ -111,6 +113,7 @@ const AppToolbar = ({
     const lm = useLocalize("menu");
     const ls = useLocalize("settings");
     const lv = useLocalize("vault");
+    const lh = useLocalize("sharing");
 
     // Clear the search box when the Escape key is pressed.
     const onSearchKeyDown = React.useCallback(
@@ -136,14 +139,14 @@ const AppToolbar = ({
                 <Button //
                     icon={<FontAwesomeIcon icon={faPen} />}
                     onClick={editClick}
-                    disabled={entry === undefined || readOnly || entry.vault?.isDamaged}
+                    disabled={entry === undefined || readOnly || entry.vault?.isDamaged || !canModify(entry)}
                 />
             </Tooltip>
             <Tooltip title={lm("itemDelete")}>
                 <Button //
                     icon={<FontAwesomeIcon icon={faTrashCan} />}
                     onClick={deleteClick}
-                    disabled={entry === undefined || readOnly}
+                    disabled={entry === undefined || readOnly || !canModify(entry)}
                 />
             </Tooltip>
             {isVault ? (
@@ -153,6 +156,13 @@ const AppToolbar = ({
                             icon={<FontAwesomeIcon icon={faFolderPlus} />}
                             onClick={() => onVaultAction("add_directory")}
                             disabled={readOnly}
+                        />
+                    </Tooltip>
+                    <Tooltip title={lh("sharing")}>
+                        <Button
+                            icon={<FontAwesomeIcon icon={faUserPlus} />}
+                            onClick={() => onVaultAction("sharing")}
+                            disabled={!entry?.vault?.isShared}
                         />
                     </Tooltip>
                     <Tooltip title={lv("sync")}>

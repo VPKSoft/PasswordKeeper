@@ -1,6 +1,7 @@
 {
     "general": "Yleiset",
     "damaged": "(ei voida avata)",
+    "waitingForKey": "(odottaa pääsyä)",
     "directory": "Kansio",
     "addDirectory": "Lisää kansio",
     "renameDirectory": "Nimeä kansio uudelleen",

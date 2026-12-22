@@ -25,7 +25,15 @@ SOFTWARE.
 import { generalId } from "../../misc/DataUtils";
 import type { DataEntry, FileData, FileOptions } from "../../types/PasswordEntry";
 import { generateTags, unCategorized } from "./Files";
-import type { EntryToSave, OpenedDirectory, OpenedEntry, VaultContents } from "./Server";
+import type {
+    EntryToSave,
+    KnownUser,
+    OpenedDirectory,
+    OpenedEntry,
+    OpenedGroup,
+    Permission,
+    VaultContents,
+} from "./Server";
 
 /** The largest content of an entry in bytes. The server doesn't accept more than 1 MiB with the padding. */
 const maxContentLength = 1024 * 1024 - 4;
@@ -43,9 +51,19 @@ type VaultData = {
     directories: OpenedDirectory[];
     /** The entries by their identifiers. */
     entries: ReadonlyMap<string, OpenedEntry>;
+    groups: OpenedGroup[];
+    users: KnownUser[];
 };
 
-const emptyVault: VaultData = { directories: [], entries: new Map() };
+const emptyVault: VaultData = { directories: [], entries: new Map(), groups: [], users: [] };
+
+/** The names to display for the items that can't be opened. */
+type PlaceholderNames = {
+    /** The data has been damaged. */
+    damaged: string;
+    /** Nobody has given the key of the directory yet. */
+    waiting: string;
+};
 
 /** What to do to import a file. */
 type ImportPlan = {
@@ -83,7 +101,7 @@ const applyChanges = (data: VaultData, changes: VaultContents): VaultData => {
     for (const entry of changes.entries) {
         entries.set(entry.id, entry);
     }
-    return { directories: changes.directories, entries };
+    return { directories: changes.directories, entries, groups: changes.groups, users: changes.users };
 };
 
 /**
@@ -106,21 +124,41 @@ const directoryProperties = (directory: OpenedDirectory) => {
 };
 
 /**
+ * Gets what the user can do in a directory.
+ * @param directory The directory.
+ * @returns The permission. Without a proof of a better one, the user can only read.
+ */
+const directoryPermission = (directory: OpenedDirectory): Permission =>
+    directory.isShared ? (directory.access?.permission ?? "read") : "manage";
+
+/**
  * Converts an entry of the vault for displaying and editing.
  * @param entry The entry.
  * @param id The identifier used in the user interface.
  * @param parentId The identifier of the directory in the user interface.
  * @param damagedName The name to display if the entry could not be opened.
+ * @param directory The directory of the entry.
  * @returns The converted entry.
  */
-const toDataEntry = (entry: OpenedEntry, id: number, parentId: number, damagedName: string): DataEntry => {
+const toDataEntry = (
+    entry: OpenedEntry,
+    id: number,
+    parentId: number,
+    damagedName: string,
+    directory?: OpenedDirectory
+): DataEntry => {
     const content = parseObject<DataEntry>(entry.content);
     const isDamaged = typeof content?.name !== "string";
     return {
         ...(isDamaged ? { name: damagedName } : content),
         id,
         parentId,
-        vault: { id: entry.id, revision: entry.revision, isDamaged },
+        vault: {
+            id: entry.id,
+            revision: entry.revision,
+            isDamaged,
+            ...(directory && { isShared: directory.isShared, permission: directoryPermission(directory) }),
+        },
     };
 };
 
@@ -128,23 +166,53 @@ const toDataEntry = (entry: OpenedEntry, id: number, parentId: number, damagedNa
  * Converts the vault to a list of categories and entries like those of a file.
  * @param data The vault.
  * @param getId Gets an identifier for the user interface. It must stay the same for the same item.
- * @param damagedName The name to display for items that could not be opened.
+ * @param names The names to display for items that could not be opened.
  * @returns The list.
  */
-const toDataSource = (data: VaultData, getId: (id: string) => number, damagedName: string): DataEntry[] => [
-    ...data.directories.map(directory => {
-        const properties = directoryProperties(directory);
-        return {
-            name: properties?.name ?? damagedName,
-            id: getId(directory.id),
-            parentId: -1,
-            vault: { id: directory.id, revision: directory.revision, isDamaged: !properties },
-        };
-    }),
-    ...[...data.entries.values()].map(entry =>
-        toDataEntry(entry, getId(entry.id), getId(entry.directoryId), damagedName)
-    ),
-];
+const toDataSource = (data: VaultData, getId: (id: string) => number, names: PlaceholderNames): DataEntry[] => {
+    const directories = new Map(data.directories.map(directory => [directory.id, directory]));
+    return [
+        ...data.directories.map(directory => {
+            const properties = directoryProperties(directory);
+            return {
+                name: properties?.name ?? (directory.isWaitingForKey ? names.waiting : names.damaged),
+                id: getId(directory.id),
+                parentId: -1,
+                vault: {
+                    id: directory.id,
+                    revision: directory.revision,
+                    isDamaged: !properties,
+                    isShared: directory.isShared,
+                    isWaiting: directory.isWaitingForKey,
+                    permission: directoryPermission(directory),
+                },
+            };
+        }),
+        ...[...data.entries.values()].map(entry =>
+            toDataEntry(
+                entry,
+                getId(entry.id),
+                getId(entry.directoryId),
+                names.damaged,
+                directories.get(entry.directoryId)
+            )
+        ),
+    ];
+};
+
+/**
+ * Finds the passwords that someone may still know after losing the access to directories.
+ * @param data The vault.
+ * @param directoryIds The identifiers of the directories.
+ * @returns The names of the entries with a password.
+ */
+const getKnownPasswords = (data: VaultData, directoryIds: string[]) =>
+    [...data.entries.values()]
+        .filter(entry => directoryIds.includes(entry.directoryId))
+        .map(entry => parseObject<DataEntry>(entry.content))
+        .filter(entry => entry?.password || entry?.otpAuthKey)
+        .map(entry => entry?.name ?? "")
+        .sort((a, b) => a.localeCompare(b));
 
 /**
  * Converts an entry to the content that is encrypted.
@@ -198,10 +266,10 @@ const nameOf = (content: string) => parseObject<DataEntry>(content)?.name ?? "";
  */
 const planImport = (entries: DataEntry[], data: VaultData, generalName: string): ImportPlan => {
     const plan: ImportPlan = { directories: [], existing: 0, tooLarge: [] };
-    const known = data.directories.map(directory => ({
-        id: directory.id,
-        properties: directoryProperties(directory),
-    }));
+    // Nothing of a file may end up in a directory that others can see
+    const known = data.directories
+        .filter(directory => !directory.isShared)
+        .map(directory => ({ id: directory.id, properties: directoryProperties(directory) }));
 
     const getDirectory = (name: string, isGeneral: boolean) => {
         const isSame = (item?: DirectoryProperties) =>
@@ -280,7 +348,7 @@ const toFileData = (data: VaultData, dataOptions?: FileOptions): { fileData: Fil
         ids.set(id, nextId);
         return nextId++;
     };
-    const items = toDataSource(data, getId, "");
+    const items = toDataSource(data, getId, { damaged: "", waiting: "" });
     // The entries of a directory that could not be opened can still be saved
     const damagedDirectories = new Set(items.filter(f => f.parentId === -1 && f.vault?.isDamaged).map(f => f.id));
     const entries: DataEntry[] = items
@@ -304,8 +372,10 @@ export {
     applyChanges,
     compareImported,
     directoryProperties,
+    directoryPermission,
     emptyVault,
     getEntriesToImport,
+    getKnownPasswords,
     parseObject,
     planImport,
     toContent,
@@ -313,4 +383,4 @@ export {
     toDataSource,
     toFileData,
 };
-export type { DirectoryProperties, ImportPlan, ImportResult, VaultData };
+export type { DirectoryProperties, ImportPlan, ImportResult, PlaceholderNames, VaultData };

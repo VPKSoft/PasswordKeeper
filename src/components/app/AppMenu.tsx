@@ -45,6 +45,8 @@ import {
     faSquarePlus,
     faTrashArrowUp,
     faTrashCan,
+    faUserGroup,
+    faUserPlus,
 } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { Menu, type MenuProps } from "antd";
@@ -53,12 +55,21 @@ import type { MenuInfo, MenuMode } from "rc-menu/lib/interface";
 import * as React from "react";
 import { styled } from "styled-components";
 import { useLocalize } from "../../I18n";
+import { canModify } from "../../misc/DataUtils";
 import type { DataEntry } from "../../types/PasswordEntry";
 import type { CommonProps } from "../Types";
 import { darkModeMenuBackground, lightModeMenuBackground } from "./AntdConstants";
 
 /** The actions that are available only when the vault on the server is displayed. */
-type VaultActionNames = "sync" | "import" | "export" | "add_directory" | "history" | "deleted_entries";
+type VaultActionNames =
+    | "sync"
+    | "import"
+    | "export"
+    | "add_directory"
+    | "history"
+    | "deleted_entries"
+    | "sharing"
+    | "groups";
 
 type ActionNames =
     | "new"
@@ -88,6 +99,7 @@ const makeKey = (action: ActionNames) => {
  * @param isNewFile A value indicating whether the file is a new file.
  * @param isfileChanged A value indicating whether the file has been changed.
  * @param localizeVault The localization function for the vault.
+ * @param localizeSharing The localization function for sharing.
  * @param isVault A value indicating whether the vault on the server is displayed instead of a file.
  * @param readOnly A value indicating whether nothing can be changed.
  * @returns A localized menu structure for the application.
@@ -97,6 +109,7 @@ const appMenuData = (
     entry: DataEntry | undefined,
     isfileChanged: boolean,
     localizeVault: (entryName: string) => string,
+    localizeSharing: (entryName: string) => string,
     isVault: boolean,
     readOnly: boolean
 ): MenuProps["items"] => {
@@ -180,13 +193,13 @@ const appMenuData = (
                     label: localize("itemEdit"),
                     key: makeKey("edit"),
                     icon: <FontAwesomeIcon icon={faPen} />,
-                    disabled: entry === undefined || readOnly || entry.vault?.isDamaged,
+                    disabled: entry === undefined || readOnly || entry.vault?.isDamaged || !canModify(entry),
                 },
                 {
                     label: localize("itemDelete"),
                     key: makeKey("delete"),
                     icon: <FontAwesomeIcon icon={faTrashCan} />,
-                    disabled: entry === undefined || readOnly,
+                    disabled: entry === undefined || readOnly || !canModify(entry),
                 },
                 ...(isVault
                     ? [
@@ -196,6 +209,12 @@ const appMenuData = (
                               faClockRotateLeft,
                               readOnly || entry === undefined || entry.parentId === -1
                           ),
+                          {
+                              label: localizeSharing("sharing"),
+                              key: makeKey("sharing"),
+                              icon: <FontAwesomeIcon icon={faUserPlus} />,
+                              disabled: !entry?.vault?.isShared,
+                          },
                           vaultItem("deleted_entries", "deletedEntries", faTrashArrowUp, readOnly),
                       ]
                     : []),
@@ -215,6 +234,15 @@ const appMenuData = (
                     key: makeKey("server"),
                     icon: <FontAwesomeIcon icon={faServer} />,
                 },
+                ...(isVault
+                    ? [
+                          {
+                              label: localizeSharing("groups"),
+                              key: makeKey("groups"),
+                              icon: <FontAwesomeIcon icon={faUserGroup} />,
+                          },
+                      ]
+                    : []),
                 {
                     label: localize("help"),
                     key: makeKey("help"),
@@ -270,11 +298,12 @@ const AppMenu = ({
 }: AppMenuProps) => {
     const lm = useLocalize("menu");
     const lv = useLocalize("vault");
+    const lh = useLocalize("sharing");
 
     // Memoize the menu to prevent re-rendering all the time.
     const menuData = React.useMemo(() => {
-        return appMenuData(lm, entry, isfileChanged, lv, isVault, readOnly);
-    }, [entry, isVault, isfileChanged, lm, lv, readOnly]);
+        return appMenuData(lm, entry, isfileChanged, lv, lh, isVault, readOnly);
+    }, [entry, isVault, isfileChanged, lh, lm, lv, readOnly]);
 
     const onClick: MenuProps["onClick"] = React.useCallback(
         (e: MenuInfo) => {
