@@ -119,7 +119,7 @@ const OldEntriesPopup = ({
         <Modal
             title={entry ? lv("historyOf", undefined, { name: entry.name }, false) : lv("deletedEntries")}
             open={visible}
-            width={850}
+            width={900}
             centered
             footer={null}
             onCancel={onClose}
@@ -204,12 +204,17 @@ const StyledOldEntriesPopup = styled(OldEntriesPopup)`
         margin: 10px 0;
     }
     .OldEntries-list {
-        width: 50%;
+        width: 40%;
         cursor: pointer;
     }
     .OldEntries-entry {
-        width: 50%;
+        width: 60%;
         min-height: 0px;
+        // If everything does not fit, scroll instead of going over the buttons
+        overflow-y: auto;
+        .EntryNotesEditor-TextArea {
+            min-height: 80px;
+        }
     }
     .Popup-ButtonRow {
         display: flex;
