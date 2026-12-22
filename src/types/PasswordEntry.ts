@@ -91,6 +91,12 @@ type VaultItem = {
     revision: number;
     /** A value indicating whether the item could not be opened. */
     isDamaged: boolean;
+    /** A value indicating whether the item is in a shared directory, or is one. */
+    isShared?: boolean;
+    /** A value indicating whether the directory can't be opened yet, as nobody has given the key. */
+    isWaiting?: boolean;
+    /** What the user can do in the directory. */
+    permission?: "read" | "write" | "manage";
 };
 
 /**

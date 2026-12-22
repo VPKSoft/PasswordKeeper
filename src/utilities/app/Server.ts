@@ -123,6 +123,83 @@ type OpenedDirectory = {
     revision: number;
     /** What the app has saved as JSON, or `null` if it could not be opened. */
     properties: string | null;
+    isShared: boolean;
+    /** A value indicating whether the app of someone who manages the directory hasn't given the key yet. */
+    isWaitingForKey: boolean;
+    /** Who can use a shared directory, or `null` if the signatures don't prove it. */
+    access: DirectoryAccess | null;
+};
+
+/** What a user can do in a directory. Each one includes those before it. */
+type Permission = "read" | "write" | "manage";
+
+/** A permission for either a user or a group. */
+type AccessGrant = {
+    userId: string | null;
+    groupId: string | null;
+    permission: Permission;
+};
+
+/** Who can use a shared directory. */
+type DirectoryAccess = {
+    /** The revision that is needed for changing the access. */
+    revision: number;
+    /** The identifier of the user who created the directory. */
+    createdBy: string;
+    /** What the signed-in user can do, or `null` if nothing has been signed for them. */
+    permission: Permission | null;
+    grants: AccessGrant[];
+};
+
+/** A member of a group. */
+type GroupMember = {
+    userId: string;
+    isManager: boolean;
+    /** A value indicating whether the admin has added the member, but a manager of the group hasn't approved them. */
+    isWaiting: boolean;
+};
+
+/** A group of users. */
+type OpenedGroup = {
+    id: string;
+    name: string;
+    /** The revision that is needed for changing the members. */
+    revision: number;
+    isDeleted: boolean;
+    /** False before a manager of the group has taken it into use. */
+    isInUse: boolean;
+    /** The identifier of the user who took the group into use. */
+    createdBy: string | null;
+    /** A value indicating whether the signed-in user can change the members. */
+    isManager: boolean;
+    members: GroupMember[];
+};
+
+/** A user of the shared directories and groups. */
+type KnownUser = {
+    id: string;
+    /** The names are missing if the keys of the user are not the same as before. */
+    userName: string | null;
+    displayName: string | null;
+    isActive: boolean;
+    /** The number to compare with the one the user sees, or `null` if the keys are not the same as before. */
+    fingerprint: string | null;
+};
+
+/** Who a directory can be shared with. */
+type ShareTargets = {
+    users: KnownUser[];
+    groups: OpenedGroup[];
+};
+
+/** A group, as the admin sees it. */
+type ManagedGroup = {
+    id: string;
+    name: string;
+    /** A value indicating whether a manager of the group has taken it into use. */
+    hasKey: boolean;
+    createdAt: string;
+    members: GroupMember[];
 };
 
 /** An entry of the vault. */
@@ -144,6 +221,10 @@ type VaultContents = {
     entries: OpenedEntry[];
     /** The identifiers of the entries that no longer exist. */
     removed: string[];
+    /** The groups of the signed-in user and those that use the same directories. */
+    groups: OpenedGroup[];
+    /** The users of the shared directories and the groups. */
+    users: KnownUser[];
 };
 
 /** An entry to save. */
@@ -231,6 +312,22 @@ const serverCommands = {
     vaultContents: () => invoke<VaultContents>("server_vault_contents"),
     createDirectory: (properties: string) =>
         invoke<[id: string, changes: VaultContents]>("server_create_directory", { properties }),
+    createSharedDirectory: (properties: string) =>
+        invoke<[id: string, changes: VaultContents]>("server_create_shared_directory", { properties }),
+    shareTargets: () => invoke<ShareTargets>("server_share_targets"),
+    setDirectoryAccess: (id: string, revision: number, grants: AccessGrant[]) =>
+        invoke<VaultContents>("server_set_directory_access", { id, revision, grants }),
+    createGroup: (name: string) => invoke<[id: string, changes: VaultContents]>("server_create_group", { name }),
+    setGroupMembers: (id: string, revision: number, members: GroupMember[]) =>
+        invoke<VaultContents>("server_set_group_members", { id, revision, members }),
+    groups: () => invoke<ManagedGroup[]>("server_groups"),
+    addGroup: (name: string) => invoke<ManagedGroup>("server_add_group", { name }),
+    renameGroup: (id: string, name: string) => invoke<void>("server_rename_group", { id, name }),
+    deleteGroup: (id: string) => invoke<void>("server_delete_group", { id }),
+    addGroupMember: (groupId: string, userId: string, isManager: boolean) =>
+        invoke<void>("server_add_group_member", { groupId, userId, isManager }),
+    removeGroupMember: (groupId: string, userId: string) =>
+        invoke<void>("server_remove_group_member", { groupId, userId }),
     updateDirectory: (id: string, revision: number, properties: string) =>
         invoke<VaultContents>("server_update_directory", { id, revision, properties }),
     deleteDirectory: (id: string) => invoke<VaultContents>("server_delete_directory", { id }),
@@ -274,19 +371,27 @@ const setLastSignIn = ({ server, user }: ServerStatus) => {
 
 export { getLastSignIn, minPasswordLength, serverCommands, setLastSignIn, toServerError, userNamePattern };
 export type {
+    AccessGrant,
     AssignableRole,
     AuditEvent,
+    DirectoryAccess,
     EntryChanges,
     EntryToSave,
+    GroupMember,
     Invitation,
     Invitee,
+    KnownUser,
+    ManagedGroup,
     ManagedUser,
     NewKeys,
     OpenedDirectory,
     OpenedEntry,
+    OpenedGroup,
+    Permission,
     ServerError,
     ServerSession,
     ServerStatus,
+    ShareTargets,
     UserChanges,
     VaultContents,
 };

@@ -44,15 +44,25 @@ type ServerAuditLogViewProps = {
 
 /**
  * Converts the details of an event to text.
- * @param details The details as a JSON object.
- * @returns The names and values separated with commas.
+ * @param details The details as JSON.
+ * @param names The names of the users and groups by their identifiers.
+ * @returns The names and values separated with commas. Those of the items of a list are in parentheses.
  */
-const formatDetails = (details: string) => {
+const formatDetails = (details: string, names: Map<string, string>) => {
+    const format = (value: unknown): string => {
+        if (Array.isArray(value)) {
+            return value.map(item => `(${format(item)})`).join(" ");
+        }
+        if (typeof value === "object" && value !== null) {
+            return Object.entries(value)
+                .filter(([, item]) => item !== null)
+                .map(([name, item]) => `${name}: ${format(item)}`)
+                .join(", ");
+        }
+        return names.get(String(value)) ?? String(value);
+    };
     try {
-        return Object.entries(JSON.parse(details) as Record<string, unknown>)
-            .filter(([, value]) => value !== null)
-            .map(([name, value]) => `${name}: ${value}`)
-            .join(", ");
+        return format(JSON.parse(details));
     } catch {
         return details;
     }
@@ -65,15 +75,24 @@ const formatDetails = (details: string) => {
  */
 const ServerAuditLogView = ({ locale, onSessionLost }: ServerAuditLogViewProps) => {
     const [events, setEvents] = React.useState<AuditEvent[]>([]);
-    const [userNames, setUserNames] = React.useState<Map<string, string>>(new Map());
+    const [names, setNames] = React.useState<Map<string, string>>(new Map());
     const [hasMore, setHasMore] = React.useState(false);
     const [busy, error, run] = useServerAction(onSessionLost);
     const ls = useLocalize("server");
 
     React.useEffect(() => {
         void run(async () => {
-            const [users, latest] = await Promise.all([serverCommands.users(), serverCommands.auditLog()]);
-            setUserNames(new Map(users.map(user => [user.id, user.userName])));
+            const [users, groups, latest] = await Promise.all([
+                serverCommands.users(),
+                serverCommands.groups(),
+                serverCommands.auditLog(),
+            ]);
+            setNames(
+                new Map([
+                    ...users.map(user => [user.id, user.userName] as const),
+                    ...groups.map(group => [group.id, group.name] as const),
+                ])
+            );
             setEvents(latest);
             setHasMore(latest.length === pageSize);
         });
@@ -90,9 +109,9 @@ const ServerAuditLogView = ({ locale, onSessionLost }: ServerAuditLogViewProps) 
     );
 
     // The deleted users are not in the list any more.
-    const renderUser = React.useCallback(
-        (id: string | null) => (id ? (userNames.get(id) ?? ls("deletedUser")) : ""),
-        [ls, userNames]
+    const renderName = React.useCallback(
+        (id: string | null) => (id ? (names.get(id) ?? ls("deletedUser")) : ""),
+        [ls, names]
     );
 
     return (
@@ -117,9 +136,20 @@ const ServerAuditLogView = ({ locale, onSessionLost }: ServerAuditLogViewProps) 
                         // A dot would mean a nested key.
                         render: (type: string) => ls(`event_${type.replace(".", "_")}`, type),
                     },
-                    { title: ls("actor"), dataIndex: "actorUserId", width: 120, render: renderUser },
-                    { title: ls("target"), dataIndex: "targetId", width: 120, render: renderUser },
-                    { title: ls("details"), dataIndex: "details", render: formatDetails },
+                    { title: ls("actor"), dataIndex: "actorUserId", width: 120, render: renderName },
+                    {
+                        title: ls("target"),
+                        dataIndex: "targetId",
+                        width: 120,
+                        // The server doesn't know the names of the folders
+                        render: (id: string | null, { targetType }) =>
+                            targetType === "directory" ? id?.slice(-8) : renderName(id),
+                    },
+                    {
+                        title: ls("details"),
+                        dataIndex: "details",
+                        render: (details: string) => formatDetails(details, names),
+                    },
                 ]}
             />
             {hasMore && (

@@ -27,9 +27,9 @@ SOFTWARE.
 //! These commands fail with an error that has a `code`, for which the frontend shows its own text.
 
 use server_client::{
-    AuditEvent, EntryChanges, FolderStore, Invitation, Invitee, ManagedUser, NewKeys,
-    NoOfflineStore, OpenedEntry, Result, ServerClient, SessionInfo, Status, SystemStore,
-    UserChanges, UserSettings, VaultContents,
+    AccessGrant, AuditEvent, EntryChanges, FolderStore, GroupMember, Invitation, Invitee,
+    ManagedGroup, ManagedUser, NewKeys, NoOfflineStore, OpenedEntry, Result, ServerClient,
+    SessionInfo, ShareTargets, Status, SystemStore, UserChanges, UserSettings, VaultContents,
 };
 use std::time::Duration;
 use tauri::{AppHandle, Manager, State};
@@ -313,6 +313,99 @@ pub async fn server_create_directory(
     properties: String,
 ) -> Result<(String, VaultContents)> {
     client.create_directory(&properties).await
+}
+
+/// Creates a directory that can be shared. Returns its ID and the latest changes.
+#[tauri::command]
+pub async fn server_create_shared_directory(
+    client: Client<'_>,
+    properties: String,
+) -> Result<(String, VaultContents)> {
+    client.create_shared_directory(&properties).await
+}
+
+/// Gets the users and the groups that a directory can be shared with.
+#[tauri::command]
+pub async fn server_share_targets(client: Client<'_>) -> Result<ShareTargets> {
+    client.share_targets().await
+}
+
+/// Changes who can use a shared directory.
+#[tauri::command]
+pub async fn server_set_directory_access(
+    client: Client<'_>,
+    id: String,
+    revision: u64,
+    grants: Vec<AccessGrant>,
+) -> Result<VaultContents> {
+    client.set_directory_access(&id, revision, &grants).await
+}
+
+/// Creates a group with the user as its only member. Returns its ID and the latest changes.
+#[tauri::command]
+pub async fn server_create_group(
+    client: Client<'_>,
+    name: String,
+) -> Result<(String, VaultContents)> {
+    client.create_group(&name).await
+}
+
+/// Changes the members of a group, or takes a group created by the admin into use.
+#[tauri::command]
+pub async fn server_set_group_members(
+    client: Client<'_>,
+    id: String,
+    revision: u64,
+    members: Vec<GroupMember>,
+) -> Result<VaultContents> {
+    client.set_group_members(&id, revision, &members).await
+}
+
+/// Gets all groups, for the admin.
+#[tauri::command]
+pub async fn server_groups(client: Client<'_>) -> Result<Vec<ManagedGroup>> {
+    client.groups().await
+}
+
+/// Creates a group without members, for the admin.
+#[tauri::command]
+pub async fn server_add_group(client: Client<'_>, name: String) -> Result<ManagedGroup> {
+    client.add_group(&name).await
+}
+
+/// Changes the name of a group, for the admin.
+#[tauri::command]
+pub async fn server_rename_group(client: Client<'_>, id: String, name: String) -> Result<()> {
+    client.rename_group(&id, &name).await
+}
+
+/// Deletes a group, for the admin.
+#[tauri::command]
+pub async fn server_delete_group(client: Client<'_>, id: String) -> Result<()> {
+    client.delete_group(&id).await
+}
+
+/// Adds a user to a group, for the admin. A manager of the group must approve them.
+#[tauri::command]
+pub async fn server_add_group_member(
+    client: Client<'_>,
+    group_id: String,
+    user_id: String,
+    is_manager: bool,
+) -> Result<()> {
+    client
+        .add_group_member(&group_id, &user_id, is_manager)
+        .await
+}
+
+/// Removes a user from a group, for the admin.
+#[tauri::command]
+pub async fn server_remove_group_member(
+    client: Client<'_>,
+    group_id: String,
+    user_id: String,
+) -> Result<()> {
+    client.remove_group_member(&group_id, &user_id).await
 }
 
 /// Changes a directory.

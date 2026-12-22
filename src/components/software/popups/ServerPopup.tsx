@@ -33,6 +33,7 @@ import type { CommonProps } from "../../Types";
 import { ServerAccountView } from "../server/ServerAccountView";
 import { ServerAuditLogView } from "../server/ServerAuditLogView";
 import { PasswordField, ServerErrorText } from "../server/ServerFields";
+import { ServerGroupsView } from "../server/ServerGroupsView";
 import { ServerSignInView } from "../server/ServerSignInView";
 import { ServerUsersView } from "../server/ServerUsersView";
 
@@ -74,6 +75,7 @@ const ServerPopup = ({
     const [sessionEnded, setSessionEnded] = React.useState(false);
     const [busy, error, run] = useServerAction();
     const ls = useLocalize("server");
+    const lh = useLocalize("sharing");
 
     const loadStatus = React.useCallback(async () => setStatus(await serverCommands.status()), []);
 
@@ -187,6 +189,11 @@ const ServerPopup = ({
                                 children: <ServerUsersView locale={locale} onSessionLost={onSessionLost} />,
                             },
                             {
+                                key: "groups",
+                                label: lh("groups"),
+                                children: <ServerGroupsView onSessionLost={onSessionLost} />,
+                            },
+                            {
                                 key: "auditLog",
                                 label: ls("auditLog"),
                                 children: <ServerAuditLogView locale={locale} onSessionLost={onSessionLost} />,
@@ -212,6 +219,9 @@ const StyledServerPopup = styled(ServerPopup)`
     }
     .Server-role {
         min-width: 110px;
+    }
+    .Server-member {
+        min-width: 260px;
     }
     .Server-buttonRow {
         display: flex;

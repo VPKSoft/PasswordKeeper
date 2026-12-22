@@ -1,6 +1,7 @@
 {
     "general": "General",
     "damaged": "(can't be opened)",
+    "waitingForKey": "(waiting for access)",
     "directory": "Folder",
     "addDirectory": "Add folder",
     "renameDirectory": "Rename the folder",

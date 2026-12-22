@@ -27,6 +27,7 @@ import classNames from "classnames";
 import * as React from "react";
 import { styled } from "styled-components";
 import { type Locales, useLocalize } from "../../../I18n";
+import { canWrite } from "../../../misc/DataUtils";
 import { ModifyType } from "../../../types/Enums";
 import type { CssFont, DataEntry } from "../../../types/PasswordEntry";
 import type { CommonProps } from "../../Types";
@@ -93,6 +94,7 @@ const EditEntryPopup = ({
     const le = useLocalize("entries");
     const lu = useLocalize("ui");
     const lv = useLocalize("vault");
+    const lh = useLocalize("sharing");
 
     // Memoize the title for the popup based on the mode.
     const title = React.useMemo(
@@ -154,8 +156,12 @@ const EditEntryPopup = ({
                             value={entryInternal?.parentId}
                             onChange={onDirectoryChanged}
                             options={directories
-                                .filter(f => !f.vault?.isDamaged || f.id === entryInternal?.parentId)
-                                .map(f => ({ value: f.id, label: f.name }))
+                                .filter(f => (!f.vault?.isDamaged && canWrite(f)) || f.id === entryInternal?.parentId)
+                                .map(f => ({
+                                    value: f.id,
+                                    // Nobody should share a password by accident
+                                    label: f.vault?.isShared ? lh("sharedOption", undefined, f, false) : f.name,
+                                }))
                                 .sort((a, b) => a.label.localeCompare(b.label, locale))}
                             showSearch
                             optionFilterProp="label"

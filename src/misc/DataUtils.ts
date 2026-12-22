@@ -165,4 +165,19 @@ const updateDataSource = (dataSource: DataEntry[], entry: DataEntry) => {
 
 const generalId = -1_000;
 
-export { newEntry, updateDataSource, deleteEntryOrCategory, generalId };
+/**
+ * Tells if the user may add, change and delete entries in a directory, or change an entry.
+ * @param item The directory or the entry.
+ * @returns `true` if the user may; `false` if they can only read. Everything in a file can be changed.
+ */
+const canWrite = (item: DataEntry) => item.vault?.permission !== "read";
+
+/**
+ * Tells if the user may change or delete an item. A shared directory can be changed only by those who manage it.
+ * @param item The directory or the entry.
+ * @returns `true` if the user may; otherwise `false`.
+ */
+const canModify = (item: DataEntry) =>
+    item.parentId === -1 && item.vault?.permission ? item.vault.permission === "manage" : canWrite(item);
+
+export { canModify, canWrite, newEntry, updateDataSource, deleteEntryOrCategory, generalId };
