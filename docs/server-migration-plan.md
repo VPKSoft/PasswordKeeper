@@ -362,9 +362,9 @@ Each phase ends with something that works and is merged on its own. The file-bas
 - **Permissions:** every endpoint is tested with every role and directory permission, including no access.
 - **Encryption:** fixed test values, so that a change can't make existing data unreadable unnoticed.
 - **Leaks:** a test saves known texts and then searches the database, the logs and the network traffic for them.
-- **App:** the existing WebdriverIO tests, extended to sign-in and sharing.
+- **App:** no automated tests yet. Sign-in, importing, editing, sharing and locking are tried in the running app with a test server.
 
-The [server workflow](../.github/workflows/server.yml) lints the SQL, compares the entities with the migrations, runs the tests and tries the Docker installation. The WebdriverIO workflow is still disabled in GitHub's settings.
+The [server workflow](../.github/workflows/server.yml) lints the SQL, compares the entities with the migrations, runs the tests and tries the Docker installation.
 
 ## Risks
 

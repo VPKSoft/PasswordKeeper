@@ -24,10 +24,7 @@ Server, run from `server/` (details in `server/README.md`):
 - Format: `dotnet format PasswordKeeper.slnx --exclude src/PasswordKeeper.Data/Context src/PasswordKeeper.Data/Entities`
 - Lint the SQL: `sqlfluff lint migrations` in `server/database`
 
-Only the file encryption and the libraries in `src-tauri/crates` have unit tests. The user interface has only WebdriverIO E2E tests in `webdriver/webdriverio`, which run against the release binary:
-
-- Everything, including installing `tauri-driver` and building the release binary: `npm i`, then `./run_e2e.ps1` or `./run_e2e.sh` from `webdriver/webdriverio`. Windows needs Microsoft Edge WebDriver on the path, Linux needs `webkit2gtk-driver`, and macOS is not supported.
-- One spec, with the binary already built: `npx wdio run wdio.conf.ts --spec test/specs/main_initial.e2e.ts`
+Only the file encryption, the one-time codes and the libraries in `src-tauri/crates` have unit tests. The user interface has no automated tests, so try its changes in the running app.
 
 `PasswordKeeper-help/` is a separate Docusaurus site with its own `package.json` (`npm start`, `npm run build`). Pushes to `develop` that touch it deploy to GitHub Pages at once, so say what isn't released. The pages describe the coming server version; until it is released, a notice about that is in `announcementBar` of `docusaurus.config.js`.
 
