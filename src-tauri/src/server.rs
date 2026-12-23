@@ -26,6 +26,7 @@ SOFTWARE.
 //!
 //! These commands fail with an error that has a `code`, for which the frontend shows its own text.
 
+use crate::browser::Browsers;
 use server_client::{
     AccessGrant, AuditEvent, EntryChanges, FolderStore, GroupMember, Invitation, Invitee,
     KnownServers, ManagedGroup, ManagedUser, NewKeys, NoOfflineStore, OpenedEntry, Result,
@@ -191,8 +192,9 @@ pub async fn server_recover(
 
 /// Erases the keys from memory when the view is locked.
 #[tauri::command]
-pub async fn server_lock(client: Client<'_>) -> Result<()> {
+pub async fn server_lock(client: Client<'_>, browsers: State<'_, Browsers>) -> Result<()> {
     client.lock();
+    browsers.forget();
     Ok(())
 }
 
@@ -204,7 +206,8 @@ pub async fn server_unlock(client: Client<'_>, password: String) -> Result<Statu
 
 /// Ends the session.
 #[tauri::command]
-pub async fn server_sign_out(client: Client<'_>) -> Result<()> {
+pub async fn server_sign_out(client: Client<'_>, browsers: State<'_, Browsers>) -> Result<()> {
+    browsers.forget();
     client.sign_out().await;
     Ok(())
 }

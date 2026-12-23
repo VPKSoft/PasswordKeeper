@@ -57,6 +57,19 @@ impl ServerClient {
         with_vault(&session, |vault, data| Ok(data.open_all(vault))).await
     }
 
+    /// Reads all entries or one of them, without asking the server. Those that can't be opened are left out.
+    ///
+    /// Unlike [`Self::vault_contents`], this doesn't affect which changes the view gets the next time.
+    pub async fn read_entries(&self, id: Option<&str>) -> Result<Vec<ReadEntry>> {
+        let session = self.unlocked_session()?;
+        let id = id.map(parse_id).transpose()?;
+        with_vault(
+            &session,
+            move |vault, data| Ok(data.read_entries(vault, id)),
+        )
+        .await
+    }
+
     /// Creates a personal directory. Returns its ID and the latest changes.
     pub async fn create_directory(&self, properties: &str) -> Result<(String, VaultContents)> {
         self.add_directory(properties, false).await

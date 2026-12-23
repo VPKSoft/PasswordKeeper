@@ -49,5 +49,13 @@
     "fieldSecret": "Salainen",
     "fieldMultiline": "Monirivinen",
     "unnamedField": "(ei nimeä)",
-    "showEmptyFields": "Näytä tyhjät kentät"
+    "showEmptyFields": "Näytä tyhjät kentät",
+    "sites": "Sivustot selaimille",
+    "addSite": "Lisää sivusto",
+    "addSuggestedSite": "Lisää {{site}}",
+    "removeSite": "Poista sivusto",
+    "siteAddress": "Sivuston osoite",
+    "siteSubdomains": "Myös alitoimialueilla",
+    "sitesHint": "Selainlaajennus voi täyttää tämän kirjautumistiedon näillä sivustoilla.",
+    "siteInvalid": "Tämä ei ole osoite, kuten example.com."
 }

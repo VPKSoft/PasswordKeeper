@@ -50,7 +50,7 @@ pub use known_servers::KnownServers;
 pub use models::{
     AccessGrant, AuditEvent, DirectoryAccessInfo, EntryChanges, EntryToDelete, EntryToSave,
     GroupMember, Invitation, Invitee, KnownUser, ManagedGroup, ManagedUser, NewKeys,
-    OpenedDirectory, OpenedEntry, OpenedGroup, SessionInfo, ShareTargets, State, Status,
+    OpenedDirectory, OpenedEntry, OpenedGroup, ReadEntry, SessionInfo, ShareTargets, State, Status,
     UserChanges, UserInfo, UserSettings, VaultContents,
 };
 pub use offline::{FolderStore, NoOfflineStore, OfflineStore};

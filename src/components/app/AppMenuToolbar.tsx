@@ -42,6 +42,8 @@ type AppMenuToolbarProps = Omit<AppMenuProps, "onItemClick"> &
         settingsClick: () => void;
         /** Occurs when the server account item was clicked. */
         serverClick: () => void;
+        /** Occurs when the browsers item was clicked. */
+        browsersClick: () => void;
         /** Occurs when the about item was clicked. */
         aboutShowClick: () => void;
         /** Occurs when the help item was clicked. */
@@ -60,6 +62,7 @@ const AppMenuToolbar = ({
     entry,
     isOpen,
     readOnly,
+    hasBrowsers,
     searchValue,
     darkMode,
     searchValueChanged,
@@ -69,6 +72,7 @@ const AppMenuToolbar = ({
     deleteClick,
     settingsClick,
     serverClick,
+    browsersClick,
     aboutShowClick,
     lockViewClick,
     onHelpClick,
@@ -103,6 +107,10 @@ const AppMenuToolbar = ({
                     serverClick();
                     break;
                 }
+                case "browsers": {
+                    browsersClick();
+                    break;
+                }
                 case "about": {
                     aboutShowClick();
                     break;
@@ -126,6 +134,7 @@ const AppMenuToolbar = ({
         [
             aboutShowClick,
             addClick,
+            browsersClick,
             deleteClick,
             editClick,
             exitClick,
@@ -144,6 +153,7 @@ const AppMenuToolbar = ({
                 entry={entry}
                 isOpen={isOpen}
                 readOnly={readOnly}
+                hasBrowsers={hasBrowsers}
                 darkMode={darkMode}
             />
             <StyledAppToolbar //

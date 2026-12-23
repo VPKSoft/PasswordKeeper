@@ -1,0 +1,17 @@
+{
+    "title": "Browsers",
+    "description": "The browser extension can fill in the logins that have the site of the page. The app must be open and unlocked. Payment cards, addresses and keys are never given to a browser.",
+    "enabled": "Allow the browser extension to connect",
+    "waiting": "{{name}} wants to connect",
+    "compareCode": "Accept only if the extension shows the same code, and you opened it yourself.",
+    "openFirst": "Sign in or unlock the app first.",
+    "accept": "Accept",
+    "refuse": "Refuse",
+    "noBrowsers": "No browsers yet. Open the extension in a browser to connect it.",
+    "name": "Browser",
+    "pairedAt": "Accepted",
+    "usedAt": "Last used",
+    "remove": "Remove",
+    "loginGiven": "{{browser}} got a login for {{site}}.",
+    "codeGiven": "{{browser}} got a one-time code for {{site}}."
+}

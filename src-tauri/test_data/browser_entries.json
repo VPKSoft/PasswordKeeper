@@ -1,0 +1,91 @@
+[
+    {
+        "about": "a login of an earlier version, which has only the domain",
+        "content": { "name": "Old", "domain": "example.com", "userName": "maria", "password": "pw" },
+        "login": { "name": "Old", "userName": "maria", "password": "pw", "otpAuthKey": "", "sites": [] }
+    },
+    {
+        "about": "a login with sites",
+        "content": {
+            "name": "New",
+            "userName": "maria",
+            "password": "pw",
+            "otpAuthKey": "otpauth://totp/x?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ",
+            "sites": [{ "address": "example.com" }, { "address": "example.org", "includesSubdomains": true }]
+        },
+        "login": {
+            "name": "New",
+            "userName": "maria",
+            "password": "pw",
+            "otpAuthKey": "otpauth://totp/x?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ",
+            "sites": [
+                { "address": "example.com", "includesSubdomains": false },
+                { "address": "example.org", "includesSubdomains": true }
+            ]
+        }
+    },
+    {
+        "about": "the type of a login may also be written",
+        "content": { "name": "Typed", "type": "login", "sites": [{ "address": "example.com" }] },
+        "login": {
+            "name": "Typed",
+            "userName": "",
+            "password": "",
+            "otpAuthKey": "",
+            "sites": [{ "address": "example.com", "includesSubdomains": false }]
+        }
+    },
+    {
+        "about": "a login changed to a payment card keeps its old values",
+        "content": {
+            "name": "Card",
+            "type": "card",
+            "password": "pw",
+            "sites": [{ "address": "example.com" }],
+            "typeFields": { "cardNumber": "4111 1111 1111 1111" }
+        },
+        "login": null
+    },
+    {
+        "about": "an API key",
+        "content": { "name": "Key", "type": "apiKey", "domain": "example.com", "sites": [{ "address": "example.com" }] },
+        "login": null
+    },
+    { "about": "an SSH key", "content": { "name": "SSH", "type": "sshKey", "password": "pw" }, "login": null },
+    { "about": "an address", "content": { "name": "Home", "type": "address", "password": "pw" }, "login": null },
+    {
+        "about": "a type that this version doesn't know",
+        "content": { "name": "Future", "type": "passkey", "password": "pw", "sites": [{ "address": "example.com" }] },
+        "login": null
+    },
+    {
+        "about": "values that are not what they should be",
+        "content": {
+            "name": "Broken",
+            "type": 5,
+            "userName": ["maria"],
+            "password": { "a": 1 },
+            "sites": [
+                null,
+                "example.com",
+                { "address": 5 },
+                { "address": "example.com", "includesSubdomains": "yes" },
+                { "includesSubdomains": true }
+            ]
+        },
+        "login": {
+            "name": "Broken",
+            "userName": "",
+            "password": "",
+            "otpAuthKey": "",
+            "sites": [{ "address": "example.com", "includesSubdomains": false }]
+        }
+    },
+    {
+        "about": "sites that are not a list",
+        "content": { "name": "Text", "password": "pw", "sites": "example.com" },
+        "login": { "name": "Text", "userName": "", "password": "pw", "otpAuthKey": "", "sites": [] }
+    },
+    { "about": "no name", "content": { "password": "pw", "sites": [{ "address": "example.com" }] }, "login": null },
+    { "about": "not an entry", "content": [1, 2], "login": null }
+]

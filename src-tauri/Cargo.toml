@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/server-client", "crates/vault-crypto"]
+members = ["crates/browser-host", "crates/server-client", "crates/site-match", "crates/vault-crypto"]
 
 [package]
 name = "password_keeper"
@@ -29,7 +29,7 @@ aes-gcm-siv = { version = "0.11.1" }
 anyhow = "1.0.97"
 rand = "0.9.0"
 rust-argon2 = "2.1.0"
-zeroize = "1.8.1"
+zeroize = { version = "1.8.1", features = ["serde"] }
 serde_derive = "1.0.219"
 totp-rs = { version = "5.6.0", features = ["otpauth"] }
 tauri-plugin-window-state = "=2.2.2"
@@ -41,7 +41,12 @@ tauri-plugin-dialog = "2.2.1"
 tauri-plugin-process = "2.2.1"
 tauri-plugin-os = "2.2.1"
 tempfile = "3.27.0"
+base64 = "0.23.1"
+browser-host = { path = "crates/browser-host", features = ["listen"] }
+ed25519-dalek = "3.0.0"
+getrandom = "0.4.4"
 server-client = { path = "crates/server-client" }
+site-match = { path = "crates/site-match" }
 
 [features]
 # by default Tauri runs in production mode
@@ -50,6 +55,12 @@ default = ["custom-protocol"]
 # this feature is used for production builds where `devPath` points to the filesystem
 # DO NOT remove this
 custom-protocol = ["tauri/custom-protocol"]
+
+[target."cfg(windows)".dependencies]
+winreg = "0.56.0"
+
+[dev-dependencies]
+tokio = { version = "1.44.2", features = ["test-util"] }
 
 [target."cfg(not(any(target_os = \"android\", target_os = \"ios\")))".dependencies]
 tauri-plugin-updater = "2.7.0"

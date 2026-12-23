@@ -61,6 +61,8 @@ type EditEntryPopupProps = {
     locale: Locales;
     /** A value indicating whether to use dark mode with the application. */
     darkMode: boolean;
+    /** A value indicating whether to display the sites where the browser extension can fill in a login. */
+    showSites?: boolean;
     /** Occurs when the popup has been closed. */
     onClose: (userAccepted: boolean, entry?: DataEntry | undefined) => void;
 } & CommonProps;
@@ -83,6 +85,7 @@ const EditEntryPopup = ({
     useHtmlOnNotes,
     locale,
     darkMode,
+    showSites,
     onClose,
 }: EditEntryPopupProps) => {
     const [entryInternal, setEntryInternal] = React.useState<DataEntry | undefined>();
@@ -205,6 +208,7 @@ const EditEntryPopup = ({
                     useHtmlOnNotes={useHtmlOnNotes}
                     locale={locale}
                     darkMode={darkMode}
+                    showSites={showSites}
                 />
                 <div className="Popup-ButtonRow">
                     <Button //

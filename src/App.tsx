@@ -44,6 +44,7 @@ import { StyledEntryEditor } from "./components/software/EntryEditor";
 import { StyledStartView } from "./components/software/StartView";
 import { VaultNotice } from "./components/software/VaultNotice";
 import { StyledAboutPopup } from "./components/software/popups/AboutPopup";
+import { BrowsersPopup } from "./components/software/popups/BrowsersPopup";
 import { StyledConfirmPopup } from "./components/software/popups/ConfirmPopup";
 import { DirectoryPopup } from "./components/software/popups/DirectoryPopup";
 import { StyledEditEntryPopup } from "./components/software/popups/EditEntryPopup";
@@ -57,12 +58,14 @@ import { StyledQueryPasswordPopup } from "./components/software/popups/QueryPass
 import { StyledServerPopup } from "./components/software/popups/ServerPopup";
 import { StyledSharingPopup } from "./components/software/popups/SharingPopup";
 import { useAntdTheme, useAntdToken } from "./context/AntdThemeContext";
+import { useBrowsers } from "./hooks/UseBrowsers";
 import { useCaptureClipboardCopy } from "./hooks/UseCaptureClipboardCopy";
 import { TimeInterval, useTimeout } from "./hooks/UseTimeout";
 import { useVault } from "./hooks/UseVault";
-import { canWrite } from "./misc/DataUtils";
+import { canModify, canWrite } from "./misc/DataUtils";
 import { DialogButtons, DialogResult, FileQueryMode, ModifyType, PopupType } from "./types/Enums";
 import type { DataEntry, FileOptions } from "./types/PasswordEntry";
+import { type BrowserEvent, browserCommands } from "./utilities/app/Browsers";
 import { generateTags, loadFile, saveFile } from "./utilities/app/Files";
 import { type OpenedEntry, type ServerError, type ServerStatus, toServerError } from "./utilities/app/Server";
 import { useSettings } from "./utilities/app/Settings";
@@ -88,10 +91,11 @@ const App = ({ className }: AppProps) => {
     const ls = useLocalize("server");
     const lv = useLocalize("vault");
     const lh = useLocalize("sharing");
+    const lb = useLocalize("browsers");
 
     const { token } = useAntdToken();
 
-    const [contextHolder, notification] = useNotify();
+    const [contextHolder, notification, closeNotifications] = useNotify();
 
     const [selectedEntry, setEntry] = React.useState<DataEntry | null>(null);
     const [editEntry, setEditEntry] = React.useState<DataEntry | null>(null);
@@ -103,6 +107,7 @@ const App = ({ className }: AppProps) => {
     const [preferencesVisible, setPreferencesVisible] = React.useState(false);
     const [aboutVisible, setAboutVisible] = React.useState(false);
     const [serverVisible, setServerVisible] = React.useState(false);
+    const [browsersVisible, setBrowsersVisible] = React.useState(false);
     const [viewLocked, setViewLocked] = React.useState(false);
     const [lockPasswordQueryVisible, setLockPasswordQueryVisible] = React.useState(false);
     const [timeOut, setTimeOut] = React.useState(10);
@@ -168,6 +173,30 @@ const App = ({ className }: AppProps) => {
     const vault = useVault(onSessionLost);
     const { isOpen, dataSource, options: fileOptions } = vault;
 
+    // The browser extension has done something.
+    const [hasBrowserLogin, setHasBrowserLogin] = React.useState(false);
+    const onBrowserEvent = React.useCallback(
+        (event: BrowserEvent) => {
+            if (event.type === "given") {
+                const { browser, site, isCode } = event;
+                notification("info", lb(isCode ? "codeGiven" : "loginGiven", undefined, { browser, site }, false), 8);
+            } else if (event.type === "saved") {
+                setHasBrowserLogin(true);
+            }
+        },
+        [lb, notification]
+    );
+    const { status: browserStatus, change: changeBrowsers } = useBrowsers(onBrowserEvent);
+    const hasBrowsers = browserStatus?.isAvailable === true;
+
+    // Someone waits until the user accepts their browser.
+    const waitingBrowsers = browserStatus?.waiting.length ?? 0;
+    React.useEffect(() => {
+        if (waitingBrowsers > 0 && isOpen) {
+            setBrowsersVisible(true);
+        }
+    }, [isOpen, waitingBrowsers]);
+
     // The entry can change or disappear when the vault is synchronized.
     const entry = React.useMemo(
         () => dataSource.find(f => f.id === selectedEntry?.id) ?? null,
@@ -224,8 +253,10 @@ const App = ({ className }: AppProps) => {
         setLockPasswordQueryVisible(false);
         setPreferencesVisible(false);
         setServerVisible(false);
+        setBrowsersVisible(false);
         setFilePreferencesVisible(false);
         closeVaultPopups();
+        closeNotifications();
 
         // Erase the keys of the server account from the memory. The master password is needed to continue.
         vault.lock();
@@ -233,7 +264,7 @@ const App = ({ className }: AppProps) => {
         // Collapse the tree. The categories are allowed to show. Nothing of the vault is kept while it is locked.
         expandedKeysRef.current = expandedKeys;
         setExpandedKeys([]);
-    }, [closeVaultPopups, expandedKeys, vault.lock]);
+    }, [closeNotifications, closeVaultPopups, expandedKeys, vault.lock]);
 
     // A callback to lock the view after a time interval has elapsed.
     const onViewLockTimeout = React.useCallback(() => {
@@ -582,26 +613,58 @@ const App = ({ className }: AppProps) => {
         setPreferencesVisible(true);
     }, []);
 
-    // An entry was selected to be added. Set the editing type to new and
-    // set the edit entry popup visible.
-    const addItem = React.useCallback(async () => {
-        setEntryEditMode(ModifyType.New);
-        const directories = dataSource.filter(f => f.parentId === -1 && !f.vault?.isDamaged && canWrite(f));
-        const selectedId = entry?.parentId === -1 ? entry.id : entry?.parentId;
-        const personal = directories.find(f => !f.vault?.isShared);
-        let parentId = (directories.find(f => f.id === selectedId) ?? personal)?.id;
-        if (parentId === undefined) {
-            // There is no directory of the user's own. A shared one is used only if the user has selected it.
-            try {
-                parentId = await vault.saveDirectory(lv("general"), undefined, { isGeneral: true });
-            } catch (error) {
-                notifyServerError(error);
-                return;
+    // Opens the editor for a new entry in the given directory, or in one of the user's own if there is no such one.
+    const editNewEntry = React.useCallback(
+        async (values: Partial<DataEntry>, directoryId?: number) => {
+            setEntryEditMode(ModifyType.New);
+            const directories = dataSource.filter(f => f.parentId === -1 && !f.vault?.isDamaged && canWrite(f));
+            const personal = directories.find(f => !f.vault?.isShared);
+            let parentId = (directories.find(f => f.id === directoryId) ?? personal)?.id;
+            if (parentId === undefined) {
+                // There is no directory of the user's own. A shared one is used only if the user has selected it.
+                try {
+                    parentId = await vault.saveDirectory(lv("general"), undefined, { isGeneral: true });
+                } catch (error) {
+                    notifyServerError(error);
+                    return;
+                }
             }
+            setEditEntry({ name: "", notes: "", tags: "", ...values, id: 0, parentId });
+            setEntryEditVisible(true);
+        },
+        [dataSource, lv, notifyServerError, vault.saveDirectory]
+    );
+
+    // An entry was selected to be added.
+    const addItem = React.useCallback(
+        () => void editNewEntry({}, entry?.parentId === -1 ? entry.id : entry?.parentId),
+        [editNewEntry, entry]
+    );
+
+    // Opens a login from the browser for saving. The user hasn't chosen a directory, so it can't be a shared one.
+    const editBrowserLogin = React.useCallback(async () => {
+        const login = await browserCommands.takeLogin().catch(() => null);
+        if (!login) {
+            return;
         }
-        setEditEntry({ name: "", notes: "", tags: "", id: 0, parentId });
-        setEntryEditVisible(true);
-    }, [dataSource, entry, lv, notifyServerError, vault.saveDirectory]);
+        const { name, site, userName, password, entryId } = login;
+        const existing = dataSource.find(f => f.parentId !== -1 && f.vault?.id === entryId);
+        if (existing && canModify(existing)) {
+            setEditEntry({ ...existing, password });
+            setEntryEditMode(ModifyType.Edit);
+            setEntryEditVisible(true);
+        } else {
+            await editNewEntry({ name, domain: name, userName, password, sites: [{ address: site }] });
+        }
+    }, [dataSource, editNewEntry]);
+
+    // What the user is already editing must not be lost, so the login from the browser waits.
+    React.useEffect(() => {
+        if (hasBrowserLogin && isOpen && !entryEditVisible) {
+            setHasBrowserLogin(false);
+            void editBrowserLogin();
+        }
+    }, [editBrowserLogin, entryEditVisible, hasBrowserLogin, isOpen]);
 
     // Memoize the delete query message based on the selected entry.
     const deleteQueryMessage = React.useMemo(() => {
@@ -639,6 +702,9 @@ const App = ({ className }: AppProps) => {
     const serverClick = React.useCallback(() => {
         setServerVisible(true);
     }, []);
+
+    const browsersClick = React.useCallback(() => setBrowsersVisible(true), []);
+    const browsersClose = React.useCallback(() => setBrowsersVisible(false), []);
 
     // Close the server account popup.
     const serverClose = React.useCallback(() => {
@@ -822,6 +888,8 @@ const App = ({ className }: AppProps) => {
                 addClick={addItem}
                 settingsClick={settingsClick}
                 serverClick={serverClick}
+                browsersClick={browsersClick}
+                hasBrowsers={hasBrowsers}
                 exitClick={exitClick}
                 deleteClick={deleteClick}
                 lockViewClick={lockViewClick}
@@ -881,6 +949,7 @@ const App = ({ className }: AppProps) => {
                             defaultUseMonospacedFont={fileOptions?.useMonospacedFont}
                             locale={settings?.locale ?? "en"}
                             darkMode={previewDarkMode ?? settings.dark_mode ?? false}
+                            showSites={hasBrowsers}
                             showEmptyFields={showEmptyFields}
                             onShowEmptyFieldsChanged={onShowEmptyFieldsChanged}
                         />
@@ -901,6 +970,7 @@ const App = ({ className }: AppProps) => {
                     defaultUseMonospacedFont={fileOptions?.useMonospacedFont}
                     locale={settings?.locale ?? "en"}
                     darkMode={previewDarkMode ?? settings.dark_mode ?? false}
+                    showSites={hasBrowsers}
                 />
                 <StyledOpenSaveFilePopup //
                     visible={vaultFileMode !== undefined}
@@ -988,6 +1058,14 @@ const App = ({ className }: AppProps) => {
                     onStatusChange={vault.setStatus}
                     onSignedIn={serverSignedIn}
                     onUnlock={serverUnlock}
+                />
+                <BrowsersPopup
+                    visible={browsersVisible}
+                    status={browserStatus}
+                    isOpen={isOpen}
+                    locale={settings.locale}
+                    onChange={changeBrowsers}
+                    onClose={browsersClose}
                 />
                 <StyledAboutPopup //
                     visible={aboutVisible}

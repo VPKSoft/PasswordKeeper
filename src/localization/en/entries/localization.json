@@ -49,5 +49,13 @@
     "fieldSecret": "Secret",
     "fieldMultiline": "Multi-line",
     "unnamedField": "(no name)",
-    "showEmptyFields": "Show empty fields"
+    "showEmptyFields": "Show empty fields",
+    "sites": "Sites for browsers",
+    "addSite": "Add site",
+    "addSuggestedSite": "Add {{site}}",
+    "removeSite": "Remove site",
+    "siteAddress": "Address of the site",
+    "siteSubdomains": "Also on subdomains",
+    "sitesHint": "The browser extension can fill in this login on these sites.",
+    "siteInvalid": "This isn't an address like example.com."
 }

@@ -1,0 +1,13 @@
+[package]
+name = "site-match"
+version = "0.1.0"
+description = "Compares a web page with the sites saved in a login"
+authors = ["VPKSoft", "Petteri Kautonen"]
+license = "MIT"
+repository = "https://github.com/VPKSoft/PasswordKeeper"
+edition = "2021"
+publish = false
+
+[dependencies]
+psl = "2.1.283"
+url = "2.5.9"
