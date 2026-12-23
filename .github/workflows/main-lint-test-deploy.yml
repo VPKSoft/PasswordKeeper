@@ -101,6 +101,9 @@ jobs:
           xvfb-run -a -s '-screen 0 1280x900x24' dbus-run-session -- bash -e start.sh || result=$?
           cat appimage.log
           if [ $result -ne 0 ]; then echo 'The app has closed.'; exit 1; fi
+          # An empty window has only a few colors
+          colors="$(identify -format %k appimage.png)"
+          if [ "$colors" -lt 100 ]; then echo "The window is empty ($colors colors)."; exit 1; fi
           if grep -E 'not found\. Please install|CRITICAL|Aborting' appimage.log; then exit 1; fi
 
       - name: Keep the picture and the log of the AppImage

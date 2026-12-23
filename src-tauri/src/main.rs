@@ -24,6 +24,19 @@ SOFTWARE.
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+/// Draws the pages without the graphics card on Linux, as with some of them, such as those of virtual machines, the window
+/// stays empty. The views are simple enough for that. A value the user has given is kept.
+#[cfg(target_os = "linux")]
+fn draw_without_graphics_card() {
+    const VARIABLE: &str = "WEBKIT_DISABLE_COMPOSITING_MODE";
+    if std::env::var_os(VARIABLE).is_none() {
+        std::env::set_var(VARIABLE, "1");
+    }
+}
+
 fn main() {
+    // Before anything else, as changing the environment isn't safe when there are other threads
+    #[cfg(target_os = "linux")]
+    draw_without_graphics_card();
     app_lib::run();
 }
