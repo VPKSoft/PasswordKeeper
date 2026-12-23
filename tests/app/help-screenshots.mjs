@@ -50,7 +50,7 @@ let app;
 const shoot = async (name, area) => {
     const replaced = [
         [hostname(), "maria-laptop"],
-        [server.host, "localhost:8080"],
+        [server.host, "localhost:8443"],
         [outputFolder, "C:\\Users\\maria\\Documents"],
     ];
     // The buttons and popups have stopped moving, and the mouse is over nothing
@@ -118,7 +118,7 @@ const takePictures = async () => {
     await app.waitForText("I have an invitation");
     await shoot("sign_in");
     await app.click("Set up a new server");
-    await app.fill("server", "http://localhost:8080");
+    await app.fill("server", "https://localhost:8443");
     await app.fill("code", "ABCD-EFGH-JKLM");
     await app.fill("userName", "admin");
     await app.fill("displayName", "Admin");

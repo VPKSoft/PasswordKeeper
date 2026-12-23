@@ -29,6 +29,7 @@ import { useServerAction } from "../../../hooks/UseServerAction";
 import {
     type Invitee,
     type NewKeys,
+    type ServerError,
     type ServerStatus,
     getLastSignIn,
     serverCommands,
@@ -49,6 +50,7 @@ const modes: SignInMode[] = ["signIn", "invitation", "recovery", "setup"];
  */
 type SignInValues = {
     server: string;
+    serverCode?: string;
     userName: string;
     displayName: string;
     password: string;
@@ -75,6 +77,7 @@ type ServerSignInViewProps = {
  */
 const ServerSignInView = ({ onSignedIn }: ServerSignInViewProps) => {
     const [mode, setMode] = React.useState<SignInMode>("signIn");
+    const [serverCodeVisible, setServerCodeVisible] = React.useState(false);
     const [accountKeyVisible, setAccountKeyVisible] = React.useState(false);
     const [invitee, setInvitee] = React.useState<Invitee>();
     // The new keys are displayed as the second step, before the account is created or recovered.
@@ -98,11 +101,28 @@ const ServerSignInView = ({ onSignedIn }: ServerSignInViewProps) => {
         [run]
     );
 
+    // The server code is asked for when nothing else proves that the server is the right one.
+    const showNeededFields = React.useCallback((failed?: ServerError) => {
+        if (failed?.code === "server_code_needed" || failed?.code === "server_key_changed") {
+            setServerCodeVisible(true);
+        }
+        // The saved account key is an old one if the account has been recovered on another device.
+        if (failed?.code === "account_key_needed" || failed?.code === "sign_in_failed") {
+            setAccountKeyVisible(true);
+        }
+    }, []);
+
     // The first step: sign in, or check what can be checked before displaying the new keys.
     const onFirstStep = React.useCallback(
         async (values: SignInValues) => {
             const { server, userName, password } = values;
             const failed = await run(async () => {
+                const serverCode = values.serverCode?.trim();
+                if (mode !== "invitation" && serverCode) {
+                    await serverCommands.trustServer(server, serverCode);
+                    form.setFieldValue("serverCode", undefined);
+                    setServerCodeVisible(false);
+                }
                 if (mode === "signIn") {
                     const accountKey = values.accountKey?.trim() || undefined;
                     const status = await serverCommands.signIn({ server, userName, password, accountKey });
@@ -112,18 +132,19 @@ const ServerSignInView = ({ onSignedIn }: ServerSignInViewProps) => {
                 }
                 if (mode === "invitation") {
                     setInvitee(await serverCommands.openInvitation(values.invitation));
-                } else if (mode === "setup" && !(await serverCommands.isSetupRequired(server))) {
-                    throw { code: "already_set_up", message: "" };
+                } else {
+                    // Also when recovering, so that a missing server code is noticed before displaying the keys.
+                    const isSetupRequired = await serverCommands.isSetupRequired(server);
+                    if (mode === "setup" && !isSetupRequired) {
+                        throw { code: "already_set_up", message: "" };
+                    }
                 }
                 setKeys(await serverCommands.createKeys());
             });
 
-            // The saved account key is an old one if the account has been recovered on another device.
-            if (failed?.code === "account_key_needed" || failed?.code === "sign_in_failed") {
-                setAccountKeyVisible(true);
-            }
+            showNeededFields(failed);
         },
-        [mode, onSignedIn, run]
+        [form, mode, onSignedIn, run, showNeededFields]
     );
 
     // The second step: the new keys have been written down.
@@ -199,6 +220,11 @@ const ServerSignInView = ({ onSignedIn }: ServerSignInViewProps) => {
                         </Form.Item>
                     ) : (
                         <ServerField autoFocus={!lastSignIn} />
+                    )}
+                    {mode !== "invitation" && serverCodeVisible && (
+                        <Form.Item name="serverCode" label={ls("serverCode")} extra={ls("serverCodeNeededHint")}>
+                            <Input autoComplete="off" />
+                        </Form.Item>
                     )}
                     {mode === "setup" && (
                         <Form.Item

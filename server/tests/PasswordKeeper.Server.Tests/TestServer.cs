@@ -54,6 +54,10 @@ public sealed class TestServer : WebApplicationFactory<Program>
 {
     private static CancellationToken Cancellation => TestContext.Current.CancellationToken;
 
+    private readonly string _keyFolder = Directory.CreateTempSubdirectory("password-keeper-test-").FullName;
+
+    public TestServer() => ClientOptions.BaseAddress = new Uri("https://localhost");
+
     /// <summary>
     /// Everything the server has written to its log.
     /// </summary>
@@ -63,6 +67,7 @@ public sealed class TestServer : WebApplicationFactory<Program>
     {
         builder.UseEnvironment("Production")
             .UseSetting("ConnectionStrings:PasswordKeeper", TestDatabase.ConnectionString)
+            .UseSetting("ServerKey:Folder", _keyFolder)
             .UseSetting("SignInLimits:PerAddress", "100000")
             .UseSetting("SignInLimits:PerUser", "100000")
             .UseSetting("Logging:LogLevel:Default", "Trace")
@@ -78,6 +83,17 @@ public sealed class TestServer : WebApplicationFactory<Program>
         var account = TestAccount.Create("admin", isAdmin: true);
         account.SignedIn = await PostAsync<SignedIn>(CreateClient(), "/api/setup/admin", account.ToSetup(SetupCode));
         return account;
+    }
+
+    /// <summary>
+    /// The code the app needs for connecting.
+    /// </summary>
+    public string ServerCode => Services.GetRequiredService<ServerKey>().Code;
+
+    public override async ValueTask DisposeAsync()
+    {
+        await base.DisposeAsync();
+        Directory.Delete(_keyFolder, recursive: true);
     }
 
     /// <summary>

@@ -28,7 +28,7 @@ import { execFileSync } from "node:child_process";
 
 const findTargets = port => {
     const list = execFileSync("cmdkey", ["/list"], { encoding: "latin1" });
-    const pattern = new RegExp(`target=(\\S+@http://localhost:${port}\\.PasswordKeeper account key)`, "g");
+    const pattern = new RegExp(`target=(\\S+@https://localhost:${port}\\.PasswordKeeper account key)`, "g");
     return [...list.matchAll(pattern)].map(([, target]) => target);
 };
 

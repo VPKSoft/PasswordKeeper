@@ -9,3 +9,4 @@ secrets/
 .env
 # Backups
 *.dump
+server.key

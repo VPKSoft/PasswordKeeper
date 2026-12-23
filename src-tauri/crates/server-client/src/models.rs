@@ -154,6 +154,8 @@ pub enum State {
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Status {
+    /// The code for recognizing the server on another device. None if its certificate is from a certificate authority.
+    pub server_code: Option<String>,
     pub state: State,
     /// The address of the server.
     pub server: Option<String>,

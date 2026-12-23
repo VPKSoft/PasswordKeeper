@@ -43,8 +43,12 @@ pub mod codes {
     pub const INVALID_ADDRESS: &str = "invalid_address";
     /// The server doesn't answer.
     pub const CONNECTION_FAILED: &str = "connection_failed";
-    /// The certificate of the server isn't trusted.
-    pub const UNTRUSTED_CERTIFICATE: &str = "untrusted_certificate";
+    /// Nothing proves that this is the right server, so the server code is needed.
+    pub const SERVER_CODE_NEEDED: &str = "server_code_needed";
+    /// The given server code is malformed, or the server has another key.
+    pub const WRONG_SERVER_CODE: &str = "wrong_server_code";
+    /// The server doesn't have the same key as before, so it may be a fake one.
+    pub const SERVER_KEY_CHANGED: &str = "server_key_changed";
     /// Something else than a PasswordKeeper server answered.
     pub const NOT_A_SERVER: &str = "not_a_server";
     /// The server didn't accept the content of the request.

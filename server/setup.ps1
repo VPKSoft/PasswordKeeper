@@ -10,15 +10,19 @@ users, so restart the server afterwards.
 psql asks for the password of the PostgreSQL superuser, unless it is in pgpass.conf or PGPASSWORD.
 .PARAMETER Docker
 Creates the passwords and starts everything with Docker Compose instead.
+.PARAMETER Network
+With Docker, also accepts connections from other computers of the local network. This is remembered for
+the next time.
 .PARAMETER Domain
-With Docker, also accepts encrypted connections (HTTPS) from other computers to this address, such as
-passwords.example.com. The address is remembered for the next time.
+With Docker, also accepts connections from the internet to this address, such as passwords.example.com,
+and gets a certificate for it. The address is remembered for the next time.
 .PARAMETER Test
 Also creates the database for the automatic tests.
 #>
 [CmdletBinding()]
 param(
     [switch]$Docker,
+    [switch]$Network,
     [ValidatePattern('^[A-Za-z0-9.-]+$')]
     [string]$Domain,
     [switch]$Test,
@@ -88,6 +92,11 @@ function Get-ConnectionString([string]$name, [string]$password) {
 }
 
 if ($Domain -and -not $Docker) { throw 'Use -Domain together with -Docker.' }
+if ($Network -and (-not $Docker -or $Domain)) { throw 'Use -Network together with -Docker, and without -Domain.' }
+# These can't have a certificate that other computers trust
+if ($Domain -and ($Domain -notmatch '\.[a-z][a-z0-9-]*$' -or $Domain -match '\.(local|internal|localhost|home\.arpa)$')) {
+    throw "$Domain isn't an address on the internet. For a local network, use -Network instead."
+}
 
 if ($Docker) {
     $secrets = Join-Path $PSScriptRoot 'secrets'
@@ -110,12 +119,16 @@ if ($Docker) {
         [IO.File]::WriteAllText((Join-Path $PSScriptRoot '.env'),
             "COMPOSE_PROFILES=https`nPASSWORD_KEEPER_DOMAIN=$Domain`n")
     }
+    elseif ($Network) {
+        [IO.File]::WriteAllText((Join-Path $PSScriptRoot '.env'), "PASSWORD_KEEPER_BIND=0.0.0.0`n")
+    }
     docker compose --project-directory $PSScriptRoot up --detach --build
     Assert-Success 'Docker Compose'
-    $serverPort = if ($env:PASSWORD_KEEPER_PORT) { $env:PASSWORD_KEEPER_PORT } else { 8080 }
-    Write-Host "The server is running at http://localhost:$serverPort"
+    $serverPort = if ($env:PASSWORD_KEEPER_PORT) { $env:PASSWORD_KEEPER_PORT } else { 8443 }
+    Write-Host "The server is running at https://localhost:$serverPort"
+    if ($Network) { Write-Host 'Other computers can use the name or the IP address of this computer instead of localhost' }
     if ($Domain) { Write-Host "Other computers can use https://$Domain" }
-    Write-Host 'The code for creating the admin account is in the log: docker compose logs server'
+    Write-Host 'The server code and the code for creating the admin account are in the log: docker compose logs server'
     return
 }
 

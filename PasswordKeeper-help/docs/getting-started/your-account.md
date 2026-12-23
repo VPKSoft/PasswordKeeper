@@ -32,7 +32,9 @@ The app starts with signing in. Later you find everything about your account in 
 
 ## Sign in on another device
 
-Give the address of the server, your user name and the master password. The first time, the app also asks for the account key.
+Give the address of the server, your user name and the master password. The first time, the app also asks for the account key, and usually for the **server code**, which shows that the server is the right one. You can see the server code on a device where you have signed in, in **Tools > Server account**, or ask the admin for it.
+
+If the app says later that the server is not the same as before, don't continue before the admin has told you that the server has a new code.
 
 The app signs out when you close it. When the view is locked, the keys are erased from the memory, and you need the master password to continue. Click the locked view to give it.
 

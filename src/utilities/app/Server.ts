@@ -47,6 +47,8 @@ type ServerStatus = {
     state: "signedOut" | "locked" | "unlocked";
     /** The address of the server. */
     server: string | null;
+    /** The code for recognizing the server on another device. Not needed with a certificate from an authority. */
+    serverCode: string | null;
     user: ServerUser | null;
     /** The number that other users can compare to be sure they have the right keys. The admin has none. */
     fingerprint: string | null;
@@ -268,6 +270,7 @@ const toServerError = (error: unknown): ServerError => {
 const serverCommands = {
     status: () => invoke<ServerStatus>("server_status"),
     isSetupRequired: (server: string) => invoke<boolean>("server_is_setup_required", { server }),
+    trustServer: (server: string, code: string) => invoke<void>("server_trust", { server, code }),
     openInvitation: (invitation: string) => invoke<Invitee>("server_open_invitation", { invitation }),
     createKeys: () => invoke<NewKeys>("server_create_keys"),
     discardKeys: () => invoke<void>("server_discard_keys"),

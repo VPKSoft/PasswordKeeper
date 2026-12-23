@@ -24,7 +24,11 @@ SOFTWARE.
 
 //! Requests to the server.
 
-use crate::{error::codes, Error, Result};
+use crate::{
+    error::codes,
+    known_servers::{tls_config, ServerCode},
+    Error, Result,
+};
 use reqwest::{redirect::Policy, tls::Version, Client, Method, StatusCode, Url};
 use serde::{de::DeserializeOwned, Deserialize, Serialize};
 use std::{error::Error as _, time::Duration};
@@ -33,6 +37,7 @@ use std::{error::Error as _, time::Duration};
 pub(crate) struct Api {
     http: Client,
     base: Url,
+    code: Option<ServerCode>,
 }
 
 #[derive(Deserialize)]
@@ -41,7 +46,7 @@ struct Problem {
     detail: Option<String>,
 }
 
-/// Reads a typed address. HTTPS is added if it is missing, and required unless the server is on this computer.
+/// Reads a typed address. HTTPS is added if it is missing.
 fn parse_address(address: &str) -> Result<Url> {
     let invalid = || Error::new(codes::INVALID_ADDRESS, "The address is not valid.");
     let address = address.trim();
@@ -51,12 +56,11 @@ fn parse_address(address: &str) -> Result<Url> {
         Url::parse(&format!("https://{address}"))
     }
     .map_err(|_| invalid())?;
-    let is_accepted = match url.scheme() {
-        "https" => url.host().is_some(),
-        "http" => is_this_computer(&url),
-        _ => false,
-    };
-    if !is_accepted || !url.username().is_empty() || url.password().is_some() {
+    if url.scheme() != "https"
+        || url.host().is_none()
+        || !url.username().is_empty()
+        || url.password().is_some()
+    {
         return Err(invalid());
     }
     // Only the scheme, the host and the port are used
@@ -68,10 +72,12 @@ fn is_this_computer(url: &Url) -> bool {
 }
 
 impl Api {
-    pub(crate) fn new(address: &str) -> Result<Self> {
+    /// Connects only to the server with the given code. Without one, the certificate must be from an authority that this
+    /// computer trusts.
+    pub(crate) fn new(address: &str, code: Option<ServerCode>) -> Result<Self> {
         let base = parse_address(address)?;
         let mut builder = Client::builder()
-            .tls_version_min(Version::TLS_1_3)
+            .https_only(true)
             // A redirect could lead the sign-in key to another server
             .redirect(Policy::none())
             .connect_timeout(Duration::from_secs(10))
@@ -79,18 +85,25 @@ impl Api {
             .user_agent("PasswordKeeper");
         if is_this_computer(&base) {
             builder = builder.no_proxy();
-        } else {
-            builder = builder.https_only(true);
         }
+        builder = match &code {
+            Some(code) => builder.tls_backend_preconfigured(tls_config(code.clone())?),
+            None => builder.tls_version_min(Version::TLS_1_3),
+        };
         let http = builder
             .build()
             .map_err(|error| Error::new(codes::CONNECTION_FAILED, error.to_string()))?;
-        Ok(Self { http, base })
+        Ok(Self { http, base, code })
     }
 
     /// The address without a slash at the end.
     pub(crate) fn address(&self) -> &str {
         self.base.as_str().trim_end_matches('/')
+    }
+
+    /// The code the server was recognized by.
+    pub(crate) fn code(&self) -> Option<&ServerCode> {
+        self.code.as_ref()
     }
 
     /// Sends a request. An empty answer is read as `()`.
@@ -112,9 +125,15 @@ impl Api {
         if let Some(token) = access_token {
             request = request.bearer_auth(token);
         }
-        let response = request.send().await.map_err(connection_error)?;
+        let response = request
+            .send()
+            .await
+            .map_err(|error| self.connection_error(error))?;
         let status = response.status();
-        let content = response.bytes().await.map_err(connection_error)?;
+        let content = response
+            .bytes()
+            .await
+            .map_err(|error| self.connection_error(error))?;
         if !status.is_success() {
             return Err(status_error(status, &content));
         }
@@ -125,6 +144,22 @@ impl Api {
         };
         serde_json::from_slice(content).map_err(|_| not_a_server())
     }
+
+    fn connection_error(&self, error: reqwest::Error) -> Error {
+        // The innermost error tells the actual reason
+        let mut text = error.to_string();
+        let mut source = error.source();
+        while let Some(inner) = source {
+            text = inner.to_string();
+            source = inner.source();
+        }
+        let code = match (text.to_lowercase().contains("certificate"), &self.code) {
+            (true, Some(_)) => codes::SERVER_KEY_CHANGED,
+            (true, None) => codes::SERVER_CODE_NEEDED,
+            (false, _) => codes::CONNECTION_FAILED,
+        };
+        Error::new(code, text)
+    }
 }
 
 fn not_a_server() -> Error {
@@ -132,22 +167,6 @@ fn not_a_server() -> Error {
         codes::NOT_A_SERVER,
         "The answer is not from a PasswordKeeper server.",
     )
-}
-
-fn connection_error(error: reqwest::Error) -> Error {
-    // The innermost error tells the actual reason
-    let mut text = error.to_string();
-    let mut source = error.source();
-    while let Some(inner) = source {
-        text = inner.to_string();
-        source = inner.source();
-    }
-    let code = if text.to_lowercase().contains("certificate") {
-        codes::UNTRUSTED_CERTIFICATE
-    } else {
-        codes::CONNECTION_FAILED
-    };
-    Error::new(code, text)
 }
 
 fn status_error(status: StatusCode, content: &[u8]) -> Error {
@@ -175,7 +194,9 @@ mod tests {
     use super::*;
 
     fn address(text: &str) -> Option<String> {
-        Api::new(text).ok().map(|api| api.address().to_owned())
+        Api::new(text, None)
+            .ok()
+            .map(|api| api.address().to_owned())
     }
 
     #[test]
@@ -197,15 +218,11 @@ mod tests {
     }
 
     #[test]
-    fn accepts_unencrypted_connections_only_to_this_computer() {
+    fn refuses_unencrypted_connections() {
         for text in [
             "http://localhost:8080",
             "http://127.0.0.1:8080",
             "http://[::1]:8080",
-        ] {
-            assert_eq!(address(text).as_deref(), Some(text));
-        }
-        for text in [
             "http://passwords.example.com",
             "http://localhost.example.com",
             "http://192.168.1.2:8080",

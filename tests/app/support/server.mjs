@@ -23,6 +23,10 @@ SOFTWARE.
 */
 // The real server with the test database.
 
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { get } from "node:https";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { forgetAccountKeys, hasAccountKeys } from "./credentials.mjs";
 import { connectionString, emptyDatabase } from "./database.mjs";
 import { serverProgram, serverProject } from "./paths.mjs";
@@ -32,6 +36,17 @@ import { getFreePort, start, stop, waitFor } from "./processes.mjs";
 export const password = "correct horse battery";
 
 const setupCodePattern = /setup code ([0-9A-Z-]+)/;
+const serverCodePattern = /server code ([0-9A-Z-]+)/;
+
+/** Tells if the server is ready. Fails if it doesn't answer with its own certificate. */
+const isReady = (address, keyFolder) =>
+    new Promise((resolve, reject) => {
+        const ca = readFileSync(join(keyFolder, "server.crt"));
+        get(`${address}/health/ready`, { ca }, response => {
+            response.resume();
+            resolve(response.statusCode === 200);
+        }).on("error", reject);
+    });
 
 /**
  * Starts the server with an empty database.
@@ -44,7 +59,8 @@ export const startServer = async () => {
     while (hasAccountKeys(port)) {
         port = await getFreePort();
     }
-    const address = `http://localhost:${port}`;
+    const address = `https://localhost:${port}`;
+    const keyFolder = mkdtempSync(join(tmpdir(), "password-keeper-test-"));
     const child = start("dotnet", [serverProgram], {
         cwd: serverProject,
         env: {
@@ -52,30 +68,31 @@ export const startServer = async () => {
             ConnectionStrings__PasswordKeeper: connectionString,
             ASPNETCORE_ENVIRONMENT: "Production",
             ASPNETCORE_URLS: address,
+            ServerKey__Folder: keyFolder,
         },
     });
     try {
         await waitFor(
             "the server",
-            async () => {
-                const { ok } = await fetch(`${address}/health/ready`);
-                return ok && setupCodePattern.test(child.output);
-            },
+            async () => (await isReady(address, keyFolder)) && setupCodePattern.test(child.output),
             60_000
         );
     } catch (error) {
         await stop(child);
+        rmSync(keyFolder, { recursive: true });
         throw new Error(`${error.message}\n${child.output}`);
     }
     return {
         address,
-        host: address.replace("http://", ""),
+        host: address.replace("https://", ""),
         setupCode: child.output.match(setupCodePattern)[1],
+        serverCode: child.output.match(serverCodePattern)[1],
         /** Stops the server, but keeps what the app has saved about it. */
         stop: () => stop(child),
         /** Stops the server and deletes the account keys the app has saved for it. */
         dispose: async () => {
             await stop(child);
+            rmSync(keyFolder, { recursive: true });
             forgetAccountKeys(port);
         },
     };

@@ -26,7 +26,7 @@ SOFTWARE.
 
 mod common;
 
-use common::{assert_fails, client, end_of, text, PASSWORD};
+use common::{assert_fails, client, end_of, text, trust, PASSWORD};
 use server_client::{
     codes, AccessGrant, EntryChanges, EntryToSave, GroupMember, OpenedDirectory, OpenedGroup,
     ServerClient, UserChanges, VaultContents,
@@ -121,6 +121,7 @@ async fn directories_are_shared_between_users_and_groups() {
     let server = env::var("PASSWORD_KEEPER_TEST_SERVER").expect("the address of the server");
     let code = env::var("PASSWORD_KEEPER_TEST_SETUP_CODE").expect("the setup code");
     let admin = client("admin");
+    trust(&admin, &server).await;
     let keys = admin.create_keys().unwrap();
     admin
         .create_admin(
@@ -292,6 +293,7 @@ async fn directories_are_shared_between_users_and_groups() {
     assert_eq!(texts(&bob).await, five);
     // Also on a device that has seen nothing before
     let laptop = client("laptop");
+    trust(&laptop, &server).await;
     let key = Some(text(&bob.account_key));
     laptop
         .sign_in(&server, "bob", text(PASSWORD), key)
@@ -322,6 +324,7 @@ async fn directories_are_shared_between_users_and_groups() {
         client: client("carol again"),
         ..carol
     };
+    trust(&carol.client, &server).await;
     carol
         .client
         .sign_in(&server, "carol", text(PASSWORD), key)

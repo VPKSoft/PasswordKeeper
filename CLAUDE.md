@@ -57,7 +57,8 @@ Apart from those, only the file encryption, the one-time codes and the libraries
 - Tokens and opened keys stay in Rust. Never return them to the frontend. Only the new keys, the account key and invitations are, to be written down or copied.
 - These commands reject with `{ code, message }`. Each code, also from the server's `ApiProblem.cs`, needs an `error_<code>` text in the `server` localization, and each audit event an `event_<type>`. Call them through `useServerAction`.
 - `lockView` calls `server_lock` through `useVault`, which erases the keys. `lock_count` in the client makes a sign-in that was going on end up locked too.
-- Signing in needs the test server at `http://localhost:8080`. To try the app without touching the user's own settings, use `npm run tauri dev -- --config '{"identifier":"PasswordKeeperTest"}'`. Saved account keys are in the system's credential store regardless of it.
+- `known_servers.rs` recognizes a server by the code of its key (`ServerKey.cs`), and `connect` must be used for every connection. Never add a way to continue without the code or to accept any certificate, and never use HTTP, not even in development.
+- Signing in needs the development server at `https://localhost:8443`, started with `dotnet run`. Its server code is in its log. To try the app without touching the user's own settings, use `npm run tauri dev -- --config '{"identifier":"PasswordKeeperTest"}'`. Saved account keys are in the system's credential store regardless of it.
 
 **Vault in the app.** `App.tsx` shows the vault of the signed-in user (`isOpen`), or `StartView` when nobody has signed in or the user is the admin. `src/hooks/UseVault.ts` has the state and saves each change at once, and `src/utilities/app/Vault.ts` converts between the server's items and `DataEntry`, and imports and exports `.pkd` files.
 - The folder of an entry is chosen separately and `tags` doesn't affect it.

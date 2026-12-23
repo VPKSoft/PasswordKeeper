@@ -1,7 +1,13 @@
-# Encrypts the connections. Gets and renews the certificate by itself.
+# Encrypts the connections to a public address. Gets and renews the certificate by itself.
 {$PASSWORD_KEEPER_DOMAIN} {
 	tls {
 		protocols tls1.3
 	}
-	reverse_proxy server:8080
+	# This connection is encrypted too, and accepts only the certificate the server has made for itself
+	reverse_proxy https://server:8443 {
+		transport http {
+			tls_server_name password-keeper
+			tls_trust_pool file /certificate/server.crt
+		}
+	}
 }

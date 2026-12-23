@@ -28,8 +28,9 @@ SOFTWARE.
 
 use server_client::{
     AccessGrant, AuditEvent, EntryChanges, FolderStore, GroupMember, Invitation, Invitee,
-    ManagedGroup, ManagedUser, NewKeys, NoOfflineStore, OpenedEntry, Result, ServerClient,
-    SessionInfo, ShareTargets, Status, SystemStore, UserChanges, UserSettings, VaultContents,
+    KnownServers, ManagedGroup, ManagedUser, NewKeys, NoOfflineStore, OpenedEntry, Result,
+    ServerClient, SessionInfo, ShareTargets, Status, SystemStore, UserChanges, UserSettings,
+    VaultContents,
 };
 use std::time::Duration;
 use tauri::{AppHandle, Manager, State};
@@ -47,9 +48,15 @@ pub fn create_client(app_handle: &AppHandle) -> ServerClient {
         Ok(folder) => ServerClient::new(
             SystemStore,
             FolderStore::new(folder.join("vaults")),
+            KnownServers::in_file(folder.join("known-servers.json")),
             &device_name,
         ),
-        Err(_) => ServerClient::new(SystemStore, NoOfflineStore, &device_name),
+        Err(_) => ServerClient::new(
+            SystemStore,
+            NoOfflineStore,
+            KnownServers::default(),
+            &device_name,
+        ),
     }
 }
 
@@ -78,6 +85,12 @@ pub async fn server_status(client: Client<'_>) -> Result<Status> {
 #[tauri::command]
 pub async fn server_is_setup_required(client: Client<'_>, server: String) -> Result<bool> {
     client.is_setup_required(&server).await
+}
+
+/// Checks the server with the code the user has got, and remembers it.
+#[tauri::command]
+pub async fn server_trust(client: Client<'_>, server: String, code: String) -> Result<()> {
+    client.trust_server(&server, &code).await
 }
 
 /// Tells who an invitation is for.

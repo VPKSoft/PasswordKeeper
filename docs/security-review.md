@@ -46,6 +46,8 @@ The signed formats changed, so shared folders, and all other data saved to a ser
 - The page can still use the app's own commands, so a script could sign in to a server of the attacker's with data in the user name, or open a web address in the browser.
 - On macOS and Linux only the policy and the check of opened pages are in use. What gets past them there hasn't been tried.
 
+**Changed after the review, on 2026-12-23:** every connection now uses HTTPS, also to the same computer, and the app recognizes a server with a self-signed certificate by its key ([known_servers.rs](../src-tauri/crates/server-client/src/known_servers.rs), [ServerKey.cs](../server/src/PasswordKeeper.Server/Security/ServerKey.cs)). This also closes the point below about `Host: localhost`. The review didn't cover this code, so a review by a security expert should. The design is in the [plan](server-migration-plan.md#recognizing-the-server).
+
 **Smaller points:** a shared folder shown as a personal one no longer opens, and the file password is no longer stored, as the file mode has been removed. The others haven't been changed.
 
 The tests in [security-review-tests.rs](security-review-tests.rs) work only with the reviewed version, as the attacks fail now and the signed formats are different.

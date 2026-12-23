@@ -28,6 +28,7 @@ use crate::{
     data::SyncedData,
     error::codes,
     keys::{self, PasswordCheck, Vault},
+    known_servers::{KnownServers, ServerCode},
     models::*,
     offline::{OfflineCopy, OfflineStore},
     Error, Result,
@@ -110,6 +111,7 @@ struct Shared {
 pub struct ServerClient {
     store: Arc<dyn AccountKeyStore>,
     offline: Arc<dyn OfflineStore>,
+    known_servers: KnownServers,
     device_name: String,
     shared: Mutex<Shared>,
 }
@@ -133,7 +135,7 @@ fn check_new_password(password: &str) -> Result<()> {
     Ok(())
 }
 
-fn normalize_key_text(text: &str) -> Zeroizing<String> {
+pub(crate) fn normalize_key_text(text: &str) -> Zeroizing<String> {
     let mut normalized = Zeroizing::new(String::with_capacity(text.len()));
     normalized.extend(
         text.chars()
@@ -161,24 +163,34 @@ fn check_confirmation(recovery_key: &RecoveryKey, typed: &str) -> Result<()> {
     }
 }
 
-/// Reads an invitation: the address of the server and the token, which browsers wouldn't send to the server.
-fn parse_invitation(text: &str) -> Result<(Api, &str)> {
-    match text.trim().split_once("/#") {
-        Some((server, token)) if !token.is_empty() => Ok((Api::new(server)?, token)),
-        _ => Err(Error::new(
-            codes::INVALID_INVITATION,
-            "The invitation is not complete.",
-        )),
+/// Reads an invitation: the address of the server, and the token and the server code, which browsers wouldn't send to
+/// the server. There is no code if the certificate is from a certificate authority.
+fn parse_invitation(text: &str) -> Result<(&str, &str, Option<ServerCode>)> {
+    let invalid = || Error::new(codes::INVALID_INVITATION, "The invitation is not complete.");
+    let (server, secret) = text.trim().split_once("/#").ok_or_else(invalid)?;
+    let (token, code) = match secret.split_once('.') {
+        Some((token, code)) => (token, Some(ServerCode::parse(code).map_err(|_| invalid())?)),
+        None => (secret, None),
+    };
+    if token.is_empty() {
+        return Err(invalid());
     }
+    Ok((server, token, code))
 }
 
 impl ServerClient {
     /// Creates a client. The name tells the user which device a session belongs to.
-    pub fn new(store: impl AccountKeyStore, offline: impl OfflineStore, device_name: &str) -> Self {
+    pub fn new(
+        store: impl AccountKeyStore,
+        offline: impl OfflineStore,
+        known_servers: KnownServers,
+        device_name: &str,
+    ) -> Self {
         let device_name: String = device_name.trim().chars().take(100).collect();
         Self {
             store: Arc::new(store),
             offline: Arc::new(offline),
+            known_servers,
             device_name: if device_name.is_empty() {
                 "PasswordKeeper".to_owned()
             } else {
@@ -194,6 +206,7 @@ impl ServerClient {
             return Status {
                 state: State::SignedOut,
                 server: None,
+                server_code: None,
                 user: None,
                 fingerprint: None,
                 is_account_key_saved: false,
@@ -211,6 +224,7 @@ impl ServerClient {
                 State::Locked
             },
             server: Some(session.api.address().to_owned()),
+            server_code: session.api.code().map(ToString::to_string),
             user: Some(session.user.clone()),
             fingerprint: vault.and_then(Vault::fingerprint),
             is_account_key_saved: session.is_account_key_saved,
@@ -221,28 +235,79 @@ impl ServerClient {
 
     /// Tells if the server still needs its admin account.
     pub async fn is_setup_required(&self, server: &str) -> Result<bool> {
-        let state: SetupState = Api::new(server)?
+        let state: SetupState = self
+            .connect(server)?
             .send(Method::GET, "/api/setup", NO_BODY, None)
             .await?;
         Ok(state.required)
     }
 
+    /// Prepares the connection to a server, which must have the same key as before if this device knows it.
+    fn connect(&self, server: &str) -> Result<Api> {
+        let api = Api::new(server, None)?;
+        match self.known_servers.get(api.address()) {
+            Some(code) => Api::new(server, Some(code)),
+            None => Ok(api),
+        }
+    }
+
+    /// Checks that the server has the key of the code the user has got, and remembers it in place of an earlier one.
+    pub async fn trust_server(&self, server: &str, code: &str) -> Result<()> {
+        let code = ServerCode::parse(code)?;
+        let api = Api::new(server, Some(code.clone()))?;
+        let answer: Result<SetupState> = api.send(Method::GET, "/api/setup", NO_BODY, None).await;
+        match answer {
+            Ok(_) => {
+                self.known_servers.set(api.address(), code);
+                Ok(())
+            }
+            Err(error) if error.is(codes::SERVER_KEY_CHANGED) => {
+                Err(Error::new(codes::WRONG_SERVER_CODE, error.message))
+            }
+            Err(error) => Err(error),
+        }
+    }
+
+    /// Opens an invitation. Its server code is remembered if the server has the right key.
+    ///
+    /// An invitation can't replace a known code, as it may come from someone else than the admin.
+    async fn connect_with_invitation<'a>(
+        &self,
+        invitation: &'a str,
+    ) -> Result<(Api, &'a str, OpenedInvitation)> {
+        let (server, token, code) = parse_invitation(invitation)?;
+        let mut api = self.connect(server)?;
+        if let Some(code) = code {
+            match api.code() {
+                Some(known) if *known != code => {
+                    return Err(Error::new(
+                        codes::SERVER_KEY_CHANGED,
+                        "The invitation has another server code than before.",
+                    ))
+                }
+                Some(_) => {}
+                None => api = Api::new(server, Some(code))?,
+            }
+        }
+        let body = json!({ "token": token });
+        let opened = api
+            .send(Method::POST, "/api/invitations/open", Some(&body), None)
+            .await?;
+        if let Some(code) = api.code() {
+            self.known_servers.set(api.address(), code.clone());
+        }
+        Ok((api, token, opened))
+    }
+
     /// Tells who an invitation is for.
     pub async fn open_invitation(&self, invitation: &str) -> Result<Invitee> {
-        let (api, token) = parse_invitation(invitation)?;
-        let opened = Self::fetch_invitation(&api, token).await?;
+        let (api, _, opened) = self.connect_with_invitation(invitation).await?;
         Ok(Invitee {
             server: api.address().to_owned(),
             user_name: opened.user_name,
             display_name: opened.display_name,
             is_admin: opened.is_admin,
         })
-    }
-
-    async fn fetch_invitation(api: &Api, token: &str) -> Result<OpenedInvitation> {
-        let body = json!({ "token": token });
-        api.send(Method::POST, "/api/invitations/open", Some(&body), None)
-            .await
     }
 
     /// Creates the keys for an account, to be written down before the account is created or recovered.
@@ -293,7 +358,7 @@ impl ServerClient {
         check_new_password(&password)?;
         let pending = self.confirmed_keys(confirmation)?;
         let lock_count = self.lock_count();
-        let api = Api::new(server)?;
+        let api = self.connect(server)?;
         let kdf = keys::new_kdf_settings()?;
         let derived = keys::derive(password, pending.account_key.clone(), &kdf).await?;
         let body = json!({
@@ -326,8 +391,7 @@ impl ServerClient {
         check_new_password(&password)?;
         let pending = self.confirmed_keys(confirmation)?;
         let lock_count = self.lock_count();
-        let (api, token) = parse_invitation(invitation)?;
-        let opened = Self::fetch_invitation(&api, token).await?;
+        let (api, token, opened) = self.connect_with_invitation(invitation).await?;
         let vault = if opened.is_admin {
             None
         } else {
@@ -370,7 +434,7 @@ impl ServerClient {
         account_key: Option<Zeroizing<String>>,
     ) -> Result<Status> {
         let lock_count = self.lock_count();
-        let api = Api::new(server)?;
+        let api = self.connect(server)?;
         let user_name = normalize_user_name(user_name);
         // First, so that a wrong address is noticed before asking for the account key
         let body = json!({ "userName": user_name });
@@ -438,7 +502,7 @@ impl ServerClient {
             .derive_keys()?;
         let pending = self.confirmed_keys(confirmation)?;
         let lock_count = self.lock_count();
-        let api = Api::new(server)?;
+        let api = self.connect(server)?;
         let user_name = normalize_user_name(user_name);
         let recovery_auth_key = keys::auth_key_bytes(&old_keys);
         let body = json!({ "userName": user_name, "recoveryAuthKey": recovery_auth_key });
@@ -814,8 +878,10 @@ impl ServerClient {
         let created: CreatedInvitation = self
             .send_authorized(&session, Method::POST, path, body)
             .await?;
+        let code = session.api.code();
+        let code = code.map(|code| format!(".{code}")).unwrap_or_default();
         Ok(Invitation {
-            text: format!("{}/#{}", session.api.address(), created.token),
+            text: format!("{}/#{}{code}", session.api.address(), created.token),
             expires_at: created.expires_at,
         })
     }
@@ -976,7 +1042,12 @@ mod tests {
 
     #[test]
     fn new_keys_stay_the_same_until_discarded_or_locked() {
-        let client = ServerClient::new(MemoryStore::default(), NoOfflineStore, "test");
+        let client = ServerClient::new(
+            MemoryStore::default(),
+            NoOfflineStore,
+            KnownServers::default(),
+            "test",
+        );
         let first = client.create_keys().unwrap().recovery_key;
         assert_eq!(client.create_keys().unwrap().recovery_key, first);
         client.discard_keys();
@@ -988,15 +1059,24 @@ mod tests {
 
     #[test]
     fn invitations_need_a_server_and_a_token() {
-        let (api, token) = parse_invitation(" https://passwords.example.com/#abc_-1 ").unwrap();
-        assert_eq!(api.address(), "https://passwords.example.com");
+        let (server, token, code) =
+            parse_invitation(" https://passwords.example.com/#abc_-1 ").unwrap();
+        assert_eq!(server, "https://passwords.example.com");
         assert_eq!(token, "abc_-1");
+        assert!(code.is_none());
+        let text = "https://nas:8443/#abc.1DSMHY-G3H5RC-93P0FK-BKPRJQ-YEFCG4";
+        let (server, token, code) = parse_invitation(text).unwrap();
+        assert_eq!((server, token), ("https://nas:8443", "abc"));
+        assert_eq!(code.unwrap().to_string(), &text[text.len() - 34..]);
         for text in [
             "",
             "abc",
             "https://passwords.example.com/",
             "https://passwords.example.com/#",
-            "http://passwords.example.com/#abc",
+            // Without a part of the code, the certificate would be checked in another way
+            "https://passwords.example.com/#abc.",
+            "https://passwords.example.com/#abc.1DSMHY",
+            "https://passwords.example.com/#.1DSMHY-G3H5RC-93P0FK-BKPRJQ-YEFCG4",
         ] {
             assert!(parse_invitation(text).is_err(), "{text}");
         }

@@ -29,7 +29,7 @@ SOFTWARE.
 
 mod common;
 
-use common::{assert_fails, client, end_of, text, PASSWORD};
+use common::{assert_fails, client, end_of, text, trust, PASSWORD};
 use server_client::{codes, State, UserChanges};
 use std::env;
 
@@ -41,6 +41,25 @@ async fn accounts_work_from_setup_to_transfer() {
     let server = env::var("PASSWORD_KEEPER_TEST_SERVER").expect("the address of the server");
     let code = env::var("PASSWORD_KEEPER_TEST_SETUP_CODE").expect("the setup code");
     let admin = client("admin's computer");
+
+    // Nothing is sent before the server has been recognized
+    let server_code = env::var("PASSWORD_KEEPER_TEST_SERVER_CODE").expect("the server code");
+    let wrong_code = "0".repeat(server_code.replace('-', "").len());
+    assert_fails(
+        admin.is_setup_required(&server).await,
+        codes::SERVER_CODE_NEEDED,
+    );
+    for wrong in ["123", &wrong_code] {
+        assert_fails(
+            admin.trust_server(&server, wrong).await,
+            codes::WRONG_SERVER_CODE,
+        );
+    }
+    assert_fails(
+        admin.is_setup_required(&server).await,
+        codes::SERVER_CODE_NEEDED,
+    );
+    trust(&admin, &server).await;
 
     // Setup
     assert!(admin.is_setup_required(&server).await.unwrap());
@@ -88,6 +107,18 @@ async fn accounts_work_from_setup_to_transfer() {
         .id;
     let invitation = admin.renew_invitation(alice_id).await.unwrap();
     let alice = client("Alice's computer");
+
+    // The invitation has the server code. A wrong one isn't remembered, and doesn't replace the right one
+    let with_wrong_code = invitation.text.replace(&server_code, &wrong_code);
+    assert_ne!(with_wrong_code, invitation.text);
+    assert_fails(
+        alice.open_invitation(&with_wrong_code).await,
+        codes::SERVER_KEY_CHANGED,
+    );
+    assert_fails(
+        alice.is_setup_required(&server).await,
+        codes::SERVER_CODE_NEEDED,
+    );
     assert_fails(
         alice.open_invitation(&old.text).await,
         codes::INVALID_INVITATION,
@@ -95,6 +126,11 @@ async fn accounts_work_from_setup_to_transfer() {
     let invitee = alice.open_invitation(&invitation.text).await.unwrap();
     assert_eq!(invitee.display_name, "Alice Ä");
     assert!(!invitee.is_admin);
+    assert_fails(
+        alice.open_invitation(&with_wrong_code).await,
+        codes::SERVER_KEY_CHANGED,
+    );
+    assert!(!alice.is_setup_required(&server).await.unwrap());
 
     // Accepting
     let alice_keys = alice.create_keys().unwrap();
@@ -104,6 +140,7 @@ async fn accounts_work_from_setup_to_transfer() {
         .unwrap();
     let fingerprint = status.fingerprint;
     assert!(fingerprint.is_some());
+    assert_eq!(status.server_code.as_ref(), Some(&server_code));
     assert_fails(alice.users().await, codes::NOT_ALLOWED);
 
     // Locking, also while signing in
@@ -129,6 +166,7 @@ async fn accounts_work_from_setup_to_transfer() {
 
     // Another device needs the account key
     let laptop = client("Alice's laptop");
+    trust(&laptop, &server).await;
     let sign_in = async |password: &str, key: Option<&str>| {
         laptop
             .sign_in(&server, " ALICE ", text(password), key.map(text))
@@ -189,6 +227,7 @@ async fn accounts_work_from_setup_to_transfer() {
 
     // Recovery keeps the vault, and changes the account key and the recovery key
     let recovered = client("Alice's new computer");
+    trust(&recovered, &server).await;
     let new_keys = recovered.create_keys().unwrap();
     let recover = async |old_key: &str| {
         recovered

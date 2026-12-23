@@ -29,6 +29,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using PasswordKeeper.Data.Context;
 using PasswordKeeper.Server.Accounts;
 using PasswordKeeper.Server.Endpoints;
@@ -40,12 +41,35 @@ var builder = WebApplication.CreateBuilder(args);
 // Docker passes the connection string as a file, so that it doesn't show in the container's settings
 builder.Configuration.AddKeyPerFile("/run/secrets", optional: true);
 
+// ASP.NET Core would otherwise use an address without encryption
+string[] addressSettings = ["urls", "http_ports", "https_ports", "Kestrel:Endpoints"];
+if (!addressSettings.Any(name => builder.Configuration.GetSection(name).Exists()))
+{
+    builder.WebHost.UseUrls("https://localhost:8443");
+}
+
+// With a certificate from a certificate authority, the app needs no server code
+var hasOwnCertificate = builder.Configuration.GetSection("Kestrel:Certificates:Default").Exists();
+
 builder.WebHost.ConfigureKestrel(options =>
 {
     options.AddServerHeader = false;
     options.Limits.MaxRequestBodySize = 1024 * 1024;
-    options.ConfigureHttpsDefaults(https => https.SslProtocols = SslProtocols.Tls13);
+    // Read only when the server starts, so that tools can start the app without creating a key
+    var certificate = hasOwnCertificate ? null : options.ApplicationServices.GetRequiredService<ServerKey>().Certificate;
+    options.ConfigureHttpsDefaults(https =>
+    {
+        https.SslProtocols = SslProtocols.Tls13;
+        https.ServerCertificate = certificate;
+    });
 });
+builder.Services.Configure<ServerKeyOptions>(builder.Configuration.GetSection("ServerKey"));
+builder.Services.AddSingleton(services =>
+    ServerKey.Load(services.GetRequiredService<IOptions<ServerKeyOptions>>().Value, TimeProvider.System));
+if (!hasOwnCertificate)
+{
+    builder.Services.AddHostedService<ServerCodeLog>();
+}
 
 // The connection string is read when a context is created, so tools can start the app without it
 builder.Services.AddDbContext<PasswordKeeperContext>((services, options) =>

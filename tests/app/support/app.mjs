@@ -298,6 +298,7 @@ export const createUsers = async (app, server, users) => {
         keys[userName] = accountKey;
     };
     const { address, setupCode: code } = server;
+    await app.call("server_trust", { server: address, code: server.serverCode });
     const admin = { server: address, code, userName: "admin", displayName: "Admin" };
     await join("admin", "server_create_admin", admin);
     const invitations = [];

@@ -26,10 +26,10 @@ SOFTWARE.
 
 mod common;
 
-use common::{assert_fails, client, end_of, text, PASSWORD};
+use common::{assert_fails, client, end_of, text, trust, PASSWORD};
 use server_client::{
-    codes, EntryChanges, EntryToDelete, EntryToSave, FolderStore, MemoryStore, OpenedEntry,
-    ServerClient, State, VaultContents,
+    codes, EntryChanges, EntryToDelete, EntryToSave, FolderStore, KnownServers, MemoryStore,
+    OpenedEntry, ServerClient, State, VaultContents,
 };
 use std::{
     collections::BTreeMap,
@@ -102,7 +102,7 @@ async fn start_proxy(server: &str) -> (String, Arc<AtomicBool>) {
         .and_then(|address| address.replace("localhost", "127.0.0.1").parse().ok())
         .expect("the address of the server");
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let address = format!("http://{}", listener.local_addr().unwrap());
+    let address = format!("https://{}", listener.local_addr().unwrap());
     let is_cut = Arc::new(AtomicBool::new(false));
     let cut = is_cut.clone();
     tokio::spawn(async move {
@@ -132,7 +132,12 @@ async fn start_proxy(server: &str) -> (String, Arc<AtomicBool>) {
 
 /// The app after a restart. The account key is given each time.
 fn restarted(folder: &Path) -> ServerClient {
-    ServerClient::new(MemoryStore::default(), FolderStore::new(folder), "offline")
+    ServerClient::new(
+        MemoryStore::default(),
+        FolderStore::new(folder),
+        KnownServers::in_file(folder.join("known-servers.json")),
+        "offline",
+    )
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -141,6 +146,7 @@ async fn vault_works_on_two_devices() {
     let server = env::var("PASSWORD_KEEPER_TEST_SERVER").expect("the address of the server");
     let code = env::var("PASSWORD_KEEPER_TEST_SETUP_CODE").expect("the setup code");
     let admin = client("admin");
+    trust(&admin, &server).await;
     let keys = admin.create_keys().unwrap();
     admin
         .create_admin(
@@ -161,6 +167,7 @@ async fn vault_works_on_two_devices() {
         .await
         .unwrap();
     let laptop = client("laptop");
+    trust(&laptop, &server).await;
     let key = Some(text(&keys.account_key));
     laptop
         .sign_in(&server, "alice", text(PASSWORD), key)
@@ -335,6 +342,7 @@ async fn vault_works_on_two_devices() {
     // Reading without a connection, after restarting the app
     let folder = tempfile::tempdir().unwrap();
     let (proxy, is_cut) = start_proxy(&server).await;
+    trust(&restarted(folder.path()), &proxy).await;
     let set_cut = async |value| {
         is_cut.store(value, Ordering::Relaxed);
         // The open connections notice it after a moment
@@ -412,6 +420,7 @@ async fn vault_works_on_two_devices() {
 
     // The data survives recovering the account
     let recovered = client("new computer");
+    trust(&recovered, &server).await;
     let new_keys = recovered.create_keys().unwrap();
     recovered
         .recover(

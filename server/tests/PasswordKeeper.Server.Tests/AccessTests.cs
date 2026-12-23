@@ -273,9 +273,9 @@ public class AccessTests(TestServer server)
     [Theory]
     [InlineData("http://passwords.example.com", HttpStatusCode.BadRequest)]
     [InlineData("https://passwords.example.com", HttpStatusCode.OK)]
-    [InlineData("http://localhost", HttpStatusCode.OK)]
-    [InlineData("http://127.0.0.1:8080", HttpStatusCode.OK)]
-    public async Task Unencrypted_connections_work_only_on_the_same_computer(string address, HttpStatusCode expected)
+    [InlineData("http://localhost", HttpStatusCode.BadRequest)]
+    [InlineData("http://127.0.0.1:8080", HttpStatusCode.BadRequest)]
+    public async Task Unencrypted_connections_are_refused(string address, HttpStatusCode expected)
     {
         using var client = server.CreateClient();
         client.BaseAddress = new Uri(address);

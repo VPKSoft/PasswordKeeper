@@ -48,9 +48,13 @@ services:
     environment:
       # Trusts the address of the client that the https service tells
       BehindProxy: "true"
-    # Only this computer can connect without encryption. Others use the https service
+    # Only this computer can connect, unless the local network is allowed. All connections are encrypted
     ports:
-      - "127.0.0.1:${PASSWORD_KEEPER_PORT:-8080}:8080"
+      - "${PASSWORD_KEEPER_BIND:-127.0.0.1}:${PASSWORD_KEEPER_PORT:-8443}:8443"
+    volumes:
+      # The app recognizes the server by this key, so it needs a backup
+      - server-key:/data/key
+      - server-certificate:/data/certificate
     secrets:
       - source: app_connection_string
         target: ConnectionStrings__PasswordKeeper
@@ -60,7 +64,7 @@ services:
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
 
-  # Encrypted connections, started when a domain is given to the setup script
+  # Connections from the internet, started when a domain is given to the setup script
   https:
     image: caddy:2-alpine
     profiles: [https]
@@ -74,6 +78,8 @@ services:
       - "443:443"
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      # Not the key. The server creates the certificate, so this service restarts until it is there
+      - server-certificate:/certificate:ro
       - https-data:/data
       - https-config:/config
     cap_drop: [ALL]
@@ -86,6 +92,8 @@ networks:
 
 volumes:
   db-data:
+  server-key:
+  server-certificate:
   https-data:
   https-config:
 

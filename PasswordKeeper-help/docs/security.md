@@ -34,6 +34,10 @@ If you take care of a server, see [Running a server](running-a-server.md).
 
 The details are in the [plan of the server version](https://github.com/VPKSoft/PasswordKeeper/blob/develop/docs/server-migration-plan.md).
 
+## The connection
+
+The connection to the server is always encrypted. The app also checks that the server is the right one: by a certificate from a certificate authority, or by the server code you get in the invitation or from the admin. If the server changes, the app sends nothing to it before you give a new code.
+
 ## What it can't protect from
 
 - **A harmful program on your device** can see what you see while the view is open. Keep the device updated, and lock the view when you leave.

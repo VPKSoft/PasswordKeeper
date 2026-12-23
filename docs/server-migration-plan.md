@@ -56,7 +56,7 @@ User and group names must stay readable, or the admin couldn't manage them. The 
 ./server/setup.sh --docker
 ```
 
-On Windows the command is `./server/setup.ps1 -Docker`. It creates random database passwords and starts the three services of `compose.yaml`: `db` (PostgreSQL), `flyway` (updates the tables, then exits) and `server` (starts after Flyway succeeds). The database port is not opened outside the Docker network. The server port is open only to the same computer. With `--domain`, a fourth service, Caddy, accepts encrypted connections from others and gets the certificate by itself.
+On Windows the command is `./server/setup.ps1 -Docker`. It creates random database passwords and starts the three services of `compose.yaml`: `db` (PostgreSQL), `flyway` (updates the tables, then exits) and `server` (starts after Flyway succeeds). The database port is not opened outside the Docker network. The server port is open only to the same computer, or with `--network` to the local network. With `--domain`, a fourth service, Caddy, accepts connections from the internet and gets the certificate by itself. All connections are encrypted, see [Recognizing the server](#recognizing-the-server).
 
 **Without Docker (Windows, development):**
 
@@ -81,7 +81,7 @@ There is no single most secure method, so this combines well-reviewed standard o
 | Deriving separate keys | HKDF-SHA-512 |
 | Sharing keys with users and groups | HPKE (RFC 9180) with X-Wing, which combines X25519 and ML-KEM-768. Data captured today stays protected against future quantum computers. X-Wing is still a draft standard, so its final version must be checked before release |
 | Proving who wrote something | Ed25519 signatures |
-| Connection | TLS 1.3 |
+| Connection | TLS 1.3. The app recognizes a server without a certificate from an authority by its [own key](#recognizing-the-server) |
 
 Rules for the encrypted data:
 
@@ -138,6 +138,19 @@ A group has its own key pair, and its private key is encrypted separately for ea
 - A device that sees a directory for the first time has nothing to compare with, so the app shows who created it.
 
 **Fake public keys:** a compromised server could hand out its own public key instead of the recipient's. The app remembers the keys of each user it has seen, and shares nothing with a user whose keys have changed, or aren't the ones a permission was signed for. Someone the user shares with for the first time can't be checked like this, so users can compare a short fingerprint with each other before sharing.
+
+### Recognizing the server
+
+Most servers are expected to be in a local network, where a certificate from a certificate authority usually isn't available. The server therefore creates its own key and a self-signed certificate, also in development. HTTP isn't accepted anywhere.
+
+- **The server code** is the first 150 bits of the SHA-256 hash of the server's public key. The app connects only to a server that proves it has that key. The name and the dates of the certificate don't matter, so it can be renewed without anyone noticing.
+- **The first connection needs the code.** It is in the invitations, in the log of the server and in the app of a signed-in user. There is no way to continue without it, as a fake server could take the sign-in key, an invitation or the setup code, and give false public keys for sharing.
+- **If the key changes,** the app sends nothing before the user gives the new code. An invitation can't replace a known code.
+- **A certificate from a certificate authority** works without a code, if the computer trusts it. Once an address has a code, only the code counts.
+- The codes are in `known-servers.json` in the local data of the app. They aren't secret.
+- Installing a root certificate of the server on each computer was the alternative. Its key could be used for imitating any website to those computers.
+
+**What is left:** whoever steals the server's key can imitate it until the key is replaced and every user has the new code.
 
 ## Users and permissions
 
@@ -284,10 +297,10 @@ HTTPS and JSON, with encrypted values as Base64. The OpenAPI description is gene
 - The account key is stored in the operating system's credential store. If that isn't possible, it is asked for at each sign-in.
 - The user types the end of the recovery key before the account is created, to show that it has been written down.
 - Recovering an account changes the recovery key and the account key too, as either may have been lost to someone else.
-- An invitation is one text with the address of the server and the token: `https://passwords.example.com/#token`.
+- An invitation is one text with the address of the server and the token: `https://passwords.example.com/#token`, followed by `.` and the server code if the server has one.
 - A new master password must have at least 12 characters.
 - The session is kept only in memory. Closing the app signs out, and starting it needs the master password.
-- Only TLS 1.3 connections are accepted, except to the same computer, and redirects are not followed.
+- Only TLS 1.3 connections are accepted, also to the same computer, and redirects are not followed.
 - Only the Rust code talks to the server, so tokens and keys never reach the web view. Decrypted entries do, as they must be shown.
 - **Offline use:** the latest synchronized data is kept on the device in encrypted form and can be read without a connection, but not edited.
   - The copy is one file for each user and server, with the same encrypted contents and keys as on the server. Opening it needs the master password and the account key.

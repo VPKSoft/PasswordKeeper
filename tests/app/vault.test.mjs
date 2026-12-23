@@ -146,8 +146,26 @@ step("an invitation gives an account, after the keys are written down", async ()
     await app.waitForText(`[maria @ ${server.host}]`);
 });
 
-step("signing in from the start view", async () => {
+step("nothing is sent to an unknown server without its code", async () => {
     await app.call("server_sign_out");
+    await app.reload();
+    // The app remembers the code only for the other address of the same server
+    await app.fill("server", server.address.replace("localhost", "127.0.0.1"));
+    await app.fill("userName", "maria");
+    await app.fill("password", password);
+    await app.click("Sign in", ".ant-modal button");
+    await app.waitForText("Nothing proves yet that this is the right server");
+    await app.fill("serverCode", server.serverCode.replaceAll(/[0-9A-Z]/g, "0"));
+    await app.click("Sign in", ".ant-modal button");
+    await app.waitForText("The server code is not right");
+    await app.fill("serverCode", server.serverCode.toLowerCase());
+    await app.click("Sign in", ".ant-modal button");
+    // The account keys are saved by the address, so getting this far shows that the server answered
+    await app.waitForText("Give the account key");
+    assert.ok(!(await app.text()).includes("Server code"));
+});
+
+step("signing in from the start view", async () => {
     await app.reload();
     await app.fill("server", server.address);
     await app.fill("userName", "maria");

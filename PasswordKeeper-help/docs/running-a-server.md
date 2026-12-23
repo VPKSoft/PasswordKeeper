@@ -12,17 +12,21 @@ You need a computer that is always on, such as a small home server or a rented o
 
 1. Get the code: `git clone https://github.com/VPKSoft/PasswordKeeper.git`, and go to its `server` folder.
 2. Run `./setup.sh --docker` on Linux and macOS, or `./setup.ps1 -Docker` on Windows.
-3. To connect from other computers, also give the address of the server, such as `--domain passwords.example.com` or `-Domain passwords.example.com`. Then the connections are encrypted.
+3. To connect from other computers, add one of these to the command:
+   - **In your own network:** `--network`, or `-Network` on Windows. The address is the name or the IP address of the computer, such as `https://nas:8443`.
+   - **From the internet:** `--domain passwords.example.com`, or `-Domain passwords.example.com` on Windows, with your own address.
 
-The [installation instructions](https://github.com/VPKSoft/PasswordKeeper/blob/develop/server/README.md) also cover a local network and installing without Docker.
+The connections are always encrypted. The [installation instructions](https://github.com/VPKSoft/PasswordKeeper/blob/develop/server/README.md) also cover installing without Docker.
 
 ## Create the admin account
 
 When the server starts for the first time, it writes a setup code to its log. With Docker, see it with `docker compose logs server`. In the sign-in view of the app, select **Set up a new server** and give the code.
 
+The app then asks for the **server code**, which is in the same log. With it the app makes sure that it has connected to your server and not to someone imitating it. A server with an address on the internet doesn't need it.
+
 ![Setting up a new server](./img/setup.png)
 
-**Take care of the backups from the beginning:** see [Back up and restore the server](https://github.com/VPKSoft/PasswordKeeper/blob/develop/server/BACKUP.md).
+**Take care of the backups from the beginning,** also of the key of the server. If the key is lost, every user needs a new server code. See [Back up and restore the server](https://github.com/VPKSoft/PasswordKeeper/blob/develop/server/BACKUP.md).
 
 ## Users
 
