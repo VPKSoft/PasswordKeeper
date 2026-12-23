@@ -233,9 +233,6 @@ const StyledPreferencesPopup = styled(PreferencesPopup)`
     display: flex;
     flex-direction: column;
     height: 100%;
-    .Popup-content {
-        height: 100%;
-    }
     .Popup-ButtonRow {
         display: flex;
         width: 100%;

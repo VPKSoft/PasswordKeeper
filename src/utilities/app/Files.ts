@@ -255,7 +255,6 @@ const generateTags = <T>(fileData: (DataEntry | GeneralEntry<T>)[]) => {
         return 0;
     });
 
-    // eslint-disable-next-line unicorn/no-useless-spread
     const resultSet = new Set<string>([...tagArray]);
 
     return [...resultSet];

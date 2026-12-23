@@ -30,7 +30,7 @@ import classNames from "classnames";
 import * as React from "react";
 import { styled } from "styled-components";
 import { type Locales, useLocalize } from "../../I18n";
-import type { CssFont, DataEntry } from "../../types/PasswordEntry";
+import type { DataEntry } from "../../types/PasswordEntry";
 import type { CommonProps } from "../Types";
 import { darkModeMenuBackground, lightModeMenuBackground } from "../app/AntdConstants";
 import { DisplayQrCodePopupStyled } from "../reusable/DisplayQrCodePopup";
@@ -69,8 +69,6 @@ type EntryEditorProps = {
     defaultUseMarkdown?: boolean;
     /** A value indicating whether to use monospaced font by default in the notes editor. */
     defaultUseMonospacedFont?: boolean;
-    /** An optional font definition for the notes area. */
-    notesFont?: CssFont;
     /** The current application locale used by the i18next library. */
     locale: Locales;
     /** A value indicating whether to use HTML rich text on notes. */
@@ -83,7 +81,6 @@ type EntryEditorProps = {
      * @returns {void} void.
      */
     onEntryChanged?: (entry: DataEntry) => void;
-    onShouldRefreshPopup?: () => void;
 } & CommonProps;
 
 /**
@@ -109,7 +106,6 @@ const EntryEditor = ({
     locale,
     darkMode,
     onEntryChanged,
-    onShouldRefreshPopup,
 }: EntryEditorProps) => {
     const [qrCodeVisible, setQrCodeVisible] = React.useState(false);
     const [qrCodePopupVisible, setQrCodePopupVisible] = React.useState(false);
@@ -117,10 +113,6 @@ const EntryEditor = ({
 
     const le = useLocalize("entries");
     const lu = useLocalize("ui");
-
-    React.useEffect(() => {
-        onShouldRefreshPopup?.();
-    }, [onShouldRefreshPopup]);
 
     // The 2F2 authentication code was changed. Update the data.
     const qrCodePopupClose = React.useCallback(
@@ -250,22 +242,6 @@ const EntryEditor = ({
         [entry, onEntryChanged]
     );
 
-    // A new tag was added. Report the added tag to keep the "index" in sync.
-    const onCustomTagCreating = React.useCallback(
-        (value: string) => {
-            const newTag: string = value;
-
-            // Update the entry.
-            if (entry) {
-                const value = [...(entry.tags ?? []), newTag];
-                const newTags = value.join("|");
-                const newValue: DataEntry = { ...entry, tags: newTags };
-                onEntryChanged?.(newValue);
-            }
-        },
-        [entry, onEntryChanged]
-    );
-
     const readQrCodeClick = React.useCallback(() => {
         setQrCodeVisible(true);
     }, []);
@@ -273,11 +249,6 @@ const EntryEditor = ({
     // Display the QR code view popup.
     const displayQrCodeClick = React.useCallback(() => {
         setQrCodePopupVisible(true);
-    }, []);
-
-    // If the entry changes, hide the QR code popup,
-    React.useEffect(() => {
-        setQrCodePopupVisible(false);
     }, []);
 
     // Memoize the current file-wide tags usable in entry tag box.
@@ -381,7 +352,6 @@ const EntryEditor = ({
                                         dataSource={allTags}
                                         readOnly={readOnly}
                                         value={tags}
-                                        onCustomItemCreating={onCustomTagCreating}
                                         onChange={onTagsValueChanged}
                                     />
                                 </td>
@@ -500,10 +470,6 @@ const StyledEntryEditor = styled(EntryEditor)`
     flex-direction: column;
     min-height: 0;
     background-color: ${props => (props.darkMode ? darkModeMenuBackground : lightModeMenuBackground)};
-    .EntryEditor-editRow {
-        display: flex;
-        flex-direction: row;
-    }
     .Label-center {
         display: flex;
         flex-wrap: wrap;

@@ -265,9 +265,6 @@ const QrCodeInputPopupStyled = styled(QrCodeInputPopup)`
     display: flex;
     flex-direction: column;
     height: 100%;
-    .Popup-entryEditor {
-        height: 100%;
-    }
     .Popup-accounts {
         display: flex;
         flex-direction: column;

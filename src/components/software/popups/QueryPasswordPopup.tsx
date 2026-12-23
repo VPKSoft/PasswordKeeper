@@ -219,9 +219,6 @@ const StyledQueryPasswordPopup = styled(QueryPasswordPopup)`
     flex-direction: column;
     height: 100%;
     background-color: ${props => (props.darkMode ? darkModeMenuBackground : lightModeMenuBackground)};
-    .Popup-entryEditor {
-        height: 100%;
-    }
     .Popup-ButtonRow {
         display: flex;
         width: 100%;

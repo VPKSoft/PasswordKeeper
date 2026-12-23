@@ -26,7 +26,6 @@ import * as React from "react";
 import "./App.css";
 import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
-import { ask } from "@tauri-apps/plugin-dialog";
 import { exit } from "@tauri-apps/plugin-process";
 import { open } from "@tauri-apps/plugin-shell";
 import classNames from "classnames";
@@ -65,14 +64,8 @@ import { canWrite } from "./misc/DataUtils";
 import { DialogButtons, DialogResult, FileQueryMode, ModifyType, PopupType } from "./types/Enums";
 import type { DataEntry, FileOptions } from "./types/PasswordEntry";
 import { generateTags, loadFile, saveFile } from "./utilities/app/Files";
-import {
-    type OpenedEntry,
-    type ServerError,
-    type ServerStatus,
-    serverCommands,
-    toServerError,
-} from "./utilities/app/Server";
-import { type Settings, useSettings } from "./utilities/app/Settings";
+import { type OpenedEntry, type ServerError, type ServerStatus, toServerError } from "./utilities/app/Server";
+import { useSettings } from "./utilities/app/Settings";
 import type { ImportResult } from "./utilities/app/Vault";
 const appWindow = getCurrentWebviewWindow();
 
@@ -871,7 +864,6 @@ const App = ({ className }: AppProps) => {
                             hidePasswordTimeout={10}
                             showCopyButton={true}
                             hideQrAuthPopup={true}
-                            notesFont={fileOptions?.notesFont}
                             useHtmlOnNotes={fileOptions?.useHtmlOnNotes}
                             defaultUseMarkdown={fileOptions?.useMarkdownOnNotes}
                             defaultUseMonospacedFont={fileOptions?.useMonospacedFont}
@@ -890,7 +882,6 @@ const App = ({ className }: AppProps) => {
                     directories={directories}
                     busy={saving}
                     allTags={allTags}
-                    notesFont={fileOptions?.notesFont}
                     useHtmlOnNotes={fileOptions?.useHtmlOnNotes}
                     defaultUseMarkdown={fileOptions?.useMarkdownOnNotes}
                     defaultUseMonospacedFont={fileOptions?.useMonospacedFont}
