@@ -6,7 +6,14 @@
         "useIgnoreFile": false
     },
     "files": {
-        "include": ["src/**/*.ts", "src/**/*.tsx", "tests/app/**/*.mjs"],
+        "include": [
+            "src/**/*.ts",
+            "src/**/*.tsx",
+            "tests/app/**/*.mjs",
+            "extension/src/**/*.ts",
+            "extension/src/**/*.tsx",
+            "extension/Build.mjs"
+        ],
         "ignoreUnknown": false,
         "ignore": ["vite-env.d.ts", "PasswordKeeper-help"]
     },
@@ -138,7 +145,7 @@
     },
     "overrides": [
         {
-            "include": ["tests/app/**"],
+            "include": ["tests/app/**", "extension/Build.mjs"],
             "linter": {
                 "rules": {
                     "style": { "useFilenamingConvention": "off" },

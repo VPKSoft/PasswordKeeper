@@ -1,0 +1,87 @@
+:root {
+    color-scheme: light dark;
+    font: 14px system-ui, sans-serif;
+}
+body {
+    margin: 0;
+    width: 320px;
+}
+main {
+    padding: 12px;
+}
+h1 {
+    font-size: 1em;
+    margin: 0 0 8px;
+    overflow-wrap: anywhere;
+}
+p {
+    margin: 0 0 8px;
+}
+ul {
+    list-style: none;
+    margin: 0 0 8px;
+    max-height: 360px;
+    overflow-y: auto;
+    padding: 0;
+}
+li {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 6px;
+}
+button {
+    background: light-dark(#f3f5f8, #2b2f36);
+    border: 1px solid light-dark(#8a94a3, #6d7683);
+    border-radius: 6px;
+    color: inherit;
+    cursor: pointer;
+    font: inherit;
+    padding: 6px 10px;
+}
+button:hover:not(:disabled) {
+    background: light-dark(#e1e8f3, #3a414d);
+}
+button:focus-visible,
+input:focus-visible {
+    outline: 2px solid light-dark(#1557b0, #8ab4f8);
+    outline-offset: 1px;
+}
+button:disabled {
+    cursor: default;
+    opacity: 0.6;
+}
+.login {
+    flex: 1;
+    min-width: 0;
+    text-align: start;
+}
+.login span,
+.login small {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.link {
+    background: none;
+    border: none;
+    padding: 4px 0;
+    text-decoration: underline;
+}
+.code {
+    font-size: 2em;
+    font-variant-numeric: tabular-nums;
+    text-align: center;
+}
+label {
+    display: block;
+    margin-bottom: 8px;
+}
+input {
+    box-sizing: border-box;
+    display: block;
+    font: inherit;
+    margin-top: 2px;
+    padding: 6px;
+    width: 100%;
+}
