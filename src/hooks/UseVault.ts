@@ -523,7 +523,8 @@ const useVault = (onSessionLost: (error: ServerError) => void) => {
         setStatus,
         /** Whether the vault is displayed. */
         isOpen,
-        isLocked: hasVault && status.state === "locked",
+        // Also the admin, who has no vault, must give the password to continue
+        isLocked: status?.state === "locked",
         /** Whether the vault was opened without a connection and can only be read. */
         isOffline,
         connectionError,

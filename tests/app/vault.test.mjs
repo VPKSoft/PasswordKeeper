@@ -114,12 +114,30 @@ const importedFile = {
     metaData: [],
 };
 
-step("the admin has no passwords, not even a locked view", async () => {
+step("the admin has no passwords, but needs the password to unlock the app", async () => {
     await app.waitForText(adminTitle);
-    await app.call("server_lock");
+    await app.menu("Tools", "Server account");
+    await app.waitForText("Invite a user");
+    app.lockSystem();
+    await app.waitForText("The program is locked");
+    await app.waitForNoPopup();
+    await assert.rejects(app.call("server_users"), /locked/);
+    // Reloading or clicking the view doesn't open it
     await app.reload();
+    await app.waitForText("The program is locked");
+    await app.clickAt(100, 400);
+    await app.type(lockPassword, "wrong password");
+    await app.click("Unlock");
+    await app.waitForText("Invalid password");
+    assert.ok((await app.text()).includes("The program is locked"));
+    await app.type(lockPassword, password);
+    await app.click("Unlock");
+    await app.waitForNoText("The program is locked");
     await app.waitForText(adminTitle);
-    assert.ok(!(await app.text()).includes("The program is locked"));
+    await app.menu("Tools", "Server account");
+    await app.waitForText("Invite a user");
+    await app.clickOn(".ant-modal-close");
+    await app.waitForNoPopup();
 });
 
 step("the first start asks to sign in, and erases a saved file password", async () => {

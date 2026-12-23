@@ -920,7 +920,7 @@ const App = ({ className }: AppProps) => {
                     />
                 )}
                 {/* The list is empty while the vault is locked, but it must stay to remember the expanded folders. */}
-                {isOpen || vault.isLocked ? (
+                {isOpen || (vault.isLocked && vault.status?.user?.role !== "admin") ? (
                     <div id="mainView" className="App-itemsView">
                         <StyledPasswordList //
                             searchValue={searchTextBoxValue}
