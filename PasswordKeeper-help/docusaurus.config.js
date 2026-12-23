@@ -5,7 +5,8 @@ const { themes } = require("prism-react-renderer");
 
 /** @type {import('@docusaurus/types').Config} */
 const config = {
-    title: "PasswordKeeper help",
+    // The same in every language, as the title can't be translated
+    title: "PasswordKeeper",
     tagline: "Secure your login data",
     favicon: "img/favicon.ico",
 

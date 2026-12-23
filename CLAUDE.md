@@ -35,7 +35,7 @@ Browser extension, in `extension/` with its own `package.json` (details in `exte
 
 Apart from those, only the file encryption, the one-time codes and the libraries in `src-tauri/crates` have unit tests. The tests of the app find things by their English texts and CSS classes, so changing those can break them. When you change what the user can do, change or add a step in `tests/app`, and see it fail without your change.
 
-`PasswordKeeper-help/` is a separate Docusaurus site with its own `package.json` (`npm start`, `npm run build`). Pushes to `develop` that touch it deploy to GitHub Pages at once, so say what isn't released.
+`PasswordKeeper-help/` is a separate Docusaurus site with its own `package.json` (`npm start`, `npm run build`). Pushes to `develop` that touch it deploy to GitHub Pages at once, so say what isn't released. The Finnish pages and pictures are in `i18n/fi/docusaurus-plugin-content-docs/current`: change them together with the English ones in `docs`. Their headings have the ids of the English ones (`{#id}`), so that links work in both.
 
 ## Architecture
 

@@ -257,8 +257,8 @@ const createApp = (child, page, dispose) => {
                 name
             ),
         /** Chooses a file with the button that opens the dialog of the system, and gives its password. */
-        async chooseFile(item, fileName, filePassword) {
-            await app.menu("File", item);
+        async chooseFile(item, fileName, filePassword, menu = "File") {
+            await app.menu(menu, item);
             await run(name => {
                 appTest.answers["plugin:dialog|open"] = name;
                 appTest.answers["plugin:dialog|save"] = name;
