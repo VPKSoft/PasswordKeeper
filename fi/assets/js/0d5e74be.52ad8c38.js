@@ -1,0 +1,1 @@
+"use strict";(Array.isArray(globalThis.webpackChunkmy_website)?globalThis.webpackChunkmy_website:globalThis.webpackChunkmy_website=[]).push([[491],{9265(e){e.exports=JSON.parse('{"metadata":{"permalink":"/PasswordKeeper/fi/blog","page":1,"postsPerPage":10,"totalPages":1,"totalCount":0,"blogDescription":"Blogi","blogTitle":"Blogi"}}')}}]);
