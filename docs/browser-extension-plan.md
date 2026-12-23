@@ -1,14 +1,14 @@
 # Browser extension plan
 
-Status: **phases 1 to 3 are built and tested on Windows with Chrome and Edge.** Written 2026-12-23, and built the same day. The feature is hidden in released versions, and comes in a 1.x version after 1.0.0. What is left is in [What is left](#what-is-left).
+Status: **phases 1 to 3 are built and tested on Windows with Chrome, Edge and Firefox.** Written 2026-12-23, and built the same day. The feature is hidden in released versions, and comes in a 1.x version after 1.0.0. What is left is in [What is left](#what-is-left).
 
 ## What is left
 
 | Phase | State |
 | --- | --- |
-| 1. Connection | Done, but not tried in Firefox |
-| 2. Filling | Done, but not tried in Firefox |
-| 3. Codes and saving | Done, but not tried in Firefox |
+| 1. Connection | Done |
+| 2. Filling | Done |
+| 3. Codes and saving | Done |
 | 4. macOS and Linux | The registration and the host program are written, and have unit tests. Nothing has been tried with a real browser there, including Firefox as a Snap or Flatpak |
 | 5. Release | The help, the privacy policy, the texts and the packages for the stores are ready. The accounts, sending the extension, and a review by a security expert are not. The steps are in the [README of the extension](../extension/README.md#before-sending-it-to-the-stores) |
 

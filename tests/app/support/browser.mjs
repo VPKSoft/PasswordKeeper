@@ -28,10 +28,10 @@ SOFTWARE.
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
-import { createServer as createHttpServer } from "node:http";
-import { createServer } from "node:https";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { startFirefox } from "./firefox.mjs";
+import { startPages, usePopup } from "./pages.mjs";
 import { testExtension } from "./paths.mjs";
 import { sleep, waitFor } from "./processes.mjs";
 
@@ -50,40 +50,17 @@ const findProgram = name => {
 };
 
 /**
- * Starts the web pages.
- * @param certificate The certificate for the encrypted pages.
- * @param getPage Gets the HTML of a page by its path. The same pages are on every site.
- */
-const startPages = async (certificate, getPage) => {
-    const answer = (request, response) => {
-        const html = getPage(new URL(request.url, "https://localhost").pathname);
-        response.writeHead(html === undefined ? 404 : 200, { "Content-Type": "text/html; charset=utf-8" });
-        response.end(html);
-    };
-    const servers = [createServer(certificate, answer), createHttpServer(answer)];
-    for (const server of servers) {
-        await once(server.listen(0, "127.0.0.1"), "listening");
-    }
-    return {
-        ports: servers.map(server => server.address().port),
-        close: () => {
-            for (const server of servers) {
-                server.close();
-                server.closeAllConnections();
-            }
-        },
-    };
-};
-
-/**
  * Starts a browser with a new profile and the extension.
  * @param certificate The certificate for the encrypted pages.
  * @param getPage Gets the HTML of a page by its path.
- * @param name The browser: `chrome` or `edge`.
+ * @param name The browser: `chrome`, `edge` or `firefox`.
  */
 export const startBrowser = async (certificate, getPage, name = process.env.TEST_BROWSER ?? "chrome") => {
     const pages = await startPages(certificate, getPage);
     const [securePort, port] = pages.ports;
+    if (name === "firefox") {
+        return await startFirefox(pages);
+    }
     const profile = mkdtempSync(join(tmpdir(), "password-keeper-browser-test-"));
     const child = spawn(
         findProgram(name),
@@ -196,29 +173,7 @@ export const startBrowser = async (certificate, getPage, name = process.env.TEST
             await browser.closePopup();
             await send("Extensions.triggerAction", { id: extensionId, targetId: tab.targetId });
             const popup = await attach(await waitFor("the popup", () => findTarget("page", isPopup)));
-            const text = () => popup.run(() => document.body.innerText);
-            const waitForText = expected =>
-                waitFor(`the text ${expected} in the popup`, async () => (await text()).includes(expected));
-            await waitFor("the popup to be ready", () =>
-                popup.run(() => document.querySelector("main")?.getAttribute("aria-busy") === "false")
-            );
-            return {
-                run: popup.run,
-                text,
-                waitForText,
-                /** The names of the logins. */
-                logins: () => popup.run(() => [...document.querySelectorAll(".login span")].map(e => e.innerText)),
-                click: name =>
-                    popup.run(wanted => {
-                        const button = [...document.querySelectorAll("button")].find(
-                            ({ innerText }) => innerText.split("\n")[0] === wanted
-                        );
-                        if (!button) {
-                            throw new Error(`There is no button ${wanted}.`);
-                        }
-                        button.click();
-                    }, name),
-            };
+            return await usePopup(popup.run);
         },
         /** Closes the browser, but keeps its profile. */
         async close() {
