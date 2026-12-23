@@ -28,6 +28,7 @@ import * as React from "react";
 import { styled } from "styled-components";
 import { type Locales, useLocalize } from "../../../I18n";
 import { canWrite } from "../../../misc/DataUtils";
+import { changeType, entryTypes, getEntryType } from "../../../misc/EntryTypes";
 import { ModifyType } from "../../../types/Enums";
 import type { DataEntry } from "../../../types/PasswordEntry";
 import type { CommonProps } from "../../Types";
@@ -121,6 +122,21 @@ const EditEntryPopup = ({
         setEntryInternal(current => current && { ...current, parentId });
     }, []);
 
+    // The names of the types. One that only a newer version of the app knows can be kept.
+    const type = getEntryType(entryInternal);
+    const typeOptions = React.useMemo(
+        () =>
+            [...new Set([...entryTypes.map(f => f.type), type])].map(value => ({
+                value,
+                label: le(`type_${value}`, value),
+            })),
+        [le, type]
+    );
+
+    const onTypeChanged = React.useCallback((value: string) => {
+        setEntryInternal(current => current && changeType(current, value));
+    }, []);
+
     // The Cancel button was clicked.
     const onCancelClick = React.useCallback(() => {
         onClose(false);
@@ -161,6 +177,14 @@ const EditEntryPopup = ({
                             .sort((a, b) => a.label.localeCompare(b.label, locale))}
                         showSearch
                         optionFilterProp="label"
+                    />
+                    <span>{le("type")}</span>
+                    <Select
+                        value={type}
+                        onChange={onTypeChanged}
+                        options={typeOptions}
+                        aria-label={le("type")}
+                        disabled={entryInternal === undefined}
                     />
                     {mode === ModifyType.Edit && entryInternal?.parentId !== entry?.parentId && (
                         <span>{lv("movedHint")}</span>
@@ -208,9 +232,13 @@ const StyledEditEntryPopup = styled(EditEntryPopup)`
     .Popup-entryEditor {
         height: 100%;
         min-height: 0px;
+        .EntryNotesEditor-TextArea {
+            min-height: 140px;
+        }
     }
     .Popup-directory {
         display: flex;
+        flex-wrap: wrap;
         align-items: center;
         gap: 10px;
         margin-bottom: 6px;

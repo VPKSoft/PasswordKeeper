@@ -51,6 +51,10 @@ type OldEntriesPopupProps = {
     locale: Locales;
     /** A value indicating whether to use dark mode with the application. */
     darkMode: boolean;
+    /** A value indicating whether the fields without a value are displayed. */
+    showEmptyFields: boolean;
+    /** Occurs when the user wants to show or hide the fields without a value. */
+    onShowEmptyFieldsChanged: (value: boolean) => void;
     /** Gets the earlier versions of the entry, or the deleted entries. */
     load: (entry?: DataEntry) => Promise<OpenedEntry[]>;
     /** Converts an entry for displaying. */
@@ -74,6 +78,8 @@ const OldEntriesPopup = ({
     options,
     locale,
     darkMode,
+    showEmptyFields,
+    onShowEmptyFieldsChanged,
     load,
     toDisplayed,
     onRestore,
@@ -182,6 +188,8 @@ const OldEntriesPopup = ({
                         defaultUseMonospacedFont={options?.useMonospacedFont}
                         locale={locale}
                         darkMode={darkMode}
+                        showEmptyFields={showEmptyFields}
+                        onShowEmptyFieldsChanged={onShowEmptyFieldsChanged}
                     />
                 </div>
                 <div className="Popup-ButtonRow">

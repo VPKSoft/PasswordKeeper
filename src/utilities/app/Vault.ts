@@ -23,6 +23,7 @@ SOFTWARE.
 */
 
 import { generalId } from "../../misc/DataUtils";
+import { hasSecret } from "../../misc/EntryTypes";
 import type { DataEntry, FileData, FileOptions } from "../../types/PasswordEntry";
 import { generateTags, unCategorized } from "./Files";
 import type {
@@ -201,16 +202,16 @@ const toDataSource = (data: VaultData, getId: (id: string) => number, names: Pla
 };
 
 /**
- * Finds the passwords that someone may still know after losing the access to directories.
+ * Finds the passwords and other secrets that someone may still know after losing the access to directories.
  * @param data The vault.
  * @param directoryIds The identifiers of the directories.
- * @returns The names of the entries with a password.
+ * @returns The names of the entries with a secret.
  */
 const getKnownPasswords = (data: VaultData, directoryIds: string[]) =>
     [...data.entries.values()]
         .filter(entry => directoryIds.includes(entry.directoryId))
         .map(entry => parseObject<DataEntry>(entry.content))
-        .filter(entry => entry?.password || entry?.otpAuthKey)
+        .filter(entry => entry !== undefined && hasSecret(entry))
         .map(entry => entry?.name ?? "")
         .sort((a, b) => a.localeCompare(b));
 

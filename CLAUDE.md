@@ -70,6 +70,8 @@ Apart from those, only the file encryption, the one-time codes and the libraries
 
 **Data model** (`src/types/PasswordEntry.ts`, `src/misc/DataUtils.ts`, `src/utilities/app/Files.ts`):
 - Entries and categories are both `DataEntry` items in one flat array. Categories have `parentId === -1`; entries point at their category's `id`.
+- `src/misc/EntryTypes.ts` has the types of the entries and their fields. The names of the types and the keys of the fields are saved in the entries, so never rename or remove one. Each needs a `type_<type>` or `field_<key>` text in the `entries` localization. An entry without a `type` is a login, whose fields are in the entry itself; those of the other types are in `typeFields`, and those added by the user in `customFields`.
+- Read the fields only with the functions of `EntryTypes.ts`. Someone else, or a newer version of the app, may have written the entry, so what isn't known must be kept when saving, and an unknown field is displayed as a secret.
 - `tags` is a `|`-separated string, and in a file made with an earlier version the first tag is the category of the entry.
 - In a file the uncategorized entries belong to the special category with id `generalId` (-1000) and name `#NO_CATEGORY#`. In the vault they are in the folder marked with `isGeneral`.
 - `loadFile` migrates older data: a bare array, then an unversioned `FileData`, then `version: 1`. Keep these paths working when changing the model.

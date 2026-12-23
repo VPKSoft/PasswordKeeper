@@ -22,7 +22,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 */
 
-import { faMagnifyingGlass, faPen, faQrcode } from "@fortawesome/free-solid-svg-icons";
+import { faMagnifyingGlass, faPen, faPlus, faQrcode } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { Button, Checkbox, Input, type InputRef, Tooltip } from "antd";
 import type { CheckboxChangeEvent } from "antd/es/checkbox";
@@ -30,13 +30,23 @@ import classNames from "classnames";
 import * as React from "react";
 import { styled } from "styled-components";
 import { type Locales, useLocalize } from "../../I18n";
-import type { DataEntry } from "../../types/PasswordEntry";
+import {
+    addCustomField,
+    changeCustomField,
+    getCustomFields,
+    getEntryType,
+    getFieldValue,
+    getFields,
+    setFieldValue,
+} from "../../misc/EntryTypes";
+import type { CustomField, DataEntry } from "../../types/PasswordEntry";
 import type { CommonProps } from "../Types";
 import { darkModeMenuBackground, lightModeMenuBackground } from "../app/AntdConstants";
 import { DisplayQrCodePopupStyled } from "../reusable/DisplayQrCodePopup";
 import { TwoFactorAuthCodeGeneratorStyled } from "../reusable/TwoFactorAuthCodeGenerator";
 import { StyledPasswordTextBox } from "../reusable/inputs/PasswordTextBox";
 import { TagBox } from "../reusable/inputs/TagBox";
+import { CustomFieldRow } from "./CustomFieldRow";
 import { EntryNotesEditorStyled } from "./EntryNotesEditor";
 import { StyledAEntryNotesEditorPopup } from "./popups/EntryNotesEditorPopup";
 import { QrCodeInputPopupStyled } from "./popups/QrCodeInputPopup";
@@ -75,6 +85,10 @@ type EntryEditorProps = {
     useHtmlOnNotes: boolean | undefined;
     /** A value indicating whether to use dark mode with the application. */
     darkMode: boolean;
+    /** A value indicating whether the fields without a value are displayed in read-only mode. The default value is `true`. */
+    showEmptyFields?: boolean;
+    /** Occurs when the user wants to show or hide the fields without a value. */
+    onShowEmptyFieldsChanged?: (value: boolean) => void;
     /**
      * Occurs when the {@link entry} prop value has been changed. The component itself is stateless.
      * @param {DataEntry} entry The value of the changed item entry.
@@ -105,6 +119,8 @@ const EntryEditor = ({
     useHtmlOnNotes,
     locale,
     darkMode,
+    showEmptyFields = true,
+    onShowEmptyFieldsChanged,
     onEntryChanged,
 }: EntryEditorProps) => {
     const [qrCodeVisible, setQrCodeVisible] = React.useState(false);
@@ -133,58 +149,41 @@ const EntryEditor = ({
         setQrCodePopupVisible(false);
     }, []);
 
-    // A value change callback to handle the changes of all the text boxes
-    // within the component.
-    const onValueChanged = React.useCallback(
-        (e: string, name: keyof DataEntry) => {
-            if (readOnly || (entry ?? null) === null) {
-                return;
-            }
-
-            if (entry) {
-                const newValue: DataEntry = { ...entry };
-                newValue[name] = e as never;
-                onEntryChanged?.(newValue);
+    // The item name was changed.
+    const onNameChanged = React.useCallback(
+        (e: React.ChangeEvent<HTMLInputElement>) => {
+            if (entry && !readOnly) {
+                onEntryChanged?.({ ...entry, name: e.target.value });
             }
         },
         [entry, onEntryChanged, readOnly]
     );
 
-    // The item name was changed.
-    const onNameChanged = React.useCallback(
-        (e: React.ChangeEvent<HTMLInputElement>) => {
-            onValueChanged(e.target.value, "name");
-        },
-        [onValueChanged]
-    );
-
-    // The item domain value was changed.
-    const onDomainChanged = React.useCallback(
-        (e: React.ChangeEvent<HTMLInputElement>) => {
-            onValueChanged(e.target.value, "domain");
-        },
-        [onValueChanged]
-    );
-
-    // The item user name was changed.
-    const onUserNameChanged = React.useCallback(
-        (e: React.ChangeEvent<HTMLInputElement>) => {
-            onValueChanged(e.target.value, "userName");
-        },
-        [onValueChanged]
-    );
-
-    // The item password was changed.
-    const onPasswordChanged = React.useCallback(
-        (e: string) => {
-            if (entry) {
-                const newValue: DataEntry = { ...entry };
-                newValue["password"] = e;
-                onEntryChanged?.(newValue);
+    // The value of a field of the type was changed.
+    const onFieldChanged = React.useCallback(
+        (key: string, value: string) => {
+            if (entry && !readOnly) {
+                onEntryChanged?.(setFieldValue(entry, key, value));
             }
         },
-        [entry, onEntryChanged]
+        [entry, onEntryChanged, readOnly]
     );
+
+    // A field added by the user was changed, or removed if there are no changes.
+    const onCustomFieldChanged = React.useCallback(
+        (id: number, changes?: Partial<CustomField>) => {
+            if (entry && !readOnly) {
+                onEntryChanged?.(changeCustomField(entry, id, changes));
+            }
+        },
+        [entry, onEntryChanged, readOnly]
+    );
+
+    const onAddFieldClick = React.useCallback(() => {
+        if (entry && !readOnly) {
+            onEntryChanged?.(addCustomField(entry));
+        }
+    }, [entry, onEntryChanged, readOnly]);
 
     // The use markdown flag value changed. Update the value.
     const onUseMarkdownChanged = React.useCallback(
@@ -217,14 +216,6 @@ const EntryEditor = ({
             }
         },
         [entry, onEntryChanged]
-    );
-
-    // The OTPAuth / 2FA key changed, update the value.
-    const onOTPAuthChanged = React.useCallback(
-        (e: React.ChangeEvent<HTMLInputElement>) => {
-            onValueChanged(e.target.value, "otpAuthKey");
-        },
-        [onValueChanged]
     );
 
     // Update the changed tag(s) to the entry and report any removed items.
@@ -283,11 +274,31 @@ const EntryEditor = ({
         [entry?.otpAuthKey]
     );
 
+    // Only what is displayed can be made shorter, as an empty field is needed for filling it in.
+    const hidesEmpty = readOnly && !showEmptyFields;
+    const fields = getFields(entry, !readOnly).filter(f => !hidesEmpty || getFieldValue(entry, f.key) !== "");
+    const customFields = getCustomFields(entry).filter(f => !hidesEmpty || f.value !== "");
+    const type = getEntryType(entry);
+
     return (
         <>
             {visible && (
                 <div className={classNames(EntryEditor.name, className)}>
-                    <table>
+                    {readOnly && (
+                        <div className="EntryEditor-header">
+                            <span className="EntryEditor-type">{entry && le(`type_${type}`, type)}</span>
+                            {onShowEmptyFieldsChanged && (
+                                <Checkbox
+                                    className="EntryEditor-showEmpty"
+                                    checked={showEmptyFields}
+                                    onChange={e => onShowEmptyFieldsChanged(e.target.checked)}
+                                >
+                                    {le("showEmptyFields")}
+                                </Checkbox>
+                            )}
+                        </div>
+                    )}
+                    <table className="EntryEditor-fields">
                         <tbody>
                             <tr>
                                 <td>
@@ -302,142 +313,159 @@ const EntryEditor = ({
                                     />
                                 </td>
                             </tr>
-                            <tr>
-                                <td>
-                                    <div>{le("domain")}</div>
-                                </td>
-                                <td>
-                                    <Input //
-                                        readOnly={readOnly}
-                                        value={entry?.domain}
-                                        onChange={onDomainChanged}
-                                    />
-                                </td>
-                            </tr>
-                            <tr>
-                                <td>
-                                    <div>{le("userName")}</div>
-                                </td>
-                                <td>
-                                    <Input //
-                                        readOnly={readOnly}
-                                        value={entry?.userName}
-                                        onChange={onUserNameChanged}
-                                    />
-                                </td>
-                            </tr>
-                            <tr>
-                                <td>
-                                    <div>{le("password")}</div>
-                                </td>
-                                <td>
-                                    <div>
-                                        <StyledPasswordTextBox
-                                            hidePasswordTimeout={hidePasswordTimeout}
-                                            readonly={readOnly}
-                                            value={entry?.password}
-                                            onValueChanged={onPasswordChanged}
-                                            showGeneratePassword={showGeneratePassword}
-                                            showCopyButton={showCopyButton}
-                                        />
-                                    </div>
-                                </td>
-                            </tr>
-                            <tr>
-                                <td>
-                                    <div>{le("tags")}</div>
-                                </td>
-                                <td>
-                                    <TagBox //
-                                        dataSource={allTags}
-                                        readOnly={readOnly}
-                                        value={tags}
-                                        onChange={onTagsValueChanged}
-                                    />
-                                </td>
-                            </tr>
-                            <tr>
-                                <td>
-                                    <div>{le("otpAuthUrl")}</div>
-                                </td>
-                                <td>
-                                    <div className="OTPAuth">
-                                        <Input //
-                                            value={entry?.otpAuthKey}
-                                            onChange={onOTPAuthChanged}
-                                            className="OTPAuth-textBox"
-                                            readOnly={readOnly}
-                                        />
-                                        {showQrViewButton && (
-                                            <Tooltip title={lu("displayQrCodeTitle")}>
-                                                <Button //
-                                                    className="OTPAuth-button"
-                                                    icon={<FontAwesomeIcon icon={faMagnifyingGlass} />}
-                                                    disabled={displayQrCodeDisabled}
-                                                    onClick={displayQrCodeClick}
-                                                />
-                                            </Tooltip>
+                            {fields.map(field =>
+                                field.key === "otpAuthKey" ? (
+                                    <React.Fragment key={field.key}>
+                                        <tr data-field={field.key}>
+                                            <td>
+                                                <div>{le("field_otpAuthKey")}</div>
+                                            </td>
+                                            <td>
+                                                <div className="OTPAuth">
+                                                    <Input //
+                                                        value={getFieldValue(entry, field.key)}
+                                                        onChange={e => onFieldChanged(field.key, e.target.value)}
+                                                        className="OTPAuth-textBox"
+                                                        readOnly={readOnly}
+                                                        autoComplete="off"
+                                                    />
+                                                    {showQrViewButton && (
+                                                        <Tooltip title={lu("displayQrCodeTitle")}>
+                                                            <Button //
+                                                                className="OTPAuth-button"
+                                                                icon={<FontAwesomeIcon icon={faMagnifyingGlass} />}
+                                                                disabled={displayQrCodeDisabled}
+                                                                onClick={displayQrCodeClick}
+                                                            />
+                                                        </Tooltip>
+                                                    )}
+                                                    <Tooltip title={lu("readQrCodeTitle")}>
+                                                        <Button //
+                                                            className="OTPAuth-button"
+                                                            icon={<FontAwesomeIcon icon={faQrcode} />}
+                                                            disabled={readOnly}
+                                                            onClick={readQrCodeClick}
+                                                        />
+                                                    </Tooltip>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                        {entry?.otpAuthKey && (
+                                            <tr>
+                                                <td>
+                                                    <div>{le("otpAuthKey")}</div>
+                                                </td>
+                                                <td>
+                                                    <TwoFactorAuthCodeGeneratorStyled //
+                                                        otpAuthUrl={entry?.otpAuthKey}
+                                                        darkMode={darkMode}
+                                                    />
+                                                </td>
+                                            </tr>
                                         )}
-                                        <Tooltip title={lu("readQrCodeTitle")}>
-                                            <Button //
-                                                className="OTPAuth-button"
-                                                icon={<FontAwesomeIcon icon={faQrcode} />}
-                                                disabled={readOnly}
-                                                onClick={readQrCodeClick}
+                                    </React.Fragment>
+                                ) : (
+                                    // A secret that is shown must not stay so when another entry is selected
+                                    <tr key={`${entry?.id}-${field.key}`} data-field={field.key}>
+                                        <td>
+                                            <div>{le(`field_${field.key}`, field.key)}</div>
+                                        </td>
+                                        <td>
+                                            <StyledPasswordTextBox
+                                                hidePasswordTimeout={hidePasswordTimeout}
+                                                readonly={readOnly}
+                                                value={getFieldValue(entry, field.key)}
+                                                onValueChanged={value => onFieldChanged(field.key, value)}
+                                                secret={field.isSecret === true}
+                                                multiline={
+                                                    field.isMultiline || getFieldValue(entry, field.key).includes("\n")
+                                                }
+                                                showGeneratePassword={showGeneratePassword && field.key === "password"}
+                                                showCopyButton={showCopyButton}
+                                                ariaLabel={le(`field_${field.key}`, field.key)}
                                             />
-                                        </Tooltip>
-                                    </div>
-                                </td>
-                            </tr>
-                            {entry?.otpAuthKey && (
+                                        </td>
+                                    </tr>
+                                )
+                            )}
+                            {customFields.map(field => (
+                                <CustomFieldRow
+                                    key={`${entry?.id}-custom-${field.id}`}
+                                    field={field}
+                                    readOnly={readOnly}
+                                    hidePasswordTimeout={hidePasswordTimeout}
+                                    showGeneratePassword={showGeneratePassword}
+                                    showCopyButton={showCopyButton}
+                                    onChanged={onCustomFieldChanged}
+                                />
+                            ))}
+                            {!readOnly && (
+                                <tr>
+                                    <td />
+                                    <td>
+                                        <Button icon={<FontAwesomeIcon icon={faPlus} />} onClick={onAddFieldClick}>
+                                            {le("addField")}
+                                        </Button>
+                                    </td>
+                                </tr>
+                            )}
+                            {(!hidesEmpty || tags) && (
                                 <tr>
                                     <td>
-                                        <div>{le("otpAuthKey")}</div>
+                                        <div>{le("tags")}</div>
                                     </td>
                                     <td>
-                                        <TwoFactorAuthCodeGeneratorStyled //
-                                            otpAuthUrl={entry?.otpAuthKey}
-                                            darkMode={darkMode}
+                                        <TagBox //
+                                            dataSource={allTags}
+                                            readOnly={readOnly}
+                                            value={tags}
+                                            onChange={onTagsValueChanged}
                                         />
                                     </td>
                                 </tr>
                             )}
                         </tbody>
                     </table>
-                    <div className="Notes-labelArea">
-                        <div className={classNames("Label-center")}>{le("notes")}</div>
-                        {!readOnly && (useHtmlOnNotes ?? false) === false && (
-                            <Checkbox //
-                                onChange={onUseMarkdownChanged}
-                                checked={entry?.useMarkdown ?? defaultUseMarkdown ?? false}
-                                className="Label-center"
-                            >
-                                {le("useMarkdown")}
-                            </Checkbox>
-                        )}
-                        {!readOnly && (useHtmlOnNotes ?? false) === false && (
-                            <Checkbox //
-                                onChange={onMonospacedFontChanged}
-                                checked={entry?.useMonospacedFont ?? defaultUseMonospacedFont ?? false}
-                                className="Label-center"
-                            >
-                                {le("monoSpacedFont")}
-                            </Checkbox>
-                        )}
-                        {!readOnly && <Button icon={<FontAwesomeIcon icon={faPen} />} onClick={editNotesClick} />}
-                    </div>
-                    <EntryNotesEditorStyled //
-                        entry={entry}
-                        onNotesChanged={setMarkDown}
-                        defaultUseMarkdown={entry?.useMarkdown ?? defaultUseMarkdown}
-                        defaultUseMonospacedFont={monoSpacedFont}
-                        imagePasteEnabled={
-                            !(qrCodeVisible && !hideQrAuthPopup) && !qrCodePopupVisible && !noteEditorOpen
-                        }
-                        readOnly={readOnly}
-                        defaultUseHtml={useHtmlOnNotes}
-                        locale={locale}
-                    />
+                    {(!hidesEmpty || entry?.notes) && (
+                        <>
+                            <div className="Notes-labelArea">
+                                <div className={classNames("Label-center")}>{le("notes")}</div>
+                                {!readOnly && (useHtmlOnNotes ?? false) === false && (
+                                    <Checkbox //
+                                        onChange={onUseMarkdownChanged}
+                                        checked={entry?.useMarkdown ?? defaultUseMarkdown ?? false}
+                                        className="Label-center"
+                                    >
+                                        {le("useMarkdown")}
+                                    </Checkbox>
+                                )}
+                                {!readOnly && (useHtmlOnNotes ?? false) === false && (
+                                    <Checkbox //
+                                        onChange={onMonospacedFontChanged}
+                                        checked={entry?.useMonospacedFont ?? defaultUseMonospacedFont ?? false}
+                                        className="Label-center"
+                                    >
+                                        {le("monoSpacedFont")}
+                                    </Checkbox>
+                                )}
+                                {!readOnly && (
+                                    <Button icon={<FontAwesomeIcon icon={faPen} />} onClick={editNotesClick} />
+                                )}
+                            </div>
+                            <EntryNotesEditorStyled //
+                                entry={entry}
+                                onNotesChanged={setMarkDown}
+                                defaultUseMarkdown={entry?.useMarkdown ?? defaultUseMarkdown}
+                                defaultUseMonospacedFont={monoSpacedFont}
+                                imagePasteEnabled={
+                                    !(qrCodeVisible && !hideQrAuthPopup) && !qrCodePopupVisible && !noteEditorOpen
+                                }
+                                readOnly={readOnly}
+                                defaultUseHtml={useHtmlOnNotes}
+                                locale={locale}
+                            />
+                        </>
+                    )}
                     <QrCodeInputPopupStyled //
                         visible={qrCodeVisible && !hideQrAuthPopup && visible}
                         onClose={qrCodePopupClose}
@@ -470,6 +498,35 @@ const StyledEntryEditor = styled(EntryEditor)`
     flex-direction: column;
     min-height: 0;
     background-color: ${props => (props.darkMode ? darkModeMenuBackground : lightModeMenuBackground)};
+    .EntryEditor-header {
+        display: flex;
+        justify-content: space-between;
+        gap: 10px;
+        margin-bottom: 4px;
+    }
+    .EntryEditor-type {
+        font-weight: bold;
+        overflow-wrap: anywhere;
+    }
+    .EntryEditor-showEmpty {
+        flex-shrink: 0;
+    }
+    .EntryEditor-fields {
+        width: 100%;
+    }
+    .EntryEditor-fields > tbody > tr > td:first-child {
+        width: 30%;
+        overflow-wrap: anywhere;
+    }
+    .CustomField {
+        display: flex;
+        align-items: flex-start;
+        gap: 6px;
+    }
+    .CustomField-value {
+        flex: 1;
+        min-width: 0;
+    }
     .Label-center {
         display: flex;
         flex-wrap: wrap;

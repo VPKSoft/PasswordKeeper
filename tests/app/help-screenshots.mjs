@@ -161,6 +161,21 @@ const takePictures = async () => {
         toEntry(home, "Mail", "mail.example.com", "maria", { otpAuthKey }),
         toEntry(home, "Web shop", "shop.example.com", "maria"),
         toEntry(home, "Old forum", "forum.example.com", "maria"),
+        {
+            directoryId: home,
+            revision: 0,
+            content: JSON.stringify({
+                name: "Bank card",
+                type: "card",
+                typeFields: { cardholder: "Maria Example", cardNumber: "4111 1111 1111 1111", expiryDate: "12/30" },
+                customFields: [
+                    { id: 1, name: "Customer number", value: "12345" },
+                    { id: 2, name: "Phone banking code", value: "example", isSecret: true },
+                ],
+                notes: "",
+                tags: "",
+            }),
+        },
         toEntry(office, "Printer", "printer.example.com", "admin"),
         toEntry(office, "Wi-Fi", "", ""),
     ]);
@@ -179,6 +194,17 @@ const takePictures = async () => {
     await shoot("otp");
     await app.type("input", "shop");
     await shoot("search");
+
+    // Types and fields
+    await openVault();
+    await app.select("Bank card");
+    await shoot("card");
+    await app.clickOn(".App-PasswordEntryEditor .EntryEditor-showEmpty input");
+    await shoot("card_short");
+    await app.clickOn(".App-PasswordEntryEditor .EntryEditor-showEmpty input");
+    await app.menu("Items", "Edit");
+    await app.waitForText("Add field");
+    await shoot("custom_fields");
 
     // Changing entries
     await openVault();
