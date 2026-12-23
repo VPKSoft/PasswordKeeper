@@ -58,7 +58,9 @@ jobs:
         run: ./server/setup.ps1 -Test
 
       - name: Install the packages
-        run: npm ci
+        run: |
+          npm ci
+          npm ci --prefix extension
 
       # WebView2 ignores the environment variable for these on the runner
       - name: Let the tests control the app

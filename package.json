@@ -11,6 +11,7 @@
 		"test-release": "tauri build --no-bundle",
 		"release": "tauri build",
 		"test-app": "node tests/app/run.mjs",
+		"test-unit": "node --test \"tests/unit/*.test.mjs\"",
 		"check-version": "node util/Version.mjs check",
 		"set-version": "node util/Version.mjs set",
 		"lint": "biome lint && biome format && biome check",

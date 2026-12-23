@@ -1,0 +1,27 @@
+---
+sidebar_position: 7
+---
+
+# Privacy policy of the browser extension
+
+*The extension isn't released yet.*
+
+The PasswordKeeper browser extension fills in the logins you have saved in the PasswordKeeper app. This tells what it does with your data.
+
+**Nothing is sent to the makers of PasswordKeeper or to anyone else.** The extension has no analytics and no advertising, and it doesn't connect to the Internet. It talks only to the PasswordKeeper app on the same computer.
+
+| Data | When it is used | Where it goes |
+| --- | --- | --- |
+| The address of the site you have open, without the page | When you open the extension | To the app, which finds the logins of the site |
+| The names and user names of the logins of that site | When you open the extension | Shown in the extension |
+| The user name and password, or the one-time code | When you choose a login | From the app to the page you have open |
+| The user name and password you have typed | When you choose to save them | From the page to the app |
+| A key that the app recognizes the browser by | Created when you connect the browser | Kept in the browser. It opens nothing without the app |
+
+The extension saves only the key. The rest is forgotten when the extension closes, which happens when you click elsewhere. The key is deleted when you remove the extension.
+
+The extension can read a page only after you have opened the extension on it.
+
+The app saves your logins, encrypted, on the server you have chosen. See [How your passwords are protected](security.md).
+
+Questions can be asked on [GitHub](https://github.com/VPKSoft/PasswordKeeper/issues).

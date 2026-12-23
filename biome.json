@@ -9,7 +9,7 @@
         "include": [
             "src/**/*.ts",
             "src/**/*.tsx",
-            "tests/app/**/*.mjs",
+            "tests/**/*.mjs",
             "extension/src/**/*.ts",
             "extension/src/**/*.tsx",
             "extension/Build.mjs"
@@ -145,7 +145,7 @@
     },
     "overrides": [
         {
-            "include": ["tests/app/**", "extension/Build.mjs"],
+            "include": ["tests/**", "extension/Build.mjs"],
             "linter": {
                 "rules": {
                     "style": { "useFilenamingConvention": "off" },

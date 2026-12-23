@@ -47,9 +47,7 @@ impl Listener {
         if let Ok(old) = read_endpoint(folder) {
             system::remove_old(folder, &old);
         }
-        let mut random = [0; 16];
-        getrandom::fill(&mut random).map_err(io::Error::other)?;
-        let name = format!("pk-{:032x}", u128::from_ne_bytes(random));
+        let name = system::new_name()?;
         let server = system::Server::new(folder, &name)?;
         fs::write(folder.join(ENDPOINT_FILE), &name)?;
         Ok(Self {

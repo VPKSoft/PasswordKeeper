@@ -29,6 +29,10 @@ Tests of the whole app with a real server, only on Windows (details in `tests/ap
 - Everything, including building the server and the test copy of the app: `npm run test-app`. Needs the test database of the server (`./setup.ps1 -Test`), and can't run at the same time as the tests of the server, as both empty it
 - One scenario without building again: `npm run test-app -- --no-build sharing`
 
+- What the frontend and the Rust code must read alike: `npm run test-unit`
+
+Browser extension, in `extension/` with its own `package.json` (details in `extension/README.md`): `npm run build` type-checks and builds it.
+
 Apart from those, only the file encryption, the one-time codes and the libraries in `src-tauri/crates` have unit tests. The tests of the app find things by their English texts and CSS classes, so changing those can break them. When you change what the user can do, change or add a step in `tests/app`, and see it fail without your change.
 
 `PasswordKeeper-help/` is a separate Docusaurus site with its own `package.json` (`npm start`, `npm run build`). Pushes to `develop` that touch it deploy to GitHub Pages at once, so say what isn't released.
@@ -67,6 +71,13 @@ Apart from those, only the file encryption, the one-time codes and the libraries
 - Each item has the user's permission in `vault`: check `canWrite` and `canModify` before offering a change. A new way to save entries must not pick a shared folder by itself, as importing and **Add item** don't.
 - `SharingPopup` and `GroupsPopup` read the vault from `useVault` and keep only unsaved changes, with the revision they are based on. Neither reads names or access from anywhere but `server-client`, which has checked them.
 - `server-client/src/offline.rs` keeps the encrypted copy for reading without a connection in the `vaults` folder of the app's local data. It must never contain readable data. The copy also remembers what has been received, so that older data from the server is refused.
+
+**Browser extension.** `docs/browser-extension-plan.md` has the design and what isn't done. The extension asks the app for logins through a host program (`crates/browser-host`), which only passes messages. All the rules are in `src-tauri/src/browser/link.rs`, and `crates/site-match` compares the addresses.
+- `IS_AVAILABLE` in `browser/mod.rs` hides the feature in release builds until the extension is in the stores.
+- Only logins are given, only for their `sites`, and one at a time. `browser/login.rs` and `EntryTypes.ts` must read entries alike: add a case to `test_data/browser_entries.json`, which both test.
+- The app and the extension are updated at different times, so keep the messages working. An error code needs an `error_<code>` text in `extension/public/_locales`.
+- Read entries for it with `read_entries`, never with `server_vault_contents`, which tells each change only once.
+- `build.rs` builds the host program into the app, which writes it to its data folder when the user turns the feature on.
 
 **Data model** (`src/types/PasswordEntry.ts`, `src/misc/DataUtils.ts`, `src/utilities/app/Files.ts`):
 - Entries and categories are both `DataEntry` items in one flat array. Categories have `parentId === -1`; entries point at their category's `id`.

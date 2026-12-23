@@ -201,7 +201,7 @@ const BROWSERS: &[Browser] = &[
         ".mozilla",
         ".mozilla/native-messaging-hosts",
     ),
-    // Firefox 147 and later, if there is no .mozilla
+    // Newer versions may keep the profiles here, if there is no .mozilla
     browser(
         "Firefox",
         Firefox,
@@ -367,7 +367,9 @@ mod tests {
 
     #[test]
     fn the_extension_ids_are_complete() {
-        assert!(extension_ids().all(|id| id.len() == 32 && id.bytes().all(|b| b.is_ascii_lowercase())));
+        assert!(
+            extension_ids().all(|id| id.len() == 32 && id.bytes().all(|b| b.is_ascii_lowercase()))
+        );
     }
 
     fn use_browser(installer: &Installer, sign: &str) {
