@@ -1,0 +1,17 @@
+{
+    "title": "Selaimet",
+    "description": "Selainlaajennus voi täyttää kirjautumistiedot, joihin on tallennettu avoinna oleva sivusto. Sovelluksen on oltava auki ja lukitsematta. Maksukortteja, osoitteita ja avaimia ei koskaan anneta selaimelle.",
+    "enabled": "Salli selainlaajennuksen yhdistää",
+    "waiting": "{{name}} haluaa yhdistää",
+    "compareCode": "Hyväksy vain, jos laajennus näyttää saman koodin ja avasit sen itse.",
+    "openFirst": "Kirjaudu ensin sisään tai avaa sovelluksen lukitus.",
+    "accept": "Hyväksy",
+    "refuse": "Hylkää",
+    "noBrowsers": "Ei vielä selaimia. Yhdistä selain avaamalla laajennus siinä.",
+    "name": "Selain",
+    "pairedAt": "Hyväksytty",
+    "usedAt": "Viimeksi käytetty",
+    "remove": "Poista",
+    "loginGiven": "{{browser}} sai kirjautumistiedon sivustolle {{site}}.",
+    "codeGiven": "{{browser}} sai kertakäyttökoodin sivustolle {{site}}."
+}

@@ -32,11 +32,12 @@ export type NotificationType = "success" | "info" | "warning" | "error";
 
 /**
  * A custom hook for antd notifications.
- * @returns A context holder for the notifications to be embedded into the JSX and a callback to display notifications.
+ * @returns A context holder for the notifications to be embedded into the JSX and a callback to display notifications, and one to close them all.
  */
 const useNotify = (): [
     React.ReactElement<unknown, string | React.JSXElementConstructor<unknown>>,
     (type: NotificationType, title: string | null | undefined | Error, duration?: number) => void,
+    () => void,
 ] => {
     const [api, contextHolder] = notification.useNotification();
 
@@ -50,7 +51,9 @@ const useNotify = (): [
         [api]
     );
 
-    return [contextHolder, openNotificationWithIcon];
+    const closeNotifications = React.useCallback(() => api.destroy(), [api]);
+
+    return [contextHolder, openNotificationWithIcon, closeNotifications];
 };
 
 export { useNotify };

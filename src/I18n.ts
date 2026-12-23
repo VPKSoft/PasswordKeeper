@@ -60,6 +60,9 @@ import localizationFiVault from "./localization/fi/vault/localization.json";
 import localizationEnSharing from "./localization/en/sharing/localization.json";
 import localizationFiSharing from "./localization/fi/sharing/localization.json";
 
+import localizationEnBrowsers from "./localization/en/browsers/localization.json";
+import localizationFiBrowsers from "./localization/fi/browsers/localization.json";
+
 // Create a structure for the localization data: LocaleCode.CategoryName.
 const resources = {
     en: {
@@ -74,6 +77,7 @@ const resources = {
         server: localizationEnServer,
         vault: localizationEnVault,
         sharing: localizationEnSharing,
+        browsers: localizationEnBrowsers,
     },
     fi: {
         ui: localizationFiMainUI,
@@ -87,6 +91,7 @@ const resources = {
         server: localizationFiServer,
         vault: localizationFiVault,
         sharing: localizationFiSharing,
+        browsers: localizationFiBrowsers,
     },
 };
 
@@ -133,7 +138,8 @@ type TranslationComponents =
     | "updates"
     | "server"
     | "vault"
-    | "sharing";
+    | "sharing"
+    | "browsers";
 
 /**
  * Custom hook for the i18next {@link useTranslation} hook.

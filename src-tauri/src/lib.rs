@@ -37,6 +37,7 @@ use tauri::Manager;
 use tokio::{fs::File, io::AsyncReadExt};
 
 mod auth2fa;
+mod browser;
 mod config;
 mod encryption;
 mod fonts;
@@ -92,6 +93,7 @@ pub async fn run() {
     tauri::Builder::default()
         .setup(|app| {
             app.manage(server::create_client(app.handle()));
+            app.manage(browser::create(app.handle())?);
             Ok(())
         })
         .plugin(stay_in_app())
@@ -156,6 +158,11 @@ pub async fn run() {
             server::server_deleted_entries,
             server::server_settings,
             server::server_save_settings,
+            browser::browser_status,
+            browser::browser_set_enabled,
+            browser::browser_answer,
+            browser::browser_remove,
+            browser::browser_take_login,
         ])
         .build(context)
         .expect("error while running tauri application")

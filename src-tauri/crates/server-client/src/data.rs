@@ -29,7 +29,7 @@ use crate::{
     error::codes,
     keys::Vault,
     models::{
-        Bytes, EntryChanges, OpenedDirectory, OpenedEntry, SealedSettings, UserSettings,
+        Bytes, EntryChanges, OpenedDirectory, OpenedEntry, ReadEntry, SealedSettings, UserSettings,
         VaultContents,
     },
     sharing::{known_users, opened_access, opened_groups},
@@ -461,6 +461,24 @@ impl SyncedData {
     pub(crate) fn open_all(&mut self, vault: &Vault) -> VaultContents {
         self.changed.clear();
         self.open(vault, self.entries.values(), Vec::new())
+    }
+
+    /// Opens all entries or one of them, for something else than the view. The changes the view hasn't got yet still wait.
+    pub(crate) fn read_entries(&self, vault: &Vault, id: Option<Uuid>) -> Vec<ReadEntry> {
+        let mut opener = Opener::new(vault, self);
+        self.entries
+            .values()
+            .filter(|entry| entry.deleted_at.is_none() && id.is_none_or(|id| id == entry.id))
+            .filter_map(|entry| {
+                let directory = self.directories.get(&entry.directory_id)?;
+                let content = opener.content(directory, entry).ok()?;
+                Some(ReadEntry {
+                    id: entry.id.to_string(),
+                    is_shared: !directory.is_personal,
+                    content: content.into(),
+                })
+            })
+            .collect()
     }
 
     /// Opens the directories, and the entries that have changed since the last time.
@@ -1112,6 +1130,26 @@ mod tests {
         data.apply(server.answer()).unwrap();
         assert_eq!(data.open_changed(&vault).removed.len(), 2);
         assert!(data.open_all(&vault).directories.is_empty());
+    }
+
+    #[test]
+    fn reading_for_a_browser_hides_no_changes_from_the_view() {
+        let (vault, mut server, mut data) = setup();
+        let read = |data: &SyncedData, id| -> Vec<_> {
+            let entries = data.read_entries(&vault, id).into_iter();
+            entries.map(|e| e.content.to_string()).collect()
+        };
+        assert_eq!(read(&data, None), ["first", "second"]);
+        assert_eq!(read(&data, Some(server.entries[1].id)), ["second"]);
+        assert!(read(&data, Some(Uuid::now_v7())).is_empty());
+        assert_eq!(data.open_changed(&vault).entries.len(), 2);
+
+        // Neither a deleted entry nor one changed by someone else is read
+        server.entries[0].deleted_at = Some(String::new());
+        server.entries[1].revision = 2;
+        data.apply(server.answer()).unwrap();
+        assert!(read(&data, None).is_empty());
+        assert_eq!(data.open_changed(&vault).removed.len(), 1);
     }
 
     #[test]

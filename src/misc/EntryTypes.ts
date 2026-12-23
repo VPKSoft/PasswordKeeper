@@ -22,7 +22,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 */
 
-import type { CustomField, DataEntry } from "../types/PasswordEntry";
+import type { CustomField, DataEntry, Site } from "../types/PasswordEntry";
 
 /** A field that an entry of some type has. */
 type FieldDefinition = {
@@ -230,6 +230,81 @@ const changeCustomField = (entry: DataEntry, id: number, changes: Partial<Custom
     return { ...entry, customFields: customFields.length > 0 ? customFields : undefined };
 };
 
+/** A site and its place in the entry. */
+type IndexedSite = Required<Site> & { index: number };
+
+/**
+ * Gets the sites of a login. The backend reads them the same way in `login.rs`.
+ * @param entry The entry.
+ * @returns The sites. Those that can't be displayed are left out.
+ */
+const getSites = (entry: DataEntry | null | undefined): IndexedSite[] =>
+    Array.isArray(entry?.sites)
+        ? entry.sites.flatMap((site, index) =>
+              typeof site?.address === "string"
+                  ? [{ index, address: site.address, includesSubdomains: site.includesSubdomains === true }]
+                  : []
+          )
+        : [];
+
+/**
+ * Adds a site to a login.
+ * @param entry The entry. It is not changed.
+ * @param address The address of the site.
+ * @returns The changed entry.
+ */
+const addSite = (entry: DataEntry, address: string): DataEntry => ({
+    ...entry,
+    sites: [...(Array.isArray(entry.sites) ? entry.sites : []), { address }],
+});
+
+/**
+ * Changes a site of a login.
+ * @param entry The entry. It is not changed.
+ * @param index The place of the site in the entry.
+ * @param changes The new values, or `undefined` to remove the site.
+ * @returns The changed entry.
+ */
+const changeSite = (entry: DataEntry, index: number, changes: Partial<Site> | undefined): DataEntry => ({
+    ...entry,
+    sites: (entry.sites ?? []).flatMap((site, i) => {
+        if (i !== index) {
+            return [site];
+        }
+        return changes ? [{ ...site, ...changes }] : [];
+    }),
+});
+
+/**
+ * Tells if a text can be used as the address of a site. The backend decides which pages it matches.
+ * @param address The text.
+ * @returns `true` if the text is an address; otherwise `false`.
+ */
+const isSiteAddress = (address: string) => {
+    const text = address.trim();
+    if (text === "" || /[\s\\]/.test(text)) {
+        return false;
+    }
+    try {
+        const url = new URL(text.includes("://") ? text : `https://${text}`);
+        return ["http:", "https:"].includes(url.protocol) && url.username === "" && url.password === "";
+    } catch {
+        return false;
+    }
+};
+
+/**
+ * Gets a site to suggest from the domain of a login, which can be any text.
+ * @param entry The entry.
+ * @returns The address, or `undefined` if there is nothing to suggest.
+ */
+const getSuggestedSite = (entry: DataEntry | null | undefined) => {
+    const domain = getFieldValue(entry, "domain").trim();
+    const isKnown = getSites(entry).some(site => site.address.trim() === domain);
+    // A single word is more likely a name than an address
+    return !isKnown && /[.:]/.test(domain) && isSiteAddress(domain) ? domain : undefined;
+};
+
 /**
  * Tells if an entry has something that must be changed when someone who has seen it should no longer know it.
  * @param entry The entry.
@@ -253,6 +328,7 @@ const getSearchText = (entry: DataEntry) =>
         ...baseFields.map(key => entry[key]),
         ...Object.values(getTypeFields(entry)),
         ...getCustomFields(entry).flatMap(({ name, value }) => [name, value]),
+        ...getSites(entry).map(({ address }) => address),
     ]
         .map(toText)
         .filter(Boolean)
@@ -261,7 +337,9 @@ const getSearchText = (entry: DataEntry) =>
 
 export {
     addCustomField,
+    addSite,
     changeCustomField,
+    changeSite,
     changeType,
     entryTypes,
     getCustomFields,
@@ -269,7 +347,11 @@ export {
     getFields,
     getFieldValue,
     getSearchText,
+    getSites,
+    getSuggestedSite,
     hasSecret,
+    isSiteAddress,
+    loginType,
     setFieldValue,
 };
-export type { EntryType, FieldDefinition };
+export type { EntryType, FieldDefinition, IndexedSite };

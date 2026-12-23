@@ -34,13 +34,13 @@ pub struct Auth2FAResult {
     /// The issuer of the OTPAuth data for which the key was generated for.
     issuer: String,
     /// The one time key for the OTPAuth data.
-    key: String,
+    pub key: String,
     /// The time in seconds a key is valid for.
     period: u64,
     /// The time when the next key replaces this one, as seconds since the Unix epoch.
-    valid_until: u64,
+    pub valid_until: u64,
     /// A value indicating whether the key was successfully generated.
-    success: bool,
+    pub success: bool,
     /// An error message if an error occurred in key generation.
     error_message: String,
 }

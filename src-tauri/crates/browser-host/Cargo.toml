@@ -1,0 +1,28 @@
+[package]
+name = "browser-host"
+version = "0.1.0"
+description = "Passes messages between a browser and PasswordKeeper"
+authors = ["VPKSoft", "Petteri Kautonen"]
+license = "MIT"
+repository = "https://github.com/VPKSoft/PasswordKeeper"
+edition = "2021"
+publish = false
+
+[[bin]]
+name = "password-keeper-browser-host"
+path = "src/main.rs"
+
+[features]
+# The side of the app, which the host program doesn't need
+listen = ["dep:getrandom", "dep:tokio"]
+
+[dependencies]
+getrandom = { version = "0.4.4", optional = true }
+tokio = { version = "1.44.2", features = ["net"], optional = true }
+
+[target."cfg(windows)".dependencies]
+windows-sys = { version = "0.61.2", features = ["Win32_Foundation", "Win32_Security_Authorization", "Win32_System_Threading"] }
+
+[dev-dependencies]
+tempfile = "3.27.0"
+tokio = { version = "1.44.2", features = ["io-util", "macros", "rt-multi-thread", "time"] }

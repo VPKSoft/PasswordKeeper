@@ -566,6 +566,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "browser-host"
+version = "0.1.0"
+dependencies = [
+ "getrandom 0.4.4",
+ "tempfile",
+ "tokio",
+ "windows-sys 0.61.2",
+]
+
+[[package]]
 name = "bumpalo"
 version = "3.20.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3542,13 +3552,18 @@ dependencies = [
  "aes-gcm-siv 0.11.1",
  "anyhow",
  "arboard",
+ "base64 0.23.1",
+ "browser-host",
+ "ed25519-dalek",
  "font-kit",
+ "getrandom 0.4.4",
  "rand 0.9.5",
  "rust-argon2",
  "serde",
  "serde_derive",
  "serde_json",
  "server-client",
+ "site-match",
  "tauri",
  "tauri-build",
  "tauri-plugin-dialog",
@@ -3560,6 +3575,7 @@ dependencies = [
  "tempfile",
  "tokio",
  "totp-rs",
+ "winreg",
  "zeroize",
 ]
 
@@ -3795,6 +3811,21 @@ checksum = "985e7ec9bb745e6ce6535b544d84d6cd6f7ad8bd711c398938ae983b91a766d9"
 dependencies = [
  "unicode-ident",
 ]
+
+[[package]]
+name = "psl"
+version = "2.1.283"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2340eed5346825622847452b39d0ed75c708776208659031cae68884585eabff"
+dependencies = [
+ "psl-types",
+]
+
+[[package]]
+name = "psl-types"
+version = "2.0.11"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "33cb294fe86a74cbcf50d4445b37da762029549ebeea341421c7c70370f86cac"
 
 [[package]]
 name = "pxfm"
@@ -4656,6 +4687,14 @@ name = "siphasher"
 version = "1.0.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "54b968a05db2b6e4775083dace666558c5ebb5fce602385006c48dfe8d68454e"
+
+[[package]]
+name = "site-match"
+version = "0.1.0"
+dependencies = [
+ "psl",
+ "url",
+]
 
 [[package]]
 name = "slab"
@@ -6979,6 +7018,7 @@ version = "1.9.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "85ccff8a4805aba1eaa4cd4afcd49f7557dd2cf5fd79ffc37f8959466effc5aa"
 dependencies = [
+ "serde",
  "zeroize_derive",
 ]
 

@@ -33,6 +33,7 @@ import {
     faFileImport,
     faFolderPlus,
     faGear,
+    faGlobe,
     faPen,
     faRotate,
     faServer,
@@ -76,6 +77,7 @@ type ActionNames =
     | "help"
     | "file_preferences"
     | "server"
+    | "browsers"
     | VaultActionNames;
 
 const makeKey = (action: ActionNames) => {
@@ -90,6 +92,7 @@ const makeKey = (action: ActionNames) => {
  * @param localizeSharing The localization function for sharing.
  * @param isOpen A value indicating whether the vault is displayed.
  * @param readOnly A value indicating whether nothing can be changed.
+ * @param hasBrowsers A value indicating whether the browser extension can be used.
  * @returns A localized menu structure for the application.
  */
 const appMenuData = (
@@ -98,7 +101,8 @@ const appMenuData = (
     localizeVault: (entryName: string) => string,
     localizeSharing: (entryName: string) => string,
     isOpen: boolean,
-    readOnly: boolean
+    readOnly: boolean,
+    hasBrowsers: boolean
 ): MenuProps["items"] => {
     const vaultItem = (action: VaultActionNames, text: string, icon: IconDefinition, disabled: boolean) => ({
         label: localizeVault(text),
@@ -185,6 +189,15 @@ const appMenuData = (
                     icon: <FontAwesomeIcon icon={faUserGroup} />,
                     disabled: !isOpen,
                 },
+                ...(hasBrowsers
+                    ? [
+                          {
+                              label: localize("browsers"),
+                              key: makeKey("browsers"),
+                              icon: <FontAwesomeIcon icon={faGlobe} />,
+                          },
+                      ]
+                    : []),
                 {
                     label: localize("help"),
                     key: makeKey("help"),
@@ -212,6 +225,8 @@ export type AppMenuProps = {
     isOpen: boolean;
     /** A value indicating whether nothing can be changed. */
     readOnly: boolean;
+    /** A value indicating whether the browser extension can be used. */
+    hasBrowsers: boolean;
     /** The mode of the application menu. */
     mode?: MenuMode;
     /** A value indicating whether to use dark mode with the application. */
@@ -230,6 +245,7 @@ const AppMenu = ({
     entry,
     isOpen,
     readOnly,
+    hasBrowsers,
     mode = "horizontal",
     onItemClick,
 }: AppMenuProps) => {
@@ -239,8 +255,8 @@ const AppMenu = ({
 
     // Memoize the menu to prevent re-rendering all the time.
     const menuData = React.useMemo(() => {
-        return appMenuData(lm, entry, lv, lh, isOpen, readOnly);
-    }, [entry, isOpen, lh, lm, lv, readOnly]);
+        return appMenuData(lm, entry, lv, lh, isOpen, readOnly, hasBrowsers);
+    }, [entry, hasBrowsers, isOpen, lh, lm, lv, readOnly]);
 
     const onClick: MenuProps["onClick"] = React.useCallback(
         (e: MenuInfo) => {

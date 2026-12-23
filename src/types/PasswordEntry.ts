@@ -85,6 +85,16 @@ type CustomField = {
 };
 
 /**
+ * A site where the browser extension can fill in a login.
+ */
+type Site = {
+    /** What the user has typed, e.g. `example.com`. An unencrypted site begins with `http://`. */
+    address: string;
+    /** A value indicating whether the login can also be used on the subdomains of the site. */
+    includesSubdomains?: boolean;
+};
+
+/**
  * The entry / category data format for the program.
  */
 type DataEntry = {
@@ -118,6 +128,8 @@ type DataEntry = {
     typeFields?: Record<string, string>;
     /** The fields added by the user. */
     customFields?: CustomField[];
+    /** The sites of a login. Unlike the domain, which can be any text, these decide where a browser gets it. */
+    sites?: Site[];
     /** What the vault on the server knows of the item. This is never saved with the item. */
     vault?: VaultItem;
 };
@@ -156,4 +168,4 @@ const isDataEntry = (value: DataEntry | GeneralEntry<unknown>): value is DataEnt
 };
 
 export { isDataEntry };
-export type { CustomField, DataEntry, GeneralEntry, FileData, FileOptions };
+export type { CustomField, DataEntry, GeneralEntry, FileData, FileOptions, Site };

@@ -32,14 +32,18 @@ import { styled } from "styled-components";
 import { type Locales, useLocalize } from "../../I18n";
 import {
     addCustomField,
+    addSite,
     changeCustomField,
+    changeSite,
     getCustomFields,
     getEntryType,
     getFieldValue,
     getFields,
+    getSites,
+    loginType,
     setFieldValue,
 } from "../../misc/EntryTypes";
-import type { CustomField, DataEntry } from "../../types/PasswordEntry";
+import type { CustomField, DataEntry, Site } from "../../types/PasswordEntry";
 import type { CommonProps } from "../Types";
 import { darkModeMenuBackground, lightModeMenuBackground } from "../app/AntdConstants";
 import { DisplayQrCodePopupStyled } from "../reusable/DisplayQrCodePopup";
@@ -48,6 +52,7 @@ import { StyledPasswordTextBox } from "../reusable/inputs/PasswordTextBox";
 import { TagBox } from "../reusable/inputs/TagBox";
 import { CustomFieldRow } from "./CustomFieldRow";
 import { EntryNotesEditorStyled } from "./EntryNotesEditor";
+import { EntrySitesRow } from "./EntrySitesRow";
 import { StyledAEntryNotesEditorPopup } from "./popups/EntryNotesEditorPopup";
 import { QrCodeInputPopupStyled } from "./popups/QrCodeInputPopup";
 
@@ -85,6 +90,8 @@ type EntryEditorProps = {
     useHtmlOnNotes: boolean | undefined;
     /** A value indicating whether to use dark mode with the application. */
     darkMode: boolean;
+    /** A value indicating whether to display the sites where the browser extension can fill in a login. */
+    showSites?: boolean;
     /** A value indicating whether the fields without a value are displayed in read-only mode. The default value is `true`. */
     showEmptyFields?: boolean;
     /** Occurs when the user wants to show or hide the fields without a value. */
@@ -119,6 +126,7 @@ const EntryEditor = ({
     useHtmlOnNotes,
     locale,
     darkMode,
+    showSites = false,
     showEmptyFields = true,
     onShowEmptyFieldsChanged,
     onEntryChanged,
@@ -184,6 +192,25 @@ const EntryEditor = ({
             onEntryChanged?.(addCustomField(entry));
         }
     }, [entry, onEntryChanged, readOnly]);
+
+    // A site was changed, or removed if there are no changes.
+    const onSiteChanged = React.useCallback(
+        (index: number, changes?: Partial<Site>) => {
+            if (entry && !readOnly) {
+                onEntryChanged?.(changeSite(entry, index, changes));
+            }
+        },
+        [entry, onEntryChanged, readOnly]
+    );
+
+    const onSiteAdded = React.useCallback(
+        (address: string) => {
+            if (entry && !readOnly) {
+                onEntryChanged?.(addSite(entry, address));
+            }
+        },
+        [entry, onEntryChanged, readOnly]
+    );
 
     // The use markdown flag value changed. Update the value.
     const onUseMarkdownChanged = React.useCallback(
@@ -388,6 +415,14 @@ const EntryEditor = ({
                                     </tr>
                                 )
                             )}
+                            {showSites && type === loginType && (!hidesEmpty || getSites(entry).length > 0) && (
+                                <EntrySitesRow
+                                    entry={entry}
+                                    readOnly={readOnly}
+                                    onAdded={onSiteAdded}
+                                    onChanged={onSiteChanged}
+                                />
+                            )}
                             {customFields.map(field => (
                                 <CustomFieldRow
                                     key={`${entry?.id}-custom-${field.id}`}
@@ -521,6 +556,22 @@ const StyledEntryEditor = styled(EntryEditor)`
     .CustomField {
         display: flex;
         align-items: flex-start;
+        gap: 6px;
+    }
+    .EntrySites-site {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        margin-bottom: 4px;
+        overflow-wrap: anywhere;
+    }
+    .EntrySites-site .ant-input {
+        flex: 1;
+        min-width: 0;
+    }
+    .EntrySites-buttons {
+        display: flex;
+        flex-wrap: wrap;
         gap: 6px;
     }
     .CustomField-value {

@@ -26,6 +26,7 @@ SOFTWARE.
 
 use base64::{engine::general_purpose::STANDARD, Engine};
 use serde::{de::Error as _, Deserialize, Deserializer, Serialize, Serializer};
+use zeroize::Zeroizing;
 
 /// Bytes that are Base64 in JSON.
 #[derive(Clone, PartialEq, Eq)]
@@ -377,6 +378,14 @@ pub struct OpenedEntry {
     /// When this revision was saved.
     pub saved_at: String,
     pub deleted_at: Option<String>,
+}
+
+/// An entry read for something else than the view.
+pub struct ReadEntry {
+    pub id: String,
+    /// Whether the entry is in a shared directory.
+    pub is_shared: bool,
+    pub content: Zeroizing<String>,
 }
 
 /// The entries to save and delete. Moving an entry means saving a new one and deleting the old one.
