@@ -91,7 +91,7 @@ Apart from those, only the file encryption, the one-time codes and the libraries
 
 **Security behavior** that changes should preserve:
 - `lockView` clears the selected entry, search and popups after the inactivity timeout. A new popup that shows sensitive data must be closed there too.
-- `system_lock` in Rust erases the keys when the system is locked or goes to sleep, and tells the view with the event `system-locked`. Only the signals of Windows are tested, in `vault.test.mjs`. `LockScreen` covers the view while the vault is locked.
+- `system_lock` in Rust erases the keys when the system is locked or goes to sleep, and tells the view with the event `system-locked`. Only the signals of Windows are tested, in `vault.test.mjs`. `LockScreen` covers the view while the account is locked, also that of the admin.
 - Copied values are cleared from the clipboard after 15 seconds, if the clipboard still holds them. Copies made from code (not a user copy event) must call `clipboardNotifyOther()` to trigger this.
 - No password is stored, not even that of an imported or exported file. Versions up to 0.9.2 kept the file password in the local storage (`@secure.` keys), and `App.tsx` erases it at start, so keep that. UI that closes the window should just call `appWindow.close()`.
 - Notes may be written by someone else. Show them only through `NoteView`, and give them to an editor only after `cleanNoteHtml`. The content security policy is in `tauri.conf.json` and doesn't apply in `npm run tauri dev`, so try anything that loads something in a built app. `stay_in_app` in `lib.rs` keeps the window from leaving the app.
