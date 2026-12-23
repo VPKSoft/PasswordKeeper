@@ -38,7 +38,7 @@ The tests are in [`tests/app/browser.test.mjs`](../tests/app/browser.test.mjs).
 These need the maintainer:
 
 - [ ] Create the developer accounts of the Chrome Web Store, which has a one-time fee, Edge Add-ons and Firefox Add-ons.
-- [ ] Try the extension in Firefox, and on macOS and Linux.
+- [ ] Try the extension on macOS and Linux.
 - [ ] Take the packages from the workflow **Extension**, or build them with `npm run build -- --store`. Zip the contents of `dist/chromium` and `dist/firefox`, not the folders themselves.
 - [ ] Publish the privacy policy in the [help](../PasswordKeeper-help/docs/privacy-policy.md) before giving its address to the stores.
 - [ ] Send the packages, with the texts below. Mozilla also needs the source code: give a link to the tag, and tell that `npm ci` and `npm run build -- --store` in this folder with Node 24 make the same files.
