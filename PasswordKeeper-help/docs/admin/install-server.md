@@ -1,61 +1,96 @@
 ---
-sidebar_position: 5
+sidebar_position: 1
 ---
 
-# Running a server
+# Install the server
 
-The admin takes care of the users and groups, but never sees passwords. The admin account can't keep any either, so if you need them, invite yourself with another user name.
+All users of a group, such as a family or a company, use the same server. The admin takes care of it and of the users, but never sees any passwords.
 
-## Install the server
+You need a computer that is always on, such as a small home server or a rented one, and about half an hour. The easiest way is [Docker](https://www.docker.com), which also installs the database. To install without it, see the [instructions of the server](https://github.com/VPKSoft/PasswordKeeper/blob/develop/server/README.md#install-without-docker).
 
-You need a computer that is always on, such as a small home server or a rented one. The easiest way is [Docker](https://www.docker.com), which also installs the database.
+## 1. Choose who can connect
 
-1. Get the code: `git clone https://github.com/VPKSoft/PasswordKeeper.git`, and go to its `server` folder.
-2. Run `./setup.sh --docker` on Linux and macOS, or `./setup.ps1 -Docker` on Windows.
-3. To connect from other computers, add one of these to the command:
-   - **In your own network:** `--network`, or `-Network` on Windows. The address is the name or the IP address of the computer, such as `https://nas:8443`.
-   - **From the internet:** `--domain passwords.example.com`, or `-Domain passwords.example.com` on Windows, with your own address.
+| Who connects | Option on Linux and macOS | Option on Windows | Address of the server |
+| --- | --- | --- | --- |
+| Only the same computer, for trying it | | | `https://localhost:8443` |
+| Computers in your own network | `--network` | `-Network` | The name or the IP address of the computer, such as `https://nas:8443` or `https://192.168.1.20:8443` |
+| Computers from the internet | `--domain passwords.example.com` | `-Domain passwords.example.com` | `https://passwords.example.com` |
 
-The connections are always encrypted. The [installation instructions](https://github.com/VPKSoft/PasswordKeeper/blob/develop/server/README.md) also cover installing without Docker.
+- **In your own network,** give the computer a fixed IP address or a name that doesn't change. The address is in every invitation and on every device. If the computer has a firewall, allow the port 8443 (TCP).
+- **From the internet,** you need a domain name of your own that leads to the computer, and the ports 80 and 443 must be open from the internet. The server gets its certificate by itself.
 
-## Create the admin account
+The connections are always encrypted.
 
-When the server starts for the first time, it writes a setup code to its log. With Docker, see it with `docker compose logs server`. In the sign-in view of the app, select **Set up a new server** and give the code.
+## 2. Install and start
 
-The app then asks for the **server code**, which is in the same log. With it the app makes sure that it has connected to your server and not to someone imitating it. A server with an address on the internet doesn't need it.
+1. Install [Docker](https://docs.docker.com/get-started/get-docker/) and [Git](https://git-scm.com/downloads), and start Docker.
+2. Get the code of the version, and go to its `server` folder:
 
-![Setting up a new server](./img/setup.png)
+   ```sh
+   git clone --branch app-v1.0.0 https://github.com/VPKSoft/PasswordKeeper.git
+   cd PasswordKeeper/server
+   ```
 
-**Take care of the backups from the beginning,** also of the key of the server. If the key is lost, every user needs a new server code. See [Back up and restore the server](https://github.com/VPKSoft/PasswordKeeper/blob/develop/server/BACKUP.md).
+3. Start the server with the option you chose. For example, for your own network:
 
-## Users
+   ```sh
+   ./setup.sh --docker --network
+   ```
 
-![Users](./img/admin_users.png)
+   On Windows, in PowerShell:
 
-- **Invite a user:** click **Invite a user** and give the invitation to the user in a safe way, such as an encrypted message. It works once. If it gets too old, create a new one with **New invitation**.
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File setup.ps1 -Docker -Network
+   ```
 
-  ![An invitation](./img/admin_invited.png)
+The first time takes several minutes. The server then starts by itself also after the computer has been restarted, if Docker does. The option is remembered, so you don't need to give it again.
 
-- **Role:** a manager can create shared folders and groups.
-- **When someone leaves:** disable the user with the switch in the **Status** column. The server lets them in no more, and the keys of shared folders and groups are changed when someone who manages them next uses the app. Remind the managers to change the passwords the user has seen, as the app can't list them in this case.
-- **Delete:** the user's own passwords are lost. A user whose signatures are needed in shared folders or groups can only be disabled.
+Keep the folder. It has the settings and, in `secrets`, the passwords of the database.
 
-You can't reset a master password. The user needs the recovery key. If that is lost too, delete or disable the user and invite them again with a new user name.
+## 3. Find the two codes
 
-## Groups
+The server writes two codes to its log:
 
-![Groups](./img/admin_groups.png)
+```sh
+docker compose logs server
+```
 
-You can create groups and add members in the **Groups** tab. They must be approved by a manager of the group, so add at least one user as **Group manager**. The first one takes the group into use.
+| Text in the log | Code | What it is for |
+| --- | --- | --- |
+| `Create the account in the app with the setup code …` | **Setup code** | Creating the admin account, once. It changes each time the server starts, so use the latest one |
+| `The app recognizes this server by the server code …` | **Server code** | Shows the app that this is your server, and not someone imitating it. It stays the same |
 
-Removing a member stops their access on the server at once. A group that a shared folder uses can't be deleted.
+The server code isn't secret, but the users must get it from someone they trust. It is included in the invitations. A server with an address on the internet doesn't need it.
 
-## Audit log
+## 4. Create the admin account
 
-The **Audit log** tab shows who has done what: sign-ins, changes to users and groups, and changes to who can use shared folders. It shows no names of folders, as the server doesn't know them.
+1. [Install the app](../getting-started/installation.md) on your own computer, and select **Sign in**.
+2. Select **Set up a new server**.
+3. Give the address of the server. **Use the address the other users will use,** not `localhost`, as the app writes the same address in the invitations.
+4. Give the setup code, a user name, a display name and a master password with at least 12 characters. Click **Continue**.
+5. The app asks for the **server code**. Give it, and click **Continue** again.
 
-![Audit log](./img/admin_audit.png)
+   ![Setting up a new server](../img/setup.png)
 
-## Give the admin role to someone else
+6. Write down the recovery key and the account key, and give the end of the recovery key. See [Your keys](../getting-started/your-account.md#your-keys). If you lose both the master password and the recovery key of the admin, nobody can add users any more.
 
-Click **Transfer the admin role** and invite the next admin with a new user name. When the invitation is accepted, your admin account is deleted.
+The admin account can't keep passwords. If you need them too, [invite yourself](users.md#invite-a-user) with another user name.
+
+## 5. Take a backup of the key
+
+The app recognizes the server by its key. If the key is lost, every user needs a new server code. Copy it once, and keep it secret:
+
+```sh
+docker compose cp server:/data/key/server.key server.key
+```
+
+Then set up the [daily backups](maintenance.md#backups), and [add the users](users.md).
+
+## If it doesn't work
+
+| Problem | What to do |
+| --- | --- |
+| The app says that the server doesn't answer | Check that `docker compose ps` shows the server as running, that the address begins with `https://` and has the port, and that a firewall doesn't block it. Other computers can connect only with `--network` or `--domain` |
+| The setup code is wrong | The server has been started again. Take the latest code from the log |
+| The server code is not right | Copy it again from the log. If it is the same as the one you gave, something else answers at the address |
+| Something else | Look at `docker compose logs`. It has no passwords |
