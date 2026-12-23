@@ -4,21 +4,25 @@ sidebar_position: 2
 
 # Your account
 
-The app starts with signing in. Later you find everything about your account in **Tools > Server account**.
+You create the account once, and then use it on all of your devices. The app starts with signing in. Later you find everything about your account in **Tools > Server account**.
 
 ![Sign in](../img/sign_in.png)
 
 ## Create the account
 
-1. Ask the admin of the server for an invitation. It is one line of text.
+1. Ask the admin of the server for an invitation. It is one line of text, which works once and for 7 days. Paste it as it is, without line breaks.
 2. In the sign-in view, select **I have an invitation** and paste it.
-3. Choose a master password with at least 12 characters. Several random words are a good choice.
+3. Choose a master password with at least 12 characters. Several random words are a good choice. Don't use a password you have somewhere else. Click **Continue**.
 
    ![Creating an account with an invitation](../img/invitation.png)
 
-4. Write down the two keys the app shows, and type the end of the recovery key to show that you have it.
+4. The app shows two keys. Write them down on paper, or print them. Then type the last 8 characters of the recovery key, to show that you have it, and click **Create the account**.
 
    ![The recovery key and the account key](../img/keys.png)
+
+You are now signed in. Continue by [adding passwords](../using/entries.md) or [importing them from a file](moving-from-files.md).
+
+If the app says that the invitation is wrong, used or too old, ask the admin for a new one.
 
 ## Your keys
 
@@ -32,7 +36,16 @@ The app starts with signing in. Later you find everything about your account in 
 
 ## Sign in on another device
 
-Give the address of the server, your user name and the master password. The first time, the app also asks for the account key, and usually for the **server code**, which shows that the server is the right one. You can see the server code on a device where you have signed in, in **Tools > Server account**, or ask the admin for it.
+1. On a device where you are signed in, open **Tools > Server account**. You see the address of the server and the **server code** there. Click **Show the account key** to see the key.
+2. [Install the app](installation.md) on the new device, and select **Sign in**.
+3. Give the address of the server, your user name and the master password.
+4. The app usually asks for the server code, which shows that the server is the right one. Give it, and click **Sign in** again.
+
+   ![The app asks for the server code](../img/server_code.png)
+
+5. Give the account key when the app asks for it.
+
+The app remembers both, so later you need only the master password. If you have no other device, ask the admin for the server code, and take the account key from your paper.
 
 If the app says later that the server is not the same as before, don't continue before the admin has told you that the server has a new code.
 

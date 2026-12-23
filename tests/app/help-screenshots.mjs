@@ -39,6 +39,8 @@ import { password, startServer } from "./support/server.mjs";
 const folder = resolve(process.argv[2] ?? join(outputFolder, "help"));
 mkdirSync(folder, { recursive: true });
 const examplePassword = "example-Pass1";
+const exampleAddress = "https://localhost:8443";
+const exampleServerCode = "ABCDEF-GHJKMN-PQRSTV-WXYZ01-234567";
 const menuArea = { x: 0, y: 0, width: 420, height: 350 };
 const toolbarArea = { x: 4, y: 91, width: 296, height: 43 };
 
@@ -117,13 +119,23 @@ const takePictures = async () => {
     // Signing in
     await app.waitForText("I have an invitation");
     await shoot("sign_in");
+    // The server isn't known yet, so its code is asked for
+    await app.fill("server", server.address);
+    await app.fill("userName", "maria");
+    await app.fill("password", password);
+    await app.click("Sign in");
+    await app.fill("serverCode", exampleServerCode);
+    await app.fill("server", exampleAddress);
+    await shoot("server_code");
     await app.click("Set up a new server");
-    await app.fill("server", "https://localhost:8443");
     await app.fill("code", "ABCD-EFGH-JKLM");
     await app.fill("userName", "admin");
     await app.fill("displayName", "Admin");
     await app.fill("newPassword", password);
     await app.fill("newPasswordAgain", password);
+    // The last ones, so that the view is scrolled to them
+    await app.fill("serverCode", exampleServerCode);
+    await app.fill("server", exampleAddress);
     await shoot("setup");
     await closePopup();
 
@@ -267,8 +279,17 @@ const takePictures = async () => {
     await app.clickOn(".ant-modal .ant-checkbox-input");
     await shoot("new_folder");
     await openVault();
+    await app.select("Web shop");
+    await app.menu("Items", "Edit");
+    await app.waitForText("Modify entry");
+    await app.clickOn(".Popup-directory .ant-select");
+    await app.wait("the folders", () => appTest.find(".ant-select-item-option", { text: "Office (shared)" }));
+    await shoot("move_to_shared");
+    await openVault();
     await openSharing("Office");
     await app.choose("Choose a user or a group", "Bob (bob)");
+    await app.waitForText("Compare the numbers");
+    await shoot("sharing_compare");
     await app.click("Add");
     await save();
     await shoot("sharing");
@@ -316,16 +337,46 @@ const takePictures = async () => {
     await app.click("Invite a user");
     await app.fill("userName", "dave");
     await app.fill("displayName", "Dave");
+    await shoot("admin_invite");
     await app.click("Create the invitation");
     await app.waitForText("The invitation is ready");
     await shoot("admin_invited");
+    await app.click("Transfer the admin role");
+    await app.fill("userName", "erin");
+    await app.fill("displayName", "Erin");
+    await app.fill("password", password);
+    await shoot("admin_transfer");
 
     // Groups, the account and locking
     await app.signInAs(server, "maria", keys.maria);
     await app.click("Show the groups");
     await app.waitForText("Take into use");
     await shoot("group_approve");
+    for (let waiting = 2; waiting > 0; waiting--) {
+        await app.click("Approve");
+        await app.wait(
+            "the member to be approved",
+            count => appTest.findAll(".ant-modal button", "Approve").length < count,
+            waiting
+        );
+    }
+    await app.click("Take into use");
+    await app.waitForNoText("Take into use");
+    await shoot("group");
     await app.click("Close");
+    await openSharing("Office");
+    await app.choose("Choose a user or a group", "Support");
+    await app.click("Add");
+    await save();
+    await shoot("sharing_group");
+    await closePopup();
+
+    // How the folder looks to the one it was shared with
+    await app.signInAs(server, "bob", keys.bob);
+    await app.expand("Office");
+    await app.select("Printer");
+    await shoot("shared_with_me");
+    await app.signInAs(server, "maria", keys.maria);
     await app.menu("Tools", "Server account");
     await app.waitForText("Key fingerprint");
     await shoot("account");

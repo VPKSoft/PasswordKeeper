@@ -1,0 +1,8 @@
+{
+    "label": "Running a server",
+    "position": 5,
+    "link": {
+        "type": "generated-index",
+        "description": "For the admin: install the server, add users and groups, and take care of the server."
+    }
+}

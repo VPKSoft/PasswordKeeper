@@ -23,7 +23,7 @@ Your passwords are encrypted on your device before they are sent. The server can
 | Manager | Also create shared folders and groups |
 | Admin | Invite and disable users and manage the groups. Has no passwords |
 
-If you take care of a server, see [Running a server](running-a-server.md).
+If you take care of a server, see [Install the server](admin/install-server.md).
 
 ## The encryption
 
