@@ -1,6 +1,6 @@
 # Server migration plan
 
-Status: **all phases are implemented**, but the server version hasn't been released: the encryption library in [`src-tauri/crates/vault-crypto`](../src-tauri/crates/vault-crypto/README.md), and the database and server base in [`server`](../server/README.md). The app signs in to a server in **Tools > Server account**, through [`src-tauri/crates/server-client`](../src-tauri/crates/server-client/src/lib.rs). It then shows the user's passwords from the server, and can import and export `.pkd` files. The app no longer works without a server. Folders can be shared with users and groups. The [backup and restore guide](../server/BACKUP.md) and the help pages are written, and the four findings of the [security review](security-review.md) are fixed. What to do before the release is in [Before the release](#before-the-release). The choices still open are in [Decisions to confirm](#decisions-to-confirm).
+Status: **all phases are implemented** and released in version 1.0.0: the encryption library in [`src-tauri/crates/vault-crypto`](../src-tauri/crates/vault-crypto/README.md), and the database and server base in [`server`](../server/README.md). The app signs in to a server in **Tools > Server account**, through [`src-tauri/crates/server-client`](../src-tauri/crates/server-client/src/lib.rs). It then shows the user's passwords from the server, and can import and export `.pkd` files. The app no longer works without a server. Folders can be shared with users and groups. The [backup and restore guide](../server/BACKUP.md) and the help pages are written, and the four findings of the [security review](security-review.md) are fixed. What is still to be done is in [After the release](#after-the-release). The choices still open are in [Decisions to confirm](#decisions-to-confirm).
 
 ## Goal
 
@@ -361,16 +361,11 @@ Each phase ends with something that works and is merged on its own. The file-bas
 6. **Release.** Independent security review, backup and restore guide, help pages and removal of the file mode.
    *Done when* the findings of the review are fixed.
 
-## Before the release
+## After the release
 
-- The app is tried on macOS and Linux, including the saved account key, the content security policy and links in notes.
-- The help pages in `PasswordKeeper-help` describe the server version. With the release, remove the notice about it not being released (`announcementBar` in `docusaurus.config.js`).
-- `README.md` describes the server version. With the release, remove the notice about it not being released at the beginning, and the one in **Install**.
-- The version is 1.0.0. Release it as told in [Versions](versioning.md#release).
-- The release notes tell those who update from 0.9.2 that they need a server, and that they can stay with 0.9.2 if they don't want one. The app updates itself when the user accepts it, and the new version can't show a file without signing in.
+Not done before version 1.0.0:
 
-## Not part of the release
-
+- Trying the app on macOS, including the saved account key, the content security policy and links in notes. Nobody with a Mac was available. The release notes and the help tell about it.
 - A review by a security expert. It is still needed, but the release relies on the [security review](security-review.md) done by AI.
 
 ## Testing
