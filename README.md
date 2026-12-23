@@ -1,111 +1,133 @@
 # PasswordKeeper
-A software to store login information into an encrypted file. 
 
-[![Lint & Test deployment package](https://github.com/VPKSoft/PasswordKeeper/actions/workflows/main-lint-test-deploy.yml/badge.svg)](https://github.com/VPKSoft/PasswordKeeper/actions/workflows/main-lint-test-deploy.yml) [![Crowdin](https://badges.crowdin.net/passwordkeeper/localized.svg)](https://crowdin.com/project/passwordkeeper)
-[![FOSSA Status](https://app.fossa.com/api/projects/git%2Bgithub.com%2FVPKSoft%2FPasswordKeeper.svg?type=shield)](https://app.fossa.com/projects/git%2Bgithub.com%2FVPKSoft%2FPasswordKeeper?ref=badge_shield)
+A free and open source password manager for Windows, Linux and macOS. It keeps your passwords on a server of your own, encrypted so that the server can't read them.
 
-![image](https://github.com/user-attachments/assets/e3444679-6b38-4a3a-9bde-44b788e72fa8)
+[![Lint & Test deployment package](https://github.com/VPKSoft/PasswordKeeper/actions/workflows/main-lint-test-deploy.yml/badge.svg)](https://github.com/VPKSoft/PasswordKeeper/actions/workflows/main-lint-test-deploy.yml) [![Server](https://github.com/VPKSoft/PasswordKeeper/actions/workflows/server.yml/badge.svg)](https://github.com/VPKSoft/PasswordKeeper/actions/workflows/server.yml)
 
-For instructions, see: [Help](https://vpksoft.github.io/PasswordKeeper/).
+> [!IMPORTANT]
+> This page describes the coming version, which **isn't released yet**. The latest release, [0.9.2](https://github.com/VPKSoft/PasswordKeeper/releases/tag/app-v0.9.2), keeps the passwords in an encrypted file and needs no server. See [its own README](https://github.com/VPKSoft/PasswordKeeper/blob/app-v0.9.2/README.md).
 
-# The encryption
-The encryption algorithm used is [AES-GCM-SIV](https://en.wikipedia.org/wiki/AES-GCM-SIV) with [Argon2](https://en.wikipedia.org/wiki/Argon2) / Argon2id key derivation function.
+![The main window](PasswordKeeper-help/docs/img/vault.png)
 
-# The file structure
-|Entry|Length|
-|---|---|
-|Random [salt](https://en.wikipedia.org/wiki/Salt_(cryptography))|32 bytes|
-|Random [nonce](https://en.wikipedia.org/wiki/Cryptographic_nonce)|12 bytes|
-|The length of the encrypted data|8 bytes (64-bit) unsigned integer|
-|The encrypted data|N bytes|
+For instructions, see the [help](https://vpksoft.github.io/PasswordKeeper/).
 
-## The data structure within the file
-The login information data is stored as an [JSON](https://en.wikipedia.org/wiki/JSON) array to the with the following [TypeScript](https://www.typescriptlang.org) type definition:
-```typescript
-/**
- * The entry / category data format for the program.
- */
-export type DataEntry = {
-    /** The name of the entry or a category. */
-    name: string;
-    /** The optional domain for the login credentials. */
-    domain?: string | undefined;
-    /** The host address where the login information is to be used. */
-    address?: string | undefined;
-    /** The user name for the credentials. */
-    userName?: string | undefined;
-    /** The password for the login credentials. */
-    password?: string | undefined;
-    /** Additional notes for the login information. */
-    notes?: string | undefined;
-    /** An unique identifier for an entry or a category. */
-    id: number;
-    /** In case of an entry the parent category for the entry. Otherwise -1. */
-    parentId: number;
-    /** The key <--> URL for OTP authentication. */
-    otpAuthKey?: string;
-    /** A value indicating whether to use markdown for the {@link DataEntry.notes} rendering. */
-    useMarkdown?: boolean;    
-};
-```
+## Why PasswordKeeper
 
-# Install
-## Windows
-Download the [PasswordKeeper_X.Y.Z_x64-setup.exe](https://github.com/VPKSoft/PasswordKeeper/releases/), ignore the warnings and install the software.
-If the installation fails you may need to install webview2, See: https://developer.microsoft.com/en-us/microsoft-edge/webview2/#download-section
+Everyone needs a password manager, so a good one should be available to everyone. PasswordKeeper aims to be that:
 
-## Linux
-1. Download the [password-keeper_X.Y.Z_amd64.AppImage](https://github.com/VPKSoft/PasswordKeeper/releases/)
-2. Run `chmod +x password-keeper_X.Y.Z_amd64.AppImage` on the file.
-3. Run the password-keeper_X.Y.Z_amd64.AppImage file.
+- **Free:** no price, no subscription and no paid features.
+- **Open:** the app, the server and the design of the encryption are all here, under the [MIT license](LICENSE). Anyone can check how the passwords are protected, change the code and share it.
+- **Yours:** you run the server, or someone you trust does. You can export your passwords to a file at any time.
 
-## macOS
-1. Download the [PasswordKeeper_x64.app.tar.gz](https://github.com/VPKSoft/PasswordKeeper/releases/)
-2. Extract the `PasswordKeeper.app` from the file
-3. Run `xattr -c PasswordKeeper.app` on the file.
-4. Run the `PasswordKeeper.app`
+## Features
 
-# Getting started with the source code
-* Install [rust](https://www.rust-lang.org) & cargo.
-* Install [Node.js](https://nodejs.org) 24 or later
-* Run the init script, `init.ps1` for Windows, `init.sh` for Linux & Mac.
-For linux Mint I needed to install the following packages for the rust build:
+- The same passwords on all of your devices, and reading them also without a connection
+- Folders shared with other users and groups, with permission to read, change or manage
+- One-time codes for two-factor authentication (2FA), added from a QR code
+- Earlier versions of entries, and restoring deleted ones
+- Notes with Markdown or formatted text
+- A password generator, search and tags
+- Locking by itself when not used, and clearing copied passwords from the clipboard
+- Import and export of encrypted `.pkd` files, also from version 0.9.2
+- Dark mode, and the user interface in English and Finnish
+
+## Install
+
+You need the app on each device, and one server for all of its users.
+
+> [!NOTE]
+> The [releases](https://github.com/VPKSoft/PasswordKeeper/releases) don't have the server version of the app yet. To try it, [build it from the source code](#development). It has been tried only on Windows so far.
+
+### The server
+
+With [Docker](https://www.docker.com), in the `server` folder of this repository:
+
 ```sh
-sudo apt-get install webkit2gtk-4.0
-sudo apt-get install libjavascriptcoregtk4.0
-sudo apt-get install libsoup2.4
+./setup.sh --docker      # Linux and macOS
+./setup.ps1 -Docker      # Windows
 ```
-* Install [VS Code](https://code.visualstudio.com)
-* Add plugins to [VS Code](https://code.visualstudio.com)
-  - [CodeLLDB](https://marketplace.visualstudio.com/items?itemName=vadimcn.vscode-lldb)
-  - [rust-analyzer](https://marketplace.visualstudio.com/items?itemName=rust-lang.rust-analyzer)
-  - [Tauri](https://marketplace.visualstudio.com/items?itemName=tauri-apps.tauri-vscode)
 
-* Debug with <kbd>F5</kbd>
+At first only the same computer can connect to it. The [instructions of the server](server/README.md) tell how to allow other computers, create the admin account and install without Docker. Remember also the [backups](server/BACKUP.md).
 
-# Hosted store
-A backend is also under development and it is comming when ready, see: [PasswordKeeperServer](https://github.com/VPKSoftOrg/PasswordKeeperServer)
+### The app
 
-# Why this software
-I know there are a million password managers available already. The current solution I'm using is [VeraCrypt](https://www.veracrypt.fr/code/VeraCrypt/) virtual disk with an encrypted [LibreOffice](https://www.libreoffice.org) Calc file inside the disk. This is challenging to open for a quick review and I always forget to close the file or unmount the virtual disk - feel free to use the tip though 😄
-Well, that was background noise - the reasons:
-1. Keeping it simple, see: [The KISS Principle](https://en.wikipedia.org/wiki/KISS_principle)
-2. I want to learn [rust](https://www.rust-lang.org)
-3. To have the code base working fully cross platform
-4. Have a simple structure with strong encryption for the file the data is stored into.
+| System | File in the [releases](https://github.com/VPKSoft/PasswordKeeper/releases) | How to install |
+| --- | --- | --- |
+| Windows | `PasswordKeeper_X.Y.Z_x64-setup.exe` | Run the file. Windows may warn about an unknown app. If the installation fails, install [WebView2](https://developer.microsoft.com/en-us/microsoft-edge/webview2/#download-section) first |
+| Linux | `PasswordKeeper_X.Y.Z_amd64.AppImage` | Allow running it with `chmod +x`, and run it |
+| macOS (Apple silicon) | `PasswordKeeper_aarch64.app.tar.gz` | Extract `PasswordKeeper.app`, run `xattr -c PasswordKeeper.app` in the terminal, and open the app |
 
-# Thanks to
-[Tauri](https://tauri.app), [Node.js](https://nodejs.org), [React](https://react.dev), [Font Awesome *Free*](https://fontawesome.com/search?o=r&m=free), [Weblate](https://weblate.org), [i18next](https://www.i18next.com), [Html5-QRCode](https://www.npmjs.com/package/html5-qrcode), [totp-rs](https://crates.io/crates/totp-rs), [qrcode](https://www.npmjs.com/package/qrcode), [google-authenticator-exporter](https://github.com/krissrex/google-authenticator-exporter), [protobufjs](https://www.npmjs.com/package/protobufjs), [html-react-parser](https://www.npmjs.com/package/html-react-parser), [DOMPurify](https://www.npmjs.com/package/dompurify), [Marked](https://www.npmjs.com/package/marked), [Jodit](https://github.com/xdan/jodit) and [React Jodit WYSIWYG Editor](https://github.com/jodit/jodit-react)
+### Moving from version 0.9.2
 
-* *UX Powered by* **[Ant Design](https://ant.design)**
+Sign in and select **File > Import a file**. The file isn't changed. If you don't want to use a server, stay with 0.9.2 and don't accept the update, as the new version can't show a file without signing in. See [Move your passwords from a file](https://vpksoft.github.io/PasswordKeeper/docs/getting-started/moving-from-files).
 
-  ![image](https://github.com/VPKSoft/PasswordKeeper/assets/40712699/7f9c19fe-4b38-499a-9cfe-f3cba79347b8)
+## Security
 
+The app encrypts everything before sending it. The server and its admin can't see the entries or the names of the folders, but they do see the users, the groups and who can use which shared folder.
 
-* Localization powered by [Crowdin](https://crowdin.com) (for Open-source project)
+| What | How |
+| --- | --- |
+| Entries, folder names and settings | [AES-256-GCM-SIV](https://en.wikipedia.org/wiki/AES-GCM-SIV) |
+| The key from the master password | [Argon2id](https://en.wikipedia.org/wiki/Argon2), together with a random account key |
+| Sharing | HPKE with X-Wing (X25519 and ML-KEM-768), and Ed25519 signatures |
+| The connection | HTTPS with TLS 1.3. The app recognizes the server by its certificate or by a server code |
 
-  <img src="https://github.com/VPKSoft/PasswordKeeper/assets/40712699/0dc92fca-9763-4376-bd05-70c1c5c92780" width="200px" />
+**Nobody can reset a forgotten master password.** If you lose both it and the recovery key, the passwords are lost.
 
+**No security expert has reviewed the code yet.** It has been written with the help of AI, and the [security review](docs/security-review.md) was also done by AI. Its high and medium findings were fixed, but the review doesn't cover the latest changes.
+
+Read more:
+
+- [How your passwords are protected](https://vpksoft.github.io/PasswordKeeper/docs/security), for users
+- [The design of the server version](docs/server-migration-plan.md)
+- [The encryption library and its formats](src-tauri/crates/vault-crypto/README.md)
+
+### The `.pkd` file
+
+Exported files are encrypted with AES-256-GCM-SIV. The key comes from the password of the file with Argon2id.
+
+| Content | Length |
+| --- | --- |
+| Random salt | 32 bytes |
+| Random nonce | 12 bytes |
+| Length of the encrypted data, a little-endian unsigned integer | 8 bytes |
+| Encrypted data | The length above |
+
+The data is JSON of the type `FileData` in [PasswordEntry.ts](src/types/PasswordEntry.ts).
+
+## Development
+
+The app is made with [Tauri](https://tauri.app): Rust in `src-tauri`, and React and TypeScript in `src`. The server in `server` uses ASP.NET Core and PostgreSQL.
+
+1. Install [Rust](https://www.rust-lang.org), [Node.js](https://nodejs.org) 24 or later, and the [other things Tauri needs](https://tauri.app/start/prerequisites/).
+2. Run `./init.ps1` on Windows, or `./init.sh` on Linux and macOS.
+3. Start a server as told in [its instructions](server/README.md).
+4. Start the app:
+
+   ```sh
+   npm run tauri dev
+   ```
+
+| Command | What it does |
+| --- | --- |
+| `npm run lint` | Checks the TypeScript code. `npm run lint-fix` also fixes it |
+| `npm run build` | Builds the user interface, which the Rust tests need |
+| `cargo test --manifest-path src-tauri/Cargo.toml --workspace` | Tests the Rust code |
+| `npm run test-app` | [Tests the whole app](tests/app/README.md) with a real server, only on Windows |
+| `npm run release` | Builds the installers |
+
+With [VS Code](https://code.visualstudio.com), install the extensions [CodeLLDB](https://marketplace.visualstudio.com/items?itemName=vadimcn.vscode-lldb), [rust-analyzer](https://marketplace.visualstudio.com/items?itemName=rust-lang.rust-analyzer) and [Tauri](https://marketplace.visualstudio.com/items?itemName=tauri-apps.tauri-vscode), and debug with <kbd>F5</kbd>.
+
+The translations are made in [Crowdin](https://crowdin.com/project/passwordkeeper).
+
+### Versions
+
+The app and the server have the same version, which follows [Semantic Versioning](https://semver.org). [Versions](docs/versioning.md) tells which number to raise and how to make a release.
+
+## Thanks to
+
+[Tauri](https://tauri.app), [React](https://react.dev), [Ant Design](https://ant.design), [Font Awesome *Free*](https://fontawesome.com/search?o=r&m=free), [i18next](https://www.i18next.com), [Html5-QRCode](https://www.npmjs.com/package/html5-qrcode), [qrcode](https://www.npmjs.com/package/qrcode), [gauth-decode](https://www.npmjs.com/package/gauth-decode), [totp-rs](https://crates.io/crates/totp-rs), [html-react-parser](https://www.npmjs.com/package/html-react-parser), [DOMPurify](https://www.npmjs.com/package/dompurify), [Marked](https://www.npmjs.com/package/marked), [Jodit](https://github.com/xdan/jodit), [Jodit React](https://github.com/jodit/jodit-react), [RustCrypto](https://github.com/RustCrypto), [ASP.NET Core](https://dotnet.microsoft.com/apps/aspnet), [PostgreSQL](https://www.postgresql.org), [Flyway](https://github.com/flyway/flyway) and [Caddy](https://caddyserver.com)
 
 ## License
-[![FOSSA Status](https://app.fossa.com/api/projects/git%2Bgithub.com%2FVPKSoft%2FPasswordKeeper.svg?type=large)](https://app.fossa.com/projects/git%2Bgithub.com%2FVPKSoft%2FPasswordKeeper?ref=badge_large)
+
+[MIT](LICENSE)

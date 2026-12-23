@@ -99,4 +99,4 @@ Apart from those, only the file encryption, the one-time codes and the libraries
 
 ## Releases
 
-Bump the version in `package.json`, `src-tauri/Cargo.toml` and `src-tauri/tauri.conf.json` together. Pushing to a `release/**` branch runs the release publishing workflow. The main development branch is `develop`.
+The app and the server have the same semantic version. `docs/versioning.md` tells which number to raise. Change it only with `npm run set-version -- major|minor|patch|X.Y.Z`, which updates every file that has it; CI runs `npm run check-version`. Pushing to a `release/**` branch runs the release publishing workflow. The main development branch is `develop`.
