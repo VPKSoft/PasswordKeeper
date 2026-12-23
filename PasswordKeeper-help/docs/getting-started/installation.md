@@ -39,6 +39,8 @@ The app needs a 64-bit Intel or AMD processor and a system that is at least as n
 
 If the system says that `libfuse.so.2` is missing, install it. On Ubuntu 24.04 the command is `sudo apt install libfuse2t64`.
 
+If you start the app from a terminal on Linux Mint, it may say `Failed to load module "xapp-gtk3-module"`. You can ignore that.
+
 The app keeps the account key in the keyring of the system, such as GNOME Keyring or KWallet. Without one, the app asks for the account key each time you sign in.
 
 ## macOS
