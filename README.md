@@ -23,6 +23,7 @@ Everyone needs a password manager, so a good one should be available to everyone
 
 - The same passwords on all of your devices, and reading them also without a connection
 - Folders shared with other users and groups, with permission to read, change or manage
+- Logins, payment cards, API keys, SSH keys and addresses, and fields of your own in any of them
 - One-time codes for two-factor authentication (2FA), added from a QR code
 - Earlier versions of entries, and restoring deleted ones
 - Notes with Markdown or formatted text

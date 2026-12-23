@@ -30,7 +30,7 @@ From left to right: add an entry, edit, delete, add a folder, sharing, get the l
 
 ## Search
 
-Write one or more words in the search box. The app looks for them in all the fields of the entries, also in parts of words. Upper and lower case are the same.
+Write one or more words in the search box. The app looks for them in all the fields of the entries, also in [those you have added](entries.md#your-own-fields) and in parts of words. Upper and lower case are the same.
 
 ![Searching](../img/search.png)
 

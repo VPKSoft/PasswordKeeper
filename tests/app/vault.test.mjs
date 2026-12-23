@@ -94,6 +94,14 @@ const importedFile = {
         { id: 5, parentId: 1, name: "Twin", password: "example-pass-3" },
         { id: 6, parentId: 1, name: "Twin", password: "example-pass-3" },
         { id: 7, parentId: generalId, name: "In no folder", password: "example-pass-4" },
+        {
+            id: 8,
+            parentId: 1,
+            name: "Card",
+            type: "card",
+            typeFields: { cardNumber: "4111 1111 1111 1111", pin: "0000" },
+            customFields: [{ id: 1, name: "Limit", value: "100\n200", isSecret: true, isMultiline: true }],
+        },
     ],
     metaData: [],
 };
@@ -188,7 +196,7 @@ step("a file isn't imported with a wrong password", async () => {
 
 step("importing a file, and again without making copies", async () => {
     const fileName = await saveFile("import.pkd", importedFile);
-    for (const result of ["Entries saved: 5", "Entries that already were there: 5"]) {
+    for (const result of ["Entries saved: 6", "Entries that already were there: 6"]) {
         await app.chooseFile("Import a file", fileName, filePassword);
         await app.waitForText("Everything in the file is now on the server");
         assert.ok((await app.text(".ant-modal")).includes(result), result);

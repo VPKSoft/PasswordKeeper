@@ -69,6 +69,9 @@ import { useSettings } from "./utilities/app/Settings";
 import type { ImportResult } from "./utilities/app/Vault";
 const appWindow = getCurrentWebviewWindow();
 
+/** The key in the local storage for showing the fields without a value. */
+const emptyFieldsKey = "emptyFields";
+
 /**
  * The props for the {@link App} component.
  */
@@ -122,6 +125,15 @@ const App = ({ className }: AppProps) => {
     const [vaultFileMode, setVaultFileMode] = React.useState<FileQueryMode>();
     const [importedFile, setImportedFile] = React.useState<string>();
     const [importResult, setImportResult] = React.useState<ImportResult>();
+
+    // Whether to show the fields without a value. This is only about the view, so it is not saved with the vault.
+    const [showEmptyFields, setShowEmptyFields] = React.useState(
+        () => localStorage.getItem(emptyFieldsKey) !== "hidden"
+    );
+    const onShowEmptyFieldsChanged = React.useCallback((value: boolean) => {
+        setShowEmptyFields(value);
+        localStorage.setItem(emptyFieldsKey, value ? "shown" : "hidden");
+    }, []);
 
     const { setTheme, updateBackround } = useAntdTheme();
     const [settings, settingsLoaded, updateSettings, reloadSettings] = useSettings();
@@ -587,7 +599,7 @@ const App = ({ className }: AppProps) => {
                 return;
             }
         }
-        setEditEntry({ name: "", password: "", userName: "", notes: "", tags: "", id: 0, parentId });
+        setEditEntry({ name: "", notes: "", tags: "", id: 0, parentId });
         setEntryEditVisible(true);
     }, [dataSource, entry, lv, notifyServerError, vault.saveDirectory]);
 
@@ -869,6 +881,8 @@ const App = ({ className }: AppProps) => {
                             defaultUseMonospacedFont={fileOptions?.useMonospacedFont}
                             locale={settings?.locale ?? "en"}
                             darkMode={previewDarkMode ?? settings.dark_mode ?? false}
+                            showEmptyFields={showEmptyFields}
+                            onShowEmptyFieldsChanged={onShowEmptyFieldsChanged}
                         />
                     </div>
                 ) : (
@@ -929,6 +943,8 @@ const App = ({ className }: AppProps) => {
                     options={fileOptions}
                     locale={settings.locale ?? "en"}
                     darkMode={previewDarkMode ?? settings.dark_mode ?? false}
+                    showEmptyFields={showEmptyFields}
+                    onShowEmptyFieldsChanged={onShowEmptyFieldsChanged}
                     load={vault.loadOldEntries}
                     toDisplayed={vault.toDisplayed}
                     onRestore={onRestoreEntry}
@@ -1030,6 +1046,11 @@ const StyledApp = styled(App)`
         width: 60%;
         margin-left: 6px;
         min-height: 0px;
+        overflow-y: auto;
+        // Leave room for the fields
+        .EntryNotesEditor-TextArea {
+            min-height: 120px;
+        }
     }
     .App-itemsView-list {
         width: 40%;

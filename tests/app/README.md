@@ -16,6 +16,7 @@ On GitHub, start the workflow **App tests** by hand from the Actions tab. When a
 | --- | --- |
 | `vault.test.mjs` | Signing in, importing, exporting, editing, locking and signing out |
 | `codes.test.mjs` | One-time codes |
+| `fields.test.mjs` | The types of the entries, the fields added by the user, and hiding the empty ones |
 | `notes.test.mjs` | Notes that try to do harm |
 | `sharing.test.mjs` | Sharing and groups, with two copies of the app |
 | `help-screenshots.mjs` | Not a test: takes the pictures of the help pages |

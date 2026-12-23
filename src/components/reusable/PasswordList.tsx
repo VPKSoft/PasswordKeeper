@@ -1,6 +1,10 @@
 import {
+    ApiOutlined,
     ClockCircleOutlined,
+    CodeOutlined,
+    CreditCardOutlined,
     FolderOpenOutlined,
+    HomeOutlined,
     TagsOutlined,
     TeamOutlined,
     WarningOutlined,
@@ -10,6 +14,7 @@ import Tree from "antd/es/tree/Tree";
 import classNames from "classnames";
 import * as React from "react";
 import { styled } from "styled-components";
+import { getEntryType, getSearchText } from "../../misc/EntryTypes";
 import type { DataEntry } from "../../types/PasswordEntry";
 import type { CommonProps } from "../Types";
 import { darkModeMenuBackground, lightModeMenuBackground } from "../app/AntdConstants";
@@ -189,7 +194,7 @@ const PasswordList = ({
  * @returns A {@link TreeNode} created from the specified {@link DataEntry}.
  */
 const createNode = (value: DataEntry, values: DataEntry[]) => {
-    let icon = <TagsOutlined />;
+    let icon = typeIcons.get(getEntryType(value)) ?? <TagsOutlined />;
     if (isGroup(value)) {
         icon = <FolderOpenOutlined />;
     }
@@ -222,34 +227,25 @@ const isGroup = (entry: DataEntry) => {
     return entry.parentId === -1;
 };
 
+const splitSearch = (search: string) => search.split(" ").map(f => f.trim().toLowerCase());
+
 const filterAnd = (value: DataEntry, search: string) => {
-    const findStrings = search.split(" ").map(f => f.trim().toLowerCase());
-    if (findStrings.length === 0) {
-        return false;
-    }
-
-    let result = true;
-    const searchLower =
-        `${value.address} ${value.domain} ${value.name} ${value.notes} ${value.otpAuthKey} ${value.password} ${value.tags} ${value.userName}`.toLowerCase();
-    for (const searchPart of findStrings) {
-        if (searchLower.includes(searchPart)) {
-            continue;
-        }
-
-        result = false;
-        break;
-    }
-
-    return result;
+    const text = getSearchText(value);
+    return splitSearch(search).every(f => text.includes(f));
 };
 
 const filterOr = (value: DataEntry, search: string) => {
-    const findStrings = search.split(" ").map(f => f.trim().toLowerCase());
-
-    const searchLower =
-        `${value.address} ${value.domain} ${value.name} ${value.notes} ${value.otpAuthKey} ${value.password} ${value.tags} ${value.userName}`.toLowerCase();
-    return findStrings.some(f => searchLower.includes(f));
+    const text = getSearchText(value);
+    return splitSearch(search).some(f => text.includes(f));
 };
+
+/** The icons of the entries by their types. */
+const typeIcons = new Map([
+    ["card", <CreditCardOutlined key="card" />],
+    ["apiKey", <ApiOutlined key="apiKey" />],
+    ["sshKey", <CodeOutlined key="sshKey" />],
+    ["address", <HomeOutlined key="address" />],
+]);
 
 const StyledPasswordList = styled(PasswordList)`
     background-color: ${props => (props.darkMode ? darkModeMenuBackground : lightModeMenuBackground)};

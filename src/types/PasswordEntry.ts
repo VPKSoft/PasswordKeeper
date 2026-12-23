@@ -69,6 +69,22 @@ type VaultItem = {
 };
 
 /**
+ * A field that the user has added to an entry.
+ */
+type CustomField = {
+    /** An identifier that is unique in the entry. */
+    id: number;
+    /** The name given by the user. */
+    name: string;
+    /** The value of the field. */
+    value: string;
+    /** A value indicating whether the value is hidden until the user wants to see it. */
+    isSecret?: boolean;
+    /** A value indicating whether the value can have many lines. */
+    isMultiline?: boolean;
+};
+
+/**
  * The entry / category data format for the program.
  */
 type DataEntry = {
@@ -96,6 +112,12 @@ type DataEntry = {
     useMarkdown?: boolean;
     /** A value indicating whether to use monospaced font for the {@link DataEntry.notes} rendering. */
     useMonospacedFont?: boolean;
+    /** What the entry is for, e.g. `card`. A login has no type. A newer version of the app may have saved an unknown one. */
+    type?: string;
+    /** The values of the fields that only some types have, by the keys in `EntryTypes.ts`. */
+    typeFields?: Record<string, string>;
+    /** The fields added by the user. */
+    customFields?: CustomField[];
     /** What the vault on the server knows of the item. This is never saved with the item. */
     vault?: VaultItem;
 };
@@ -134,4 +156,4 @@ const isDataEntry = (value: DataEntry | GeneralEntry<unknown>): value is DataEnt
 };
 
 export { isDataEntry };
-export type { DataEntry, GeneralEntry, FileData, FileOptions };
+export type { CustomField, DataEntry, GeneralEntry, FileData, FileOptions };

@@ -49,6 +49,12 @@ type PasswordTextBoxProps = {
     showCopyButton?: boolean;
     /** An initial value to indicate whether the password should be visible as plain text. */
     initialShowPassword?: boolean;
+    /** A value indicating whether the value can have many lines. {@link inputRef} and {@link onKeyDown} don't work then. */
+    multiline?: boolean;
+    /** A value indicating whether the value can be hidden. The default value is `true`. */
+    secret?: boolean;
+    /** The name of the text box for assistive technologies. */
+    ariaLabel?: string;
     /** Occurs when the {@link TextBox} value has been changed. */
     onValueChanged?: (e: string) => void;
     /** Occurs when a key was pressed on the {@link TextBox}. */
@@ -70,6 +76,9 @@ const PasswordTextBox = ({
     hidePasswordTimeout,
     showCopyButton,
     initialShowPassword,
+    multiline = false,
+    secret = true,
+    ariaLabel,
     inputRef,
     onValueChanged,
     onKeyDown,
@@ -129,18 +138,34 @@ const PasswordTextBox = ({
     }, [displayPassword, lu]);
 
     const onChange = React.useCallback(
-        (e: React.ChangeEvent<HTMLInputElement>) => {
+        (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
             onValueChanged?.(e.target.value);
         },
         [onValueChanged]
     );
 
+    const isHidden = secret && !displayPassword;
+
     return (
         <div className={classNames(PasswordTextBox.name, className)}>
             {contextHolder}
-            {displayPassword ? (
+            {multiline ? (
+                <Input.TextArea //
+                    // A text area can't hide its text, so a hidden one gets something else to show
+                    readOnly={readonly || isHidden}
+                    className="PasswordTextBox-textBox PasswordTextBox-multiline"
+                    value={isHidden && value ? hiddenText : value}
+                    onChange={onChange}
+                    autoSize={{ minRows: 2, maxRows: 6 }}
+                    autoComplete="off"
+                    spellCheck={false}
+                    aria-label={ariaLabel}
+                />
+            ) : !isHidden ? (
                 <Input //
                     readOnly={readonly}
+                    autoComplete="off"
+                    aria-label={ariaLabel}
                     className="PasswordTextBox-textBox"
                     value={value}
                     onChange={onChange}
@@ -150,6 +175,8 @@ const PasswordTextBox = ({
             ) : (
                 <Input.Password //
                     readOnly={readonly}
+                    autoComplete="off"
+                    aria-label={ariaLabel}
                     className="PasswordTextBox-textBox"
                     value={value}
                     onChange={onChange}
@@ -157,13 +184,17 @@ const PasswordTextBox = ({
                     ref={inputRef}
                 />
             )}
-            <Tooltip title={toggleShowPasswordHint}>
-                <Button //
-                    icon={displayPassword ? <FontAwesomeIcon icon={faEye} /> : <FontAwesomeIcon icon={faEyeSlash} />}
-                    className="PasswordTextBox-button"
-                    onClick={toggleDisplayPassword}
-                />
-            </Tooltip>
+            {secret && (
+                <Tooltip title={toggleShowPasswordHint}>
+                    <Button //
+                        icon={
+                            displayPassword ? <FontAwesomeIcon icon={faEye} /> : <FontAwesomeIcon icon={faEyeSlash} />
+                        }
+                        className="PasswordTextBox-button"
+                        onClick={toggleDisplayPassword}
+                    />
+                </Tooltip>
+            )}
             {showGeneratePassword === true &&
                 readonly === false && ( //
                     <Tooltip title={lu("generatePassword")}>
@@ -186,6 +217,9 @@ const PasswordTextBox = ({
         </div>
     );
 };
+
+/** What a hidden text with many lines looks like. It doesn't tell the length of the real one. */
+const hiddenText = "••••••••";
 
 /**
  * Generates a random password using lowercase a-z, uppercase A-Z, number 0-9 and @, # and $ characters.
@@ -217,6 +251,9 @@ const StyledPasswordTextBox = styled(PasswordTextBox)`
     flex-direction: row;
     .PasswordTextBox-textBox {
         width: 100%;
+    }
+    .PasswordTextBox-multiline {
+        font-family: monospace;
     }
     .PasswordTextBox-button {
         margin-left: 6px;

@@ -189,11 +189,27 @@ step("access changed by someone else meanwhile isn't overwritten", async () => {
 });
 
 step("removing a user lists the passwords they know, and takes the folder away", async () => {
+    // Other secrets than passwords must be listed too, but not what isn't secret
+    const { id: directoryId } = await getFolder(maria);
+    const contents = [
+        { name: "office card", type: "card", typeFields: { pin: "0000" } },
+        { name: "door", customFields: [{ id: 1, name: "Code", value: "1234", isSecret: true }] },
+        { name: "office address", type: "address", typeFields: { city: "Helsinki" } },
+    ];
+    const saved = contents.map(content => ({ directoryId, revision: 0, content: JSON.stringify(content) }));
+    await maria.call("server_change_entries", { changes: { saved, deleted: [] } });
+    await maria.reload();
+    await maria.expand(folder);
+    await openSharing(maria);
     await openSharing(other);
     await maria.click("Remove");
     await save(maria);
     await maria.waitForText("may still know these passwords");
-    assert.ok((await maria.text(".ant-modal")).includes("router 2"));
+    const known = await maria.text(".ant-modal");
+    for (const name of ["router 2", "office card", "door"]) {
+        assert.ok(known.includes(name), name);
+    }
+    assert.ok(!known.includes("office address"));
     await maria.click("Close");
     await maria.waitForNoPopup();
     // Coming back to the window gets the changes. The open popup must close too

@@ -13,8 +13,9 @@ Select **Items > Add folder** and give a name. With **Shared folder** you can [s
 ## Add an entry
 
 1. Select the folder, and then **Items > Add item**.
-2. Fill in what you need. Only the name is worth giving always, as the list shows it.
-3. Click **Ok**.
+2. Choose the type.
+3. Fill in what you need. Only the name is worth giving always, as the list shows it.
+4. Click **Ok**.
 
 ![A new entry](../img/add.png)
 
@@ -22,6 +23,36 @@ Select **Items > Add folder** and give a name. With **Shared folder** you can [s
 - Use tags to find entries that belong together. They don't affect the folder.
 - To add a one-time code, see [One-time codes](one-time-codes.md).
 - Select **Use Markdown** to format the notes with [Markdown](https://www.markdownguide.org/basic-syntax/).
+
+## Types
+
+The type decides which fields the entry has. Every type also has a name, tags and notes.
+
+| Type | For |
+| --- | --- |
+| **Login** | A user name, a password and [one-time codes](one-time-codes.md) |
+| **Payment card** | Credit and debit cards |
+| **API key** | A key, and a secret if the service gives one |
+| **SSH key** | A private key with its passphrase, and the public key |
+| **Address** | A postal address, a phone number and an email address |
+
+You can change the type later. What you have filled in stays in the entry, also when the new type doesn't have the same fields.
+
+## Your own fields
+
+You can add fields to any entry. Click **Add field** when you edit it, and give the field a name and a value. The buttons next to the value do this, from left to right:
+
+- **Secret** hides the value like a password.
+- **Multi-line** makes room for a longer text.
+- **Remove field** removes the field and its value.
+
+![An entry with two added fields](../img/custom_fields.png)
+
+## Hide the empty fields
+
+Clear **Show empty fields** above the selected entry to see only what has been filled in. The app remembers the choice on this device. When you edit an entry, all of its fields are there.
+
+![A card without the empty fields](../img/card_short.png)
 
 ## Use a password
 
