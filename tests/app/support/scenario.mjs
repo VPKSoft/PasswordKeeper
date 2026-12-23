@@ -39,6 +39,7 @@ import { startServer } from "./server.mjs";
 export const scenario = (url, prepare, appCount = 1) => {
     const name = basename(url, ".test.mjs");
     const apps = [];
+    const atEnd = [];
     let server;
     let failed = false;
 
@@ -50,6 +51,9 @@ export const scenario = (url, prepare, appCount = 1) => {
     };
 
     after(async () => {
+        for (const action of atEnd) {
+            await action();
+        }
         for (const app of apps) {
             await app.dispose();
         }
@@ -78,7 +82,13 @@ export const scenario = (url, prepare, appCount = 1) => {
         for (let i = 0; i < appCount; i++) {
             apps.push(await startApp());
         }
-        await prepare({ server, apps, app: apps[0] });
+        await prepare({
+            server,
+            apps,
+            app: apps[0],
+            /** Adds something to do in the end, before the apps are stopped. */
+            onEnd: action => atEnd.push(action),
+        });
     });
 
     return step;

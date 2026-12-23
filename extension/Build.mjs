@@ -27,20 +27,28 @@ SOFTWARE.
 //   npm run build               for loading from the folder during development
 //   npm run build -- --store    for sending to the stores
 //
-// The environment variable EXTENSION_HOST_NAME tells which copy of the app to use. It is
-// io.github.vpksoft.<identifier of the app in lower case>.
+// Other options:
+//   --host <name>      which copy of the app to use: io.github.vpksoft.<identifier of the app in lower case>
+//   --out <folder>     another folder than dist. Everything in it is deleted
 
 import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { parseArgs } from "node:util";
 import { build } from "vite";
 
 const folder = fileURLToPath(new URL(".", import.meta.url));
-const isForStore = process.argv.includes("--store");
-const hostName = process.env.EXTENSION_HOST_NAME ?? "io.github.vpksoft.passwordkeeper";
+const { values: options } = parseArgs({
+    options: {
+        store: { type: "boolean", default: false },
+        host: { type: "string", default: "io.github.vpksoft.passwordkeeper" },
+        out: { type: "string", default: join(folder, "dist") },
+    },
+});
+const outFolder = resolve(options.out);
 const { version } = JSON.parse(readFileSync(join(folder, "package.json"), "utf8"));
 
-/** Gives the extension the ID mkoahdbfjbfgndmomalnkenlgabdieh. The stores give their own, and don't accept a key. */
+/** Gives the extension the ID mkoahdbfjbfgndmomalnkenlgabdiehp. The stores give their own, and don't accept a key. */
 const developmentKey =
     "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAzRRp1UOm2uH5hl5xONsXaSF5N/BAUns/zc/oJKfmNUKat/Dfud5K4/qabeeMmBS2Ht0W5" +
     "5jO9ws7lh9s+ensHF37IRb3Fl1ksrna+HIA8dxKbw3PdjkBRFf+BX9rhTQTodeRyRmu5N7/Oa4f9WwjTOtLYkjlEQcQtbs3Lugp7Ja6t55HokpDm9" +
@@ -67,7 +75,7 @@ const manifests = {
         ...manifest,
         // The first one with Ed25519 keys
         minimum_chrome_version: "137",
-        ...(!isForStore && { key: developmentKey }),
+        ...(!options.store && { key: developmentKey }),
     },
     firefox: {
         ...manifest,
@@ -82,16 +90,17 @@ const manifests = {
     },
 };
 
-const common = join(folder, "dist", "common");
-rmSync(join(folder, "dist"), { recursive: true, force: true });
+const common = join(outFolder, "common");
+rmSync(outFolder, { recursive: true, force: true });
 await build({
     root: folder,
     configFile: false,
     logLevel: "warn",
-    define: { __HOST_NAME__: JSON.stringify(hostName), "process.env.NODE_ENV": '"production"' },
+    define: { __HOST_NAME__: JSON.stringify(options.host), "process.env.NODE_ENV": '"production"' },
     esbuild: { jsx: "transform" },
     build: {
         outDir: common,
+        emptyOutDir: true,
         target: "es2022",
         modulePreload: false,
         // Readable, as the stores review the code
@@ -100,7 +109,7 @@ await build({
     },
 });
 for (const [name, content] of Object.entries(manifests)) {
-    const target = join(folder, "dist", name);
+    const target = join(outFolder, name);
     mkdirSync(target);
     cpSync(common, target, { recursive: true });
     writeFileSync(join(target, "manifest.json"), `${JSON.stringify(content, undefined, 4)}\n`);

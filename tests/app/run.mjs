@@ -28,9 +28,9 @@ SOFTWARE.
 //   npm run test-app -- --no-build sharing    without building first
 
 import { spawnSync } from "node:child_process";
-import { copyFileSync, readdirSync } from "node:fs";
+import { copyFileSync, existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
-import { appConfig, builtApp, root, serverProject, testApp } from "./support/paths.mjs";
+import { appConfig, browserHostName, builtApp, root, serverProject, testApp, testExtension } from "./support/paths.mjs";
 
 const run = (command, args) => {
     const { status, error } = spawnSync(command, args, { cwd: root, stdio: "inherit" });
@@ -62,6 +62,12 @@ if (!args.includes("--no-build")) {
     const tauri = join(root, "node_modules", "@tauri-apps", "cli", "tauri.js");
     run(process.execPath, [tauri, "build", "--debug", "--no-bundle", "--config", appConfig]);
     copyFileSync(builtApp, testApp);
+    const extension = join(root, "extension");
+    if (!existsSync(join(extension, "node_modules"))) {
+        console.error('Run "npm ci --prefix extension" first.');
+        process.exit(1);
+    }
+    run(process.execPath, [join(extension, "Build.mjs"), "--host", browserHostName, "--out", testExtension]);
 }
 
 // One file at a time, as there is only one test database

@@ -41,7 +41,7 @@ const HOST_FILE: &str = if cfg!(windows) {
 
 /// The extension that is loaded from the source code. Anyone can make an extension with this ID, so a released app must
 /// not accept it.
-const DEVELOPMENT_ID: &str = "mkoahdbfjbfgndmomalnkenlgabdieh";
+const DEVELOPMENT_ID: &str = "mkoahdbfjbfgndmomalnkenlgabdiehp";
 
 /// The IDs that the Chrome Web Store and Edge Add-ons have given. Add them here when the extension has been sent there.
 const STORE_IDS: &[&str] = &[];
@@ -363,6 +363,11 @@ mod tests {
             "io.github.vpksoft.passwordkeeper"
         );
         assert_eq!(host_name("a-b.C"), "io.github.vpksoft.abc");
+    }
+
+    #[test]
+    fn the_extension_ids_are_complete() {
+        assert!(extension_ids().all(|id| id.len() == 32 && id.bytes().all(|b| b.is_ascii_lowercase())));
     }
 
     fn use_browser(installer: &Installer, sign: &str) {

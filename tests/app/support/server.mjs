@@ -87,6 +87,11 @@ export const startServer = async () => {
         host: address.replace("https://", ""),
         setupCode: child.output.match(setupCodePattern)[1],
         serverCode: child.output.match(serverCodePattern)[1],
+        /** The self-signed certificate and its key, which the web pages of the tests can use too. */
+        certificate: {
+            cert: readFileSync(join(keyFolder, "server.crt")),
+            key: readFileSync(join(keyFolder, "server.key")),
+        },
         /** Stops the server, but keeps what the app has saved about it. */
         stop: () => stop(child),
         /** Stops the server and deletes the account keys the app has saved for it. */

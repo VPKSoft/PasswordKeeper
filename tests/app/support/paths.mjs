@@ -41,6 +41,10 @@ mkdirSync(outputFolder, { recursive: true });
 export const builtApp = join(root, "src-tauri", "target", "debug", "password_keeper.exe");
 export const testApp = join(outputFolder, "PasswordKeeperAppTests.exe");
 
+/** The browser extension that connects only to the test copy of the app, and the name it uses for that. */
+export const testExtension = join(outputFolder, "extension");
+export const browserHostName = "io.github.vpksoft.passwordkeeperapptests";
+
 export const serverProject = join(root, "server", "src", "PasswordKeeper.Server");
 export const serverProgram = join(serverProject, "bin", "Debug", "net10.0", "PasswordKeeper.Server.dll");
 export const serverTests = join(root, "server", "tests", "PasswordKeeper.Server.Tests");
