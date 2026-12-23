@@ -59,11 +59,36 @@ fn is_app_url(url: &tauri::Url, is_dev: bool) -> bool {
     }
 }
 
+/// The arguments for WebView2. Only the Rust side connects to the server, so the page needs no network at all. The content
+/// security policy doesn't cover opening pages, downloads and WebRTC, and WebView2 sends the request of a page before
+/// `stay_in_app` stops it.
+const BROWSER_ARGUMENTS: &str = concat!(
+    // The defaults of wry, which these arguments replace
+    "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection",
+    " --autoplay-policy=no-user-gesture-required",
+    // No address is found, not even an IP address. The pages and commands of the app don't use the network
+    " --host-resolver-rules=\"MAP * ~NOTFOUND\"",
+    // WebRTC could still send UDP packets to an IP address
+    " --webrtc-ip-handling-policy=disable_non_proxied_udp",
+);
+
+/// Keeps the page from using the network. Works only on Windows, as the other systems don't have these arguments.
+fn block_network(config: &mut tauri::Config) {
+    for window in &mut config.app.windows {
+        window.additional_browser_args = Some(BROWSER_ARGUMENTS.to_owned());
+    }
+}
+
 /// Run the Tauri application.
 #[tokio::main]
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub async fn run() {
     let runtime = tokio::runtime::Handle::current();
+    let mut context = tauri::generate_context!();
+    // During development the pages come from the Vite server
+    if !tauri::is_dev() {
+        block_network(context.config_mut());
+    }
     tauri::Builder::default()
         .setup(|app| {
             app.manage(server::create_client(app.handle()));
@@ -132,7 +157,7 @@ pub async fn run() {
             server::server_settings,
             server::server_save_settings,
         ])
-        .build(tauri::generate_context!())
+        .build(context)
         .expect("error while running tauri application")
         .run(move |app_handle, event| {
             if let tauri::RunEvent::Exit = event {

@@ -80,6 +80,7 @@ Apart from those, only the file encryption, the one-time codes and the libraries
 - Copied values are cleared from the clipboard after 15 seconds, if the clipboard still holds them. Copies made from code (not a user copy event) must call `clipboardNotifyOther()` to trigger this.
 - No password is stored, not even that of an imported or exported file. Versions up to 0.9.2 kept the file password in the local storage (`@secure.` keys), and `App.tsx` erases it at start, so keep that. UI that closes the window should just call `appWindow.close()`.
 - Notes may be written by someone else. Show them only through `NoteView`, and give them to an editor only after `cleanNoteHtml`. The content security policy is in `tauri.conf.json` and doesn't apply in `npm run tauri dev`, so try anything that loads something in a built app. `stay_in_app` in `lib.rs` keeps the window from leaving the app.
+- In a built app on Windows the page has no network (`block_network` in `lib.rs`), as the policy doesn't cover opening pages, downloads and WebRTC. Anything that needs the network must be done in Rust.
 
 **Settings** are stored in `config.json` in the app config directory, but `loadSettings` prefers the copy cached in `localStorage`. Hand edits to `config.json` are therefore ignored until that cache is cleared.
 
