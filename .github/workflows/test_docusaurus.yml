@@ -1,29 +1,35 @@
 name: Docusaurus Test
 
+# Merging to develop publishes the help site (docs_deploy.yml), so the build is tested before it
 on:
-  push:
+  pull_request:
     branches:
       - develop
     paths:
       - PasswordKeeper-help/**
+      - .github/workflows/test_docusaurus.yml
   workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: PasswordKeeper-help
 
 jobs:
   docusaurus_test:
     name: Test docusaurus build
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: npm
+          cache-dependency-path: PasswordKeeper-help/package-lock.json
 
       - name: Install dependencies
-        run: |
-          cd PasswordKeeper-help
-          npm install
+        run: npm ci
       - name: Build website
-        run: |
-          cd PasswordKeeper-help
-          npm run build
+        run: npm run build
