@@ -1,6 +1,6 @@
 {
     "help.openEasyText": {
-        "message": "Yksinkertainen käyttöliittymäkokemus ja vain tarpeelliset ominaisuudet tekevät ohjelmasta helppokäyttöisen. {mitLink}-lisenssi pitää ohjelmakoodin avoimena muokkaukselle, auditoinnille ja parannuksille."
+        "message": "Yksinkertainen käyttöliittymä ja vain tarpeelliset ominaisuudet tekevät ohjelmasta helppokäyttöisen. {mitLink}-lisenssi pitää lähdekoodin avoimena tarkastamiselle, muokkaamiselle ja parannuksille."
     },
     "help.mitLicense.linkLocation": {
         "message": "https://fi.wikipedia.org/wiki/MIT-lisenssi"
@@ -9,7 +9,7 @@
         "message": "MIT"
     },
     "help.strongEncryptionText": {
-        "message": "Salasanat salataan laitteellasi {aesGcmSivLink}-salauksella ennen kuin ne lähetetään palvelimelle, ja avain johdetaan pääsalasanastasi {argon2Link}-toiminnolla. Palvelin ja sen ylläpitäjä eivät voi avata niitä."
+        "message": "Salasanat salataan laitteellasi {aesGcmSivLink}-salauksella ennen kuin ne lähetetään palvelimelle, ja avain johdetaan pääsalasanastasi {argon2Link}-toiminnolla. Palvelin ja sen pääkäyttäjä eivät voi avata niitä."
     },
     "help.aesGcmSiv.linkLocation": {
         "message": "https://en.wikipedia.org/wiki/AES-GCM-SIV"
@@ -30,274 +30,266 @@
         "message": "Tauri-sovellusalusta"
     },
     "theme.ErrorPageContent.title": {
-        "message": "This page crashed.",
+        "message": "Sivu kaatui.",
         "description": "The title of the fallback page when the page crashed"
     },
     "theme.NotFound.title": {
-        "message": "Page Not Found",
+        "message": "Sivua ei löytynyt",
         "description": "The title of the 404 page"
     },
     "theme.NotFound.p1": {
-        "message": "We could not find what you were looking for.",
+        "message": "Etsimääsi sivua ei löytynyt.",
         "description": "The first paragraph of the 404 page"
     },
     "theme.NotFound.p2": {
-        "message": "Please contact the owner of the site that linked you to the original URL and let them know their link is broken.",
+        "message": "Ota yhteyttä sen sivuston omistajaan, jonka linkistä tulit tänne, ja kerro, että linkki ei toimi.",
         "description": "The 2nd paragraph of the 404 page"
     },
     "theme.admonition.note": {
-        "message": "note",
+        "message": "huomaa",
         "description": "The default label used for the Note admonition (:::note)"
     },
     "theme.admonition.tip": {
-        "message": "tip",
+        "message": "vinkki",
         "description": "The default label used for the Tip admonition (:::tip)"
     },
     "theme.admonition.danger": {
-        "message": "danger",
+        "message": "vaara",
         "description": "The default label used for the Danger admonition (:::danger)"
     },
     "theme.admonition.info": {
-        "message": "info",
+        "message": "tietoa",
         "description": "The default label used for the Info admonition (:::info)"
     },
     "theme.admonition.caution": {
-        "message": "caution",
+        "message": "huomio",
         "description": "The default label used for the Caution admonition (:::caution)"
     },
     "theme.BackToTopButton.buttonAriaLabel": {
-        "message": "Scroll back to top",
+        "message": "Vieritä takaisin ylös",
         "description": "The ARIA label for the back to top button"
     },
     "theme.blog.archive.title": {
-        "message": "Archive",
+        "message": "Arkisto",
         "description": "The page & hero title of the blog archive page"
     },
     "theme.blog.archive.description": {
-        "message": "Archive",
+        "message": "Arkisto",
         "description": "The page & hero description of the blog archive page"
     },
     "theme.blog.paginator.navAriaLabel": {
-        "message": "Blog list page navigation",
+        "message": "Blogin sivut",
         "description": "The ARIA label for the blog pagination"
     },
     "theme.blog.paginator.newerEntries": {
-        "message": "Newer Entries",
+        "message": "Uudemmat kirjoitukset",
         "description": "The label used to navigate to the newer blog posts page (previous page)"
     },
     "theme.blog.paginator.olderEntries": {
-        "message": "Older Entries",
+        "message": "Vanhemmat kirjoitukset",
         "description": "The label used to navigate to the older blog posts page (next page)"
     },
     "theme.blog.post.paginator.navAriaLabel": {
-        "message": "Blog post page navigation",
+        "message": "Blogikirjoitukset",
         "description": "The ARIA label for the blog posts pagination"
     },
     "theme.blog.post.paginator.newerPost": {
-        "message": "Newer Post",
+        "message": "Uudempi kirjoitus",
         "description": "The blog post button label to navigate to the newer/previous post"
     },
     "theme.blog.post.paginator.olderPost": {
-        "message": "Older Post",
+        "message": "Vanhempi kirjoitus",
         "description": "The blog post button label to navigate to the older/next post"
     },
     "theme.blog.post.plurals": {
-        "message": "One post|{count} posts",
+        "message": "Yksi kirjoitus|{count} kirjoitusta",
         "description": "Pluralized label for \"{count} posts\". Use as much plural forms (separated by \"|\") as your language support (see https://www.unicode.org/cldr/cldr-aux/charts/34/supplemental/language_plural_rules.html)"
     },
     "theme.blog.tagTitle": {
-        "message": "{nPosts} tagged with \"{tagName}\"",
+        "message": "{nPosts} tunnisteella ”{tagName}”",
         "description": "The title of the page for a blog tag"
     },
     "theme.tags.tagsPageLink": {
-        "message": "View All Tags",
+        "message": "Näytä kaikki tunnisteet",
         "description": "The label of the link targeting the tag list page"
     },
     "theme.colorToggle.ariaLabel": {
-        "message": "Switch between dark and light mode (currently {mode})",
-        "description": "The ARIA label for the navbar color mode toggle"
+        "message": "Vaihda tumman ja vaalean tilan välillä (nyt {mode})",
+        "description": "The ARIA label for the color mode toggle"
     },
     "theme.colorToggle.ariaLabel.mode.dark": {
-        "message": "dark mode",
+        "message": "tumma tila",
         "description": "The name for the dark color mode"
     },
     "theme.colorToggle.ariaLabel.mode.light": {
-        "message": "light mode",
+        "message": "vaalea tila",
         "description": "The name for the light color mode"
     },
     "theme.docs.breadcrumbs.navAriaLabel": {
-        "message": "Breadcrumbs",
+        "message": "Murupolku",
         "description": "The ARIA label for the breadcrumbs"
     },
-    "theme.docs.DocCard.categoryDescription": {
-        "message": "{count} items",
-        "description": "The default description for a category card in the generated index about how many items this category includes"
-    },
     "theme.docs.paginator.navAriaLabel": {
-        "message": "Docs pages",
+        "message": "Ohjeen sivut",
         "description": "The ARIA label for the docs pagination"
     },
     "theme.docs.paginator.previous": {
-        "message": "Previous",
+        "message": "Edellinen",
         "description": "The label used to navigate to the previous doc"
     },
     "theme.docs.paginator.next": {
-        "message": "Next",
+        "message": "Seuraava",
         "description": "The label used to navigate to the next doc"
     },
     "theme.docs.tagDocListPageTitle.nDocsTagged": {
-        "message": "One doc tagged|{count} docs tagged",
+        "message": "Yksi sivu|{count} sivua",
         "description": "Pluralized label for \"{count} docs tagged\". Use as much plural forms (separated by \"|\") as your language support (see https://www.unicode.org/cldr/cldr-aux/charts/34/supplemental/language_plural_rules.html)"
     },
     "theme.docs.tagDocListPageTitle": {
-        "message": "{nDocsTagged} with \"{tagName}\"",
+        "message": "{nDocsTagged} tunnisteella ”{tagName}”",
         "description": "The title of the page for a docs tag"
     },
     "theme.docs.versionBadge.label": {
-        "message": "Version: {versionLabel}"
+        "message": "Versio: {versionLabel}"
     },
     "theme.docs.versions.unreleasedVersionLabel": {
-        "message": "This is unreleased documentation for {siteTitle} {versionLabel} version.",
+        "message": "Tämä on julkaisemattoman version ohje: {siteTitle} {versionLabel}.",
         "description": "The label used to tell the user that he's browsing an unreleased doc version"
     },
     "theme.docs.versions.unmaintainedVersionLabel": {
-        "message": "This is documentation for {siteTitle} {versionLabel}, which is no longer actively maintained.",
+        "message": "Tämä on ohje, jota ei enää ylläpidetä: {siteTitle} {versionLabel}.",
         "description": "The label used to tell the user that he's browsing an unmaintained doc version"
     },
     "theme.docs.versions.latestVersionSuggestionLabel": {
-        "message": "For up-to-date documentation, see the {latestVersionLink} ({versionLabel}).",
+        "message": "Ajantasainen ohje: {latestVersionLink} ({versionLabel}).",
         "description": "The label used to tell the user to check the latest version"
     },
     "theme.docs.versions.latestVersionLinkLabel": {
-        "message": "latest version",
+        "message": "uusin versio",
         "description": "The label used for the latest version suggestion link label"
     },
     "theme.common.editThisPage": {
-        "message": "Edit this page",
+        "message": "Muokkaa tätä sivua",
         "description": "The link label to edit the current page"
     },
     "theme.common.headingLinkTitle": {
-        "message": "Direct link to {heading}",
+        "message": "Suora linkki otsikkoon {heading}",
         "description": "Title for link to heading"
     },
     "theme.lastUpdated.atDate": {
-        "message": " on {date}",
+        "message": " {date}",
         "description": "The words used to describe on which date a page has been last updated"
     },
     "theme.lastUpdated.byUser": {
-        "message": " by {user}",
+        "message": ", tekijä {user}",
         "description": "The words used to describe by who the page has been last updated"
     },
     "theme.lastUpdated.lastUpdatedAtBy": {
-        "message": "Last updated{atDate}{byUser}",
+        "message": "Viimeksi päivitetty{atDate}{byUser}",
         "description": "The sentence used to display when a page has been last updated, and by who"
     },
     "theme.navbar.mobileVersionsDropdown.label": {
-        "message": "Versions",
+        "message": "Versiot",
         "description": "The label for the navbar versions dropdown on mobile view"
     },
     "theme.tags.tagsListLabel": {
-        "message": "Tags:",
+        "message": "Tunnisteet:",
         "description": "The label alongside a tag list"
     },
     "theme.AnnouncementBar.closeButtonAriaLabel": {
-        "message": "Close",
+        "message": "Sulje",
         "description": "The ARIA label for close button of announcement bar"
     },
     "theme.blog.sidebar.navAriaLabel": {
-        "message": "Blog recent posts navigation",
+        "message": "Blogin viimeisimmät kirjoitukset",
         "description": "The ARIA label for recent posts in the blog sidebar"
     },
     "theme.CodeBlock.copied": {
-        "message": "Copied",
+        "message": "Kopioitu",
         "description": "The copied button label on code blocks"
     },
     "theme.CodeBlock.copyButtonAriaLabel": {
-        "message": "Copy code to clipboard",
+        "message": "Kopioi koodi leikepöydälle",
         "description": "The ARIA label for copy code blocks button"
     },
     "theme.CodeBlock.copy": {
-        "message": "Copy",
+        "message": "Kopioi",
         "description": "The copy button label on code blocks"
     },
     "theme.CodeBlock.wordWrapToggle": {
-        "message": "Toggle word wrap",
+        "message": "Vaihda rivitystä",
         "description": "The title attribute for toggle word wrapping button of code block lines"
     },
-    "theme.DocSidebarItem.toggleCollapsedCategoryAriaLabel": {
-        "message": "Toggle the collapsible sidebar category '{label}'",
-        "description": "The ARIA label to toggle the collapsible sidebar category"
-    },
     "theme.NavBar.navAriaLabel": {
-        "message": "Main",
+        "message": "Päävalikko",
         "description": "The ARIA label for the main navigation"
     },
     "theme.TOCCollapsible.toggleButtonLabel": {
-        "message": "On this page",
+        "message": "Tällä sivulla",
         "description": "The label used by the button on the collapsible TOC component"
     },
     "theme.navbar.mobileLanguageDropdown.label": {
-        "message": "Languages",
+        "message": "Kielet",
         "description": "The label for the mobile language switcher dropdown"
     },
     "theme.blog.post.readMore": {
-        "message": "Read More",
+        "message": "Lue lisää",
         "description": "The label used in blog post item excerpts to link to full blog posts"
     },
     "theme.blog.post.readMoreLabel": {
-        "message": "Read more about {title}",
+        "message": "Lue lisää: {title}",
         "description": "The ARIA label for the link to full blog posts from excerpts"
     },
     "theme.blog.post.readingTime.plurals": {
-        "message": "One min read|{readingTime} min read",
+        "message": "Minuutin lukuaika|{readingTime} minuutin lukuaika",
         "description": "Pluralized label for \"{readingTime} min read\". Use as much plural forms (separated by \"|\") as your language support (see https://www.unicode.org/cldr/cldr-aux/charts/34/supplemental/language_plural_rules.html)"
     },
     "theme.docs.breadcrumbs.home": {
-        "message": "Home page",
+        "message": "Etusivu",
         "description": "The ARIA label for the home page in the breadcrumbs"
     },
     "theme.docs.sidebar.collapseButtonTitle": {
-        "message": "Collapse sidebar",
+        "message": "Piilota sivupalkki",
         "description": "The title attribute for collapse button of doc sidebar"
     },
     "theme.docs.sidebar.collapseButtonAriaLabel": {
-        "message": "Collapse sidebar",
+        "message": "Piilota sivupalkki",
         "description": "The title attribute for collapse button of doc sidebar"
     },
     "theme.docs.sidebar.navAriaLabel": {
-        "message": "Docs sidebar",
+        "message": "Ohjeen sivupalkki",
         "description": "The ARIA label for the sidebar navigation"
     },
     "theme.docs.sidebar.closeSidebarButtonAriaLabel": {
-        "message": "Close navigation bar",
+        "message": "Sulje valikko",
         "description": "The ARIA label for close button of mobile sidebar"
     },
     "theme.docs.sidebar.expandButtonTitle": {
-        "message": "Expand sidebar",
+        "message": "Näytä sivupalkki",
         "description": "The ARIA label and title attribute for expand button of doc sidebar"
     },
     "theme.docs.sidebar.expandButtonAriaLabel": {
-        "message": "Expand sidebar",
+        "message": "Näytä sivupalkki",
         "description": "The ARIA label and title attribute for expand button of doc sidebar"
     },
     "theme.navbar.mobileSidebarSecondaryMenu.backButtonLabel": {
-        "message": "← Back to main menu",
+        "message": "← Takaisin päävalikkoon",
         "description": "The label of the back button to return to main menu, inside the mobile navbar sidebar secondary menu (notably used to display the docs sidebar)"
     },
     "theme.docs.sidebar.toggleSidebarButtonAriaLabel": {
-        "message": "Toggle navigation bar",
+        "message": "Avaa tai sulje valikko",
         "description": "The ARIA label for hamburger menu button of mobile navigation"
     },
     "theme.ErrorPageContent.tryAgain": {
-        "message": "Try again",
+        "message": "Yritä uudelleen",
         "description": "The label of the button to try again rendering when the React error boundary captures an error"
     },
     "theme.common.skipToMainContent": {
-        "message": "Skip to main content",
+        "message": "Siirry pääsisältöön",
         "description": "The skip to content label used for accessibility, allowing to rapidly navigate to main content with keyboard tab/enter navigation"
     },
     "theme.tags.tagsPageTitle": {
-        "message": "Tags",
+        "message": "Tunnisteet",
         "description": "The title of the tag list page"
     },
     "help.openEasyTitle": {
@@ -314,5 +306,72 @@
     },
     "help.bannerSubtitle": {
         "message": "Suojaa kirjautumistietosi"
+    },
+    "theme.colorToggle.ariaLabel.mode.system": {
+        "message": "järjestelmän tila",
+        "description": "The name for the system color mode"
+    },
+    "theme.admonition.warning": {
+        "message": "varoitus",
+        "description": "The default label used for the Warning admonition (:::warning)"
+    },
+    "theme.DocSidebarItem.expandCategoryAriaLabel": {
+        "message": "Avaa sivupalkin luokka ”{label}”",
+        "description": "The ARIA label to expand the sidebar category"
+    },
+    "theme.DocSidebarItem.collapseCategoryAriaLabel": {
+        "message": "Sulje sivupalkin luokka ”{label}”",
+        "description": "The ARIA label to collapse the sidebar category"
+    },
+    "theme.IconExternalLink.ariaLabel": {
+        "message": "(avautuu uuteen välilehteen)",
+        "description": "The ARIA label for the external link icon"
+    },
+    "theme.navbar.mobileDropdown.collapseButton.expandAriaLabel": {
+        "message": "Avaa valikko",
+        "description": "The ARIA label of the button to expand the mobile dropdown navbar item"
+    },
+    "theme.navbar.mobileDropdown.collapseButton.collapseAriaLabel": {
+        "message": "Sulje valikko",
+        "description": "The ARIA label of the button to collapse the mobile dropdown navbar item"
+    },
+    "theme.blog.author.pageTitle": {
+        "message": "{authorName} - {nPosts}",
+        "description": "The title of the page for a blog author"
+    },
+    "theme.blog.authorsList.pageTitle": {
+        "message": "Kirjoittajat",
+        "description": "The title of the authors page"
+    },
+    "theme.blog.authorsList.viewAll": {
+        "message": "Näytä kaikki kirjoittajat",
+        "description": "The label of the link targeting the blog authors page"
+    },
+    "theme.blog.author.noPosts": {
+        "message": "Tämä kirjoittaja ei ole vielä kirjoittanut mitään.",
+        "description": "The text for authors with 0 blog post"
+    },
+    "theme.contentVisibility.unlistedBanner.title": {
+        "message": "Listaamaton sivu",
+        "description": "The unlisted content banner title"
+    },
+    "theme.contentVisibility.unlistedBanner.message": {
+        "message": "Tätä sivua ei ole listattu. Hakukoneet eivät löydä sitä, ja sen voi avata vain suoralla linkillä.",
+        "description": "The unlisted content banner message"
+    },
+    "theme.contentVisibility.draftBanner.title": {
+        "message": "Luonnos",
+        "description": "The draft content banner title"
+    },
+    "theme.contentVisibility.draftBanner.message": {
+        "message": "Tämä sivu on luonnos. Se näkyy vain kehitysversiossa eikä ole mukana julkaistulla sivustolla.",
+        "description": "The draft content banner message"
+    },
+    "theme.docs.DocCard.categoryDescription.plurals": {
+        "message": "1 sivu|{count} sivua",
+        "description": "The default description for a category card in the generated index about how many items this category includes"
+    },
+    "help.description": {
+        "message": "PasswordKeeperin asennus ja käyttö, jakaminen sekä oma palvelin."
     }
 }

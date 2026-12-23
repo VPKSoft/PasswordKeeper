@@ -23,9 +23,10 @@ SOFTWARE.
 */
 // Takes the pictures of the help pages from the test copy of the app, which "npm run test-app" builds:
 //
-//   node tests/app/help-screenshots.mjs [folder]
+//   node tests/app/help-screenshots.mjs [--fi] [folder]
 //
-// Look at the pictures before copying them to PasswordKeeper-help/docs/img. Everything in them is made up.
+// Look at the pictures before copying them to PasswordKeeper-help/docs/img, or those in Finnish (--fi) to
+// PasswordKeeper-help/i18n/fi/docusaurus-plugin-content-docs/current/img. Everything in them is made up.
 
 import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
@@ -35,14 +36,41 @@ import { createUsers, deleteAppData, startApp } from "./support/app.mjs";
 import { outputFile, outputFolder } from "./support/paths.mjs";
 import { sleep } from "./support/processes.mjs";
 import { password, startServer } from "./support/server.mjs";
+import { createTranslate } from "./support/texts.mjs";
 
-const folder = resolve(process.argv[2] ?? join(outputFolder, "help"));
+const args = process.argv.slice(2);
+const locale = args.includes("--fi") ? "fi" : "en";
+const folder = resolve(args.find(arg => arg !== "--fi") ?? join(outputFolder, locale === "fi" ? "help-fi" : "help"));
 mkdirSync(folder, { recursive: true });
 const examplePassword = "example-Pass1";
 const exampleAddress = "https://localhost:8443";
 const exampleServerCode = "ABCDEF-GHJKMN-PQRSTV-WXYZ01-234567";
 const menuArea = { x: 0, y: 0, width: 420, height: 350 };
 const toolbarArea = { x: 4, y: 91, width: 296, height: 43 };
+
+// The names in the pictures. The English ones are used as they are
+const names = {
+    Admin: "Pääkäyttäjä",
+    Bank: "Pankki",
+    "Bank card": "Pankkikortti",
+    "Customer number": "Asiakasnumero",
+    Home: "Koti",
+    Hotel: "Hotelli",
+    Library: "Kirjasto",
+    Mail: "Sähköposti",
+    Office: "Toimisto",
+    "Old forum": "Vanha foorumi",
+    "Phone banking code": "Puhelinpankin koodi",
+    Printer: "Tulostin",
+    Projects: "Projektit",
+    Support: "Tuki",
+    Trains: "Junat",
+    Travel: "Matkat",
+    "Web shop": "Verkkokauppa",
+    "Wi-Fi": "Wi-Fi",
+};
+/** Gets a text of the app or a name of the pictures in the language of the pictures. */
+const t = createTranslate(locale, names);
 
 deleteAppData();
 const server = await startServer();
@@ -82,21 +110,21 @@ const shoot = async (name, area) => {
 };
 
 const content = (name, domain, userName, more) =>
-    JSON.stringify({ name, domain, userName, password: examplePassword, notes: "", tags: "", ...more });
+    JSON.stringify({ name: t(name), domain, userName, password: examplePassword, notes: "", tags: "", ...more });
 
 const saveEntries = saved => app.call("server_change_entries", { changes: { saved, deleted: [] } });
 
 /** Saves a new version of an entry, like another device would. */
 const change = async (name, ...values) => {
     const { entries } = await app.call("server_vault_contents");
-    const { id, directoryId, revision } = entries.find(entry => JSON.parse(entry.content).name === name);
+    const { id, directoryId, revision } = entries.find(entry => JSON.parse(entry.content).name === t(name));
     await saveEntries([{ id, directoryId, revision, content: content(name, ...values) }]);
 };
 
 const openVault = async () => {
     await app.reload();
-    await app.expand("Home");
-    await app.expand("Office");
+    await app.expand(t("Home"));
+    await app.expand(t("Office"));
 };
 
 const closePopup = async () => {
@@ -105,32 +133,40 @@ const closePopup = async () => {
 };
 
 const openSharing = async name => {
-    await app.select(name);
-    await app.menu("Items", "Sharing");
-    await app.waitForText(`Sharing: ${name}`);
+    await app.select(t(name));
+    await app.menu(t("Items"), t("Sharing"));
+    await app.waitForText(t("Sharing: {{name}}", { name: t(name) }));
 };
 
 const save = async () => {
-    await app.click("Save");
-    await app.wait("the changes to be saved", () => appTest.find(".ant-modal button", { text: "Save" })?.disabled);
+    await app.click(t("Save"));
+    await app.wait("the changes to be saved", text => appTest.find(".ant-modal button", { text })?.disabled, t("Save"));
 };
 
 const takePictures = async () => {
+    // The page reads the language when it is loaded
+    await app.wait("the settings", () => localStorage.getItem("settings"));
+    await app.run(value => {
+        const settings = JSON.parse(localStorage.getItem("settings"));
+        localStorage.setItem("settings", JSON.stringify({ ...settings, locale: value }));
+    }, locale);
+    await app.reload();
+
     // Signing in
-    await app.waitForText("I have an invitation");
+    await app.waitForText(t("I have an invitation"));
     await shoot("sign_in");
     // The server isn't known yet, so its code is asked for
     await app.fill("server", server.address);
     await app.fill("userName", "maria");
     await app.fill("password", password);
-    await app.click("Sign in");
+    await app.click(t("Sign in"));
     await app.fill("serverCode", exampleServerCode);
     await app.fill("server", exampleAddress);
     await shoot("server_code");
-    await app.click("Set up a new server");
+    await app.click(t("Set up a new server"));
     await app.fill("code", "ABCD-EFGH-JKLM");
     await app.fill("userName", "admin");
-    await app.fill("displayName", "Admin");
+    await app.fill("displayName", t("Admin"));
     await app.fill("newPassword", password);
     await app.fill("newPasswordAgain", password);
     // The last ones, so that the view is scrolled to them
@@ -145,13 +181,13 @@ const takePictures = async () => {
     const { text: invitation } = await app.call("server_invite_user", maria);
     await app.call("server_sign_out");
     await app.reload();
-    await app.click("I have an invitation");
+    await app.click(t("I have an invitation"));
     await app.fill("invitation", invitation);
     await app.fill("newPassword", password);
     await app.fill("newPasswordAgain", password);
     await shoot("invitation");
-    await app.click("Continue");
-    await app.waitForText("Write these keys down");
+    await app.click(t("Continue"));
+    await app.waitForText(t("Write these keys down before you continue"));
     await shoot("keys");
     const [recoveryKey, accountKey] = await app.run(() =>
         appTest
@@ -160,12 +196,14 @@ const takePictures = async () => {
     );
     keys.maria = accountKey;
     await app.fill("confirmation", recoveryKey.slice(-8));
-    await app.click("Create the account");
+    await app.click(t("Create the account"));
     await app.waitForNoPopup();
 
     // The vault
-    const [home] = await app.call("server_create_directory", { properties: '{"name":"Home"}' });
-    const [office] = await app.call("server_create_shared_directory", { properties: '{"name":"Office"}' });
+    const [home] = await app.call("server_create_directory", { properties: JSON.stringify({ name: t("Home") }) });
+    const [office] = await app.call("server_create_shared_directory", {
+        properties: JSON.stringify({ name: t("Office") }),
+    });
     const otpAuthKey = "otpauth://totp/Example:maria?secret=JBSWY3DPEHPK3PXP&issuer=Example";
     const toEntry = (directoryId, ...values) => ({ directoryId, revision: 0, content: content(...values) });
     await saveEntries([
@@ -177,12 +215,12 @@ const takePictures = async () => {
             directoryId: home,
             revision: 0,
             content: JSON.stringify({
-                name: "Bank card",
+                name: t("Bank card"),
                 type: "card",
                 typeFields: { cardholder: "Maria Example", cardNumber: "4111 1111 1111 1111", expiryDate: "12/30" },
                 customFields: [
-                    { id: 1, name: "Customer number", value: "12345" },
-                    { id: 2, name: "Phone banking code", value: "example", isSecret: true },
+                    { id: 1, name: t("Customer number"), value: "12345" },
+                    { id: 2, name: t("Phone banking code"), value: "example", isSecret: true },
                 ],
                 notes: "",
                 tags: "",
@@ -194,154 +232,163 @@ const takePictures = async () => {
     await change("Library", "library.example.com", "maria", { password: "example-Pass2" });
     await change("Library", "library.example.com", "maria.example", { password: "example-Pass3" });
     await openVault();
-    await app.select("Library");
+    await app.select(t("Library"));
     await shoot("vault");
     await shoot("toolbar", toolbarArea);
     for (const menu of ["File", "Items", "Tools"]) {
-        await app.openMenu(menu);
+        await app.openMenu(t(menu));
         await shoot(`menu_${menu.toLowerCase()}`, menuArea);
     }
-    await app.select("Mail");
+    await app.select(t("Mail"));
     await app.wait("the code", () => appTest.find(".CountDown"));
     await shoot("otp");
-    await app.type("input", "shop");
+    await app.type("input", locale === "fi" ? "kauppa" : "shop");
     await shoot("search");
 
     // Types and fields
     await openVault();
-    await app.select("Bank card");
+    await app.select(t("Bank card"));
     await shoot("card");
     await app.clickOn(".App-PasswordEntryEditor .EntryEditor-showEmpty input");
     await shoot("card_short");
     await app.clickOn(".App-PasswordEntryEditor .EntryEditor-showEmpty input");
-    await app.menu("Items", "Edit");
-    await app.waitForText("Add field");
+    await app.menu(t("Items"), t("Edit"));
+    await app.waitForText(t("Add field"));
     await shoot("custom_fields");
 
     // Changing entries
     await openVault();
-    await app.select("Home");
-    await app.menu("Items", "Add item");
-    for (const [index, value] of ["Bank", "bank.example.com", "maria"].entries()) {
+    await app.select(t("Home"));
+    await app.menu(t("Items"), t("Add item"));
+    for (const [index, value] of [t("Bank"), "bank.example.com", "maria"].entries()) {
         await app.type(".Popup-entryEditor input", value, index);
     }
     await shoot("add");
     await openVault();
-    await app.select("Mail");
-    await app.menu("Items", "Edit");
+    await app.select(t("Mail"));
+    await app.menu(t("Items"), t("Edit"));
     await app.clickOn(".ant-modal svg[data-icon=qrcode]", -1);
-    await app.waitForText("Read QR code");
+    await app.waitForText(t("Read QR code"));
     await shoot("read_qr");
     await openVault();
-    await app.select("Web shop");
-    await app.menu("Items", "Edit");
-    await app.waitForText("Modify entry");
+    await app.select(t("Web shop"));
+    await app.menu(t("Items"), t("Edit"));
+    await app.waitForText(t("Modify entry: {{entry.name}}"));
     await change("Web shop", "shop.example.com", "maria", { password: "example-Pass4" });
     await app.type(".Popup-entryEditor input", "maria.example", 2);
-    await app.click("Ok");
-    await app.waitForText("on another device");
+    await app.click(t("Ok"));
+    await app.waitForText(
+        t(
+            "The entry has been changed or deleted on another device. Save your version as the latest one? The other version stays among the earlier versions."
+        )
+    );
     await shoot("conflict");
 
     // Earlier versions and deleting
     await openVault();
-    await app.select("Library");
-    await app.menu("Items", "Earlier versions");
+    await app.select(t("Library"));
+    await app.menu(t("Items"), t("Earlier versions"));
     await app.clickOn(".ant-modal tbody tr.ant-table-row td", 1);
     await shoot("history");
     await openVault();
-    await app.select("Old forum");
-    await app.menu("Items", "Delete");
-    await app.click("Yes");
-    await app.waitForNoItem("Old forum");
-    await app.menu("Items", "Deleted entries");
+    await app.select(t("Old forum"));
+    await app.menu(t("Items"), t("Delete"));
+    await app.click(t("Yes"));
+    await app.waitForNoItem(t("Old forum"));
+    await app.menu(t("Items"), t("Deleted entries"));
     await app.clickOn(".ant-modal tbody tr.ant-table-row td");
     await shoot("deleted");
     await openVault();
-    await app.select("Home");
-    await app.menu("Items", "Delete");
-    await app.waitForText("Delete the folder");
+    await app.select(t("Home"));
+    await app.menu(t("Items"), t("Delete"));
+    await app.waitForText(
+        t("Delete the folder '{{name}}' and everything in it? Number of entries: {{count}}. This can't be undone.")
+    );
     await shoot("delete_folder");
 
     // Settings
     await openVault();
-    await app.menu("Tools", "Settings");
-    await app.waitForText("Lock timeout");
+    await app.menu(t("Tools"), t("Settings"));
+    await app.waitForText(t("Lock timeout (minutes)"));
     await shoot("settings");
     await openVault();
-    await app.menu("File", "Note preferences");
-    await app.waitForText("Use HTML on notes");
+    await app.menu(t("File"), t("Note preferences"));
+    await app.waitForText(t("Use HTML on notes"));
     await shoot("note_preferences");
 
     // Sharing
     await openVault();
-    await app.menu("Items", "Add folder");
-    await app.fill("name", "Projects");
+    await app.menu(t("Items"), t("Add folder"));
+    await app.fill("name", t("Projects"));
     await app.clickOn(".ant-modal .ant-checkbox-input");
     await shoot("new_folder");
     await openVault();
-    await app.select("Web shop");
-    await app.menu("Items", "Edit");
-    await app.waitForText("Modify entry");
+    await app.select(t("Web shop"));
+    await app.menu(t("Items"), t("Edit"));
+    await app.waitForText(t("Modify entry: {{entry.name}}"));
+    const sharedOffice = t("{{name}} (shared)", { name: t("Office") });
     await app.clickOn(".Popup-directory .ant-select");
-    await app.wait("the folders", () => appTest.find(".ant-select-item-option", { text: "Office (shared)" }));
+    await app.wait("the folders", text => appTest.find(".ant-select-item-option", { text }), sharedOffice);
     await shoot("move_to_shared");
     await openVault();
     await openSharing("Office");
-    await app.choose("Choose a user or a group", "Bob (bob)");
-    await app.waitForText("Compare the numbers");
+    await app.choose(t("Choose a user or a group"), "Bob (bob)");
+    await app.waitForText(t("Compare the numbers with the user before you share:"));
     await shoot("sharing_compare");
-    await app.click("Add");
+    await app.click(t("Add"));
     await save();
     await shoot("sharing");
-    await app.click("Remove");
+    await app.click(t("Remove"));
     await save();
-    await app.waitForText("may still know these passwords");
+    await app.waitForText(
+        t("The one who was removed may still know these passwords. Change them where they are used:")
+    );
     await shoot("removed");
 
     // Importing
     await openVault();
     const old = {
         entries: [
-            { id: 1, parentId: -1, name: "Travel" },
-            { id: 2, parentId: 1, name: "Trains", domain: "trains.example.com", password: examplePassword },
-            { id: 3, parentId: 1, name: "Hotel", domain: "hotel.example.com", password: examplePassword },
+            { id: 1, parentId: -1, name: t("Travel") },
+            { id: 2, parentId: 1, name: t("Trains"), domain: "trains.example.com", password: examplePassword },
+            { id: 3, parentId: 1, name: t("Hotel"), domain: "hotel.example.com", password: examplePassword },
         ],
         metaData: [],
     };
     const fileName = outputFile("passwords.pkd");
     const filePassword = "password of the file";
     assert.ok(await app.call("save_file", { jsonData: JSON.stringify(old), fileName, password: filePassword }));
-    await app.chooseFile("Import a file", fileName, filePassword);
-    await app.waitForText("Everything in the file is now on the server");
+    await app.chooseFile(t("Import a file"), fileName, filePassword, t("File"));
+    await app.waitForText(t("Everything in the file is now on the server"));
     await shoot("import");
 
     // The admin
     await app.signInAs(server, "admin", keys.admin);
     const users = await app.call("server_users");
-    const { id: groupId } = await app.call("server_add_group", { name: "Support" });
+    const { id: groupId } = await app.call("server_add_group", { name: t("Support") });
     for (const [userName, isManager] of Object.entries({ maria: true, bob: false, carol: false })) {
         const { id: userId } = users.find(user => user.userName === userName);
         await app.call("server_add_group_member", { groupId, userId, isManager });
     }
-    await app.menu("Tools", "Server account");
-    await app.waitForText("Invite a user");
+    await app.menu(t("Tools"), t("Server account"));
+    await app.waitForText(t("Invite a user"));
     await shoot("admin_users");
-    await app.click("Audit log");
-    await app.waitForText("Invitation accepted");
+    await app.click(t("Audit log"));
+    await app.waitForText(t("Invitation accepted"));
     await shoot("admin_audit");
-    await app.click("Groups");
-    await app.waitForText("Support");
+    await app.click(t("Groups"));
+    await app.waitForText(t("Support"));
     await app.clickOn(".ant-modal .ant-table-row-expand-icon");
     await shoot("admin_groups");
-    await app.click("Users");
-    await app.click("Invite a user");
+    await app.click(t("Users"));
+    await app.click(t("Invite a user"));
     await app.fill("userName", "dave");
     await app.fill("displayName", "Dave");
     await shoot("admin_invite");
-    await app.click("Create the invitation");
-    await app.waitForText("The invitation is ready");
+    await app.click(t("Create the invitation"));
+    await app.waitForText(t("The invitation is ready"));
     await shoot("admin_invited");
-    await app.click("Transfer the admin role");
+    await app.click(t("Transfer the admin role"));
     await app.fill("userName", "erin");
     await app.fill("displayName", "Erin");
     await app.fill("password", password);
@@ -349,40 +396,41 @@ const takePictures = async () => {
 
     // Groups, the account and locking
     await app.signInAs(server, "maria", keys.maria);
-    await app.click("Show the groups");
-    await app.waitForText("Take into use");
+    await app.click(t("Show the groups"));
+    await app.waitForText(t("Take into use"));
     await shoot("group_approve");
     for (let waiting = 2; waiting > 0; waiting--) {
-        await app.click("Approve");
+        await app.click(t("Approve"));
         await app.wait(
             "the member to be approved",
-            count => appTest.findAll(".ant-modal button", "Approve").length < count,
+            (text, count) => appTest.findAll(".ant-modal button", text).length < count,
+            t("Approve"),
             waiting
         );
     }
-    await app.click("Take into use");
-    await app.waitForNoText("Take into use");
+    await app.click(t("Take into use"));
+    await app.waitForNoText(t("Take into use"));
     await shoot("group");
-    await app.click("Close");
+    await app.click(t("Close"));
     await openSharing("Office");
-    await app.choose("Choose a user or a group", "Support");
-    await app.click("Add");
+    await app.choose(t("Choose a user or a group"), t("Support"));
+    await app.click(t("Add"));
     await save();
     await shoot("sharing_group");
     await closePopup();
 
     // How the folder looks to the one it was shared with
     await app.signInAs(server, "bob", keys.bob);
-    await app.expand("Office");
-    await app.select("Printer");
+    await app.expand(t("Office"));
+    await app.select(t("Printer"));
     await shoot("shared_with_me");
     await app.signInAs(server, "maria", keys.maria);
-    await app.menu("Tools", "Server account");
-    await app.waitForText("Key fingerprint");
+    await app.menu(t("Tools"), t("Server account"));
+    await app.waitForText(t("Key fingerprint"));
     await shoot("account");
     await closePopup();
     await app.clickOn("svg[data-icon=lock]");
-    await app.waitForText("The program is locked");
+    await app.waitForText(t("The program is locked. Click the view to unlock."));
     await app.clickAt(500, 400);
     await app.wait("the password field", () => appTest.find(".ant-modal input[type=password]"));
     await shoot("unlock");
@@ -391,9 +439,11 @@ const takePictures = async () => {
     await app.call("server_sign_out");
     await server.stop();
     await app.signInAs(server, "maria", keys.maria);
-    await app.waitForText("The server doesn't answer. You see");
-    await app.expand("Home");
-    await app.select("Library");
+    await app.waitForText(
+        t("The server doesn't answer. You see the passwords as they were {{time}}, and can't change them.")
+    );
+    await app.expand(t("Home"));
+    await app.select(t("Library"));
     await shoot("offline");
 };
 

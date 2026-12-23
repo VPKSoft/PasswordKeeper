@@ -314,5 +314,8 @@
   },
   "help.bannerSubtitle": {
     "message": "Secure your login data"
+  },
+  "help.description": {
+    "message": "How to install and use PasswordKeeper, share passwords and run a server of your own."
   }
 }

@@ -20,7 +20,7 @@ On GitHub, start the workflow **App tests** by hand from the Actions tab. When a
 | `notes.test.mjs` | Notes that try to do harm |
 | `sharing.test.mjs` | Sharing and groups, with two copies of the app |
 | `browser.test.mjs` | The [extension](../../extension/README.md) in a real browser: connecting, filling in, codes and saving |
-| `help-screenshots.mjs` | Not a test: takes the pictures of the help pages |
+| `help-screenshots.mjs` | Not a test: takes the pictures of the help pages, with `--fi` in Finnish |
 
 ## Good to know
 
