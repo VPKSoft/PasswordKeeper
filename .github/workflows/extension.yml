@@ -1,0 +1,45 @@
+# Builds and checks the browser extension. The packages for the stores can be downloaded from the run.
+name: Extension
+on:
+  push:
+    paths:
+      - 'extension/**'
+      - '.github/workflows/extension.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: extension
+
+jobs:
+  build:
+    name: Build the extension
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: extension/package-lock.json
+      - run: npm ci
+      - run: npm run build -- --store
+
+      # The same check that Mozilla does for what is sent to them
+      - name: Check the Firefox version
+        run: npx --yes web-ext@10.10.0 lint --source-dir dist/firefox
+
+      # Sent to the stores by hand. See the README of the extension
+      - uses: actions/upload-artifact@v7
+        with:
+          name: extension-chromium
+          path: extension/dist/chromium
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v7
+        with:
+          name: extension-firefox
+          path: extension/dist/firefox
+          if-no-files-found: error

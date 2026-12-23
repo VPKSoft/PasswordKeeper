@@ -46,6 +46,13 @@ mod server {
 
     pub(crate) type Connection = UnixStream;
 
+    /// Makes a name for a socket. It is short, as the whole path can have only about 100 characters on macOS. Others can't
+    /// open the folder, so the name doesn't have to be hard to guess.
+    pub(crate) fn new_name() -> io::Result<String> {
+        let random = getrandom::u32().map_err(io::Error::other)?;
+        Ok(format!("pk-{random:08x}"))
+    }
+
     pub(crate) struct Server {
         path: PathBuf,
         listener: UnixListener,

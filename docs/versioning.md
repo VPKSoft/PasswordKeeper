@@ -25,7 +25,7 @@ npm run set-version -- minor      # Or major, patch, or a version such as 1.0.0
 npm run check-version
 ```
 
-The first command changes every file that has the version: `package.json`, `package-lock.json`, `tauri.conf.json`, `Cargo.toml` and `Cargo.lock` in `src-tauri`, and `Directory.Build.props` in `server`. Don't edit them by hand. The workflows run the second one and fail if the files differ.
+The first command changes every file that has the version: `package.json`, `package-lock.json`, `tauri.conf.json`, `Cargo.toml` and `Cargo.lock` in `src-tauri`, `package.json` and `package-lock.json` in `extension`, and `Directory.Build.props` in `server`. Don't edit them by hand. The workflows run the second one and fail if the files differ.
 
 ## Release
 

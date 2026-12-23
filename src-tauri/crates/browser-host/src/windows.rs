@@ -161,6 +161,13 @@ mod server {
 
     pub(crate) type Connection = NamedPipeServer;
 
+    /// Makes a name for a pipe. All users of the computer have their pipes in the same place, so it is hard to guess.
+    pub(crate) fn new_name() -> io::Result<String> {
+        let mut random = [0; 16];
+        getrandom::fill(&mut random).map_err(io::Error::other)?;
+        Ok(format!("pk-{:032x}", u128::from_ne_bytes(random)))
+    }
+
     /// Allows only the user. Without this, everyone on the computer could read from the pipe.
     struct OnlyUser(PSECURITY_DESCRIPTOR);
 

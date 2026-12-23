@@ -8,7 +8,7 @@ npm run test-app -- sharing                 # Only sharing.test.mjs
 npm run test-app -- --no-build sharing      # Without building first
 ```
 
-Before the first time, install what the app and the [server](../../server/README.md) need, run `npm ci`, and create the test database with `./setup.ps1 -Test` in the `server` folder.
+Before the first time, install what the app and the [server](../../server/README.md) need, run `npm ci` and `npm ci --prefix extension`, and create the test database with `./setup.ps1 -Test` in the `server` folder.
 
 On GitHub, start the workflow **App tests** by hand from the Actions tab. When a step fails, the pictures of the windows are saved with the run.
 
@@ -19,6 +19,7 @@ On GitHub, start the workflow **App tests** by hand from the Actions tab. When a
 | `fields.test.mjs` | The types of the entries, the fields added by the user, and hiding the empty ones |
 | `notes.test.mjs` | Notes that try to do harm |
 | `sharing.test.mjs` | Sharing and groups, with two copies of the app |
+| `browser.test.mjs` | The [extension](../../extension/README.md) in a real browser: connecting, filling in, codes and saving |
 | `help-screenshots.mjs` | Not a test: takes the pictures of the help pages |
 
 ## Good to know
@@ -28,6 +29,7 @@ On GitHub, start the workflow **App tests** by hand from the Actions tab. When a
 - The test copy of the app has its own identifier, `PasswordKeeperAppTests`, so it doesn't touch the settings or data of the real one. Windows keeps the account keys of all copies in the same Credential Manager. The server of each test file has its own port, and only the keys saved for that port are deleted.
 - The steps of a file continue from each other. When one fails, the rest are skipped, and a picture of each window is saved to `tests/app/.output`.
 - On GitHub, WebView2 ignores the environment variable that opens its debugging port, so the workflow sets a policy in the registry instead. Both use `support/browser-arguments.mjs`.
+- `browser.test.mjs` needs Chrome, or Edge if the environment variable `TEST_BROWSER` is `edge`. It uses a new profile, and every web address leads to the pages of the test. While it runs, the test copy of the app is registered for the browsers of the user, under its own name.
 - The dialogs for choosing a file and the links that open the browser are answered by the test, as they are outside of the page. See `support/page-helpers.mjs`.
 - `support/devtools.mjs` runs functions inside the page. They can't use the variables around them, only their arguments and `appTest`.
 

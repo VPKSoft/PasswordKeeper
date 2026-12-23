@@ -61,6 +61,9 @@ jobs:
       - name: Lint
         run:  npm run lint
         
+      - name: Test the entries the browser extension uses
+        run: npm run test-unit
+
       # The Rust code of the app doesn't compile without the built frontend
       - name: Build the frontend
         run: npm run build

@@ -1,6 +1,26 @@
 # Browser extension plan
 
-Status: **a draft, nothing has been built.** Written 2026-12-23. The work comes after the 1.0.0 release, as a new feature in a 1.x version. The choices still open are in [Decisions](#decisions).
+Status: **phases 1 to 3 are built and tested on Windows with Chrome and Edge.** Written 2026-12-23, and built the same day. The feature is hidden in released versions, and comes in a 1.x version after 1.0.0. What is left is in [What is left](#what-is-left).
+
+## What is left
+
+| Phase | State |
+| --- | --- |
+| 1. Connection | Done, but not tried in Firefox |
+| 2. Filling | Done, but not tried in Firefox |
+| 3. Codes and saving | Done, but not tried in Firefox |
+| 4. macOS and Linux | The registration and the host program are written, and have unit tests. Nothing has been tried with a real browser there, including Firefox as a Snap or Flatpak |
+| 5. Release | The help, the privacy policy, the texts and the packages for the stores are ready. The accounts, sending the extension, and a review by a security expert are not. The steps are in the [README of the extension](../extension/README.md#before-sending-it-to-the-stores) |
+
+**Changed while building:**
+
+- **Proving which browser it is:** `hello` gives a random value, and a new message `prove` gives its signature. Only then does the app tell its state, and only to a paired browser.
+- **The host program is inside the app**, which writes it to its own data folder when the feature is turned on. So it works the same way from an AppImage, and a browser that is using it doesn't prevent an update.
+- **Pairing** can be accepted only while the vault is unlocked.
+- **The extension doesn't ask for `storage`.** The key is in IndexedDB, which needs no permission, and there are no settings.
+- **`find`** also tells if a login has one-time codes, so that the popup knows when to show the button.
+- **Sites** are saved in the entry as `sites`, a list of `{ "address": "example.com", "includesSubdomains": true }`. **Domain** alone is never enough: the user adds it to the sites with a button.
+- **Limits:** a browser can ask for logins 30 times and get 10 logins or codes in a minute.
 
 ## Summary
 
@@ -55,8 +75,8 @@ The cost is that the app must be installed, running and unlocked. Closing the ap
 | --- | --- | --- |
 | Extension | `extension/`, with its own `package.json` | Popup in TypeScript and React, built with Vite. English and Finnish texts through Crowdin |
 | Host program | `src-tauri/crates/browser-host` | Passes messages between the browser and the app. Holds no data and makes no decisions |
-| Browser module | `src-tauri/src/browser.rs` | Accepts connections, pairs browsers, finds logins and gives them out |
-| Site matching | New crate in `src-tauri/crates` | Compares a web address with the saved sites. Separate, so it can be tested thoroughly |
+| Browser module | `src-tauri/src/browser` | Accepts connections, pairs browsers, finds logins and gives them out |
+| Site matching | `src-tauri/crates/site-match` | Compares a web address with the saved sites. Separate, so it can be tested thoroughly |
 | App view | **Tools > Browsers** | Turns the feature on, and lists and removes paired browsers |
 
 ### Pairing a browser
@@ -77,9 +97,10 @@ The cost is that the app must be installed, running and unlocked. Closing the ap
 
 | Message | Answer |
 | --- | --- |
-| `hello` | Protocol version, and whether the app is locked, unlocked or signed out |
-| `pair` | Accepted or refused |
-| `find` with an address | Names, user names and whether each is in a shared folder |
+| `hello` with the public key | Protocol version and a random value to sign |
+| `prove` with the signature | Whether the browser is paired, and for a paired one if the app is locked, unlocked or signed out |
+| `pair` with a name | The code to compare. The user accepts the browser in the app |
+| `find` with an address | Names, user names, and whether each is in a shared folder and has one-time codes |
 | `get` with an entry and the address | User name and password |
 | `code` with an entry and the address | The current one-time code, never the 2FA key |
 | `save` with an address and a login | Received. The user finishes saving in the app |
@@ -127,7 +148,7 @@ A web page must never get a login the user didn't choose for that exact site.
 
 **What this can't prevent:** a malicious program running as the same user could imitate a browser or read its files. Pairing makes that harder and visible, but not impossible. The help pages should say so.
 
-The extension asks for `activeTab`, `scripting`, `storage` and `nativeMessaging`. [`activeTab`](https://developer.chrome.com/docs/extensions/develop/concepts/activeTab) gives access to a page only after the user opens the extension there, so the browser doesn't warn about reading all websites.
+The extension asks for `activeTab`, `scripting` and `nativeMessaging`. [`activeTab`](https://developer.chrome.com/docs/extensions/develop/concepts/activeTab) gives access to a page only after the user opens the extension there, so the browser doesn't warn about reading all websites.
 
 ## Browsers and stores
 
