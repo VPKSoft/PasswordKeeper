@@ -38,6 +38,9 @@
     "resources": [],
     "shortDescription": "",
     "linux": {
+      "appimage": {
+        "bundleMediaFramework": true
+      },
       "deb": {
         "depends": []
       }
