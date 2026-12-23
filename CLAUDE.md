@@ -31,7 +31,7 @@ Tests of the whole app with a real server, only on Windows (details in `tests/ap
 
 Apart from those, only the file encryption, the one-time codes and the libraries in `src-tauri/crates` have unit tests. The tests of the app find things by their English texts and CSS classes, so changing those can break them. When you change what the user can do, change or add a step in `tests/app`, and see it fail without your change.
 
-`PasswordKeeper-help/` is a separate Docusaurus site with its own `package.json` (`npm start`, `npm run build`). Pushes to `develop` that touch it deploy to GitHub Pages at once, so say what isn't released. The pages describe the coming server version; until it is released, a notice about that is in `announcementBar` of `docusaurus.config.js`.
+`PasswordKeeper-help/` is a separate Docusaurus site with its own `package.json` (`npm start`, `npm run build`). Pushes to `develop` that touch it deploy to GitHub Pages at once, so say what isn't released.
 
 ## Architecture
 
@@ -101,4 +101,4 @@ Apart from those, only the file encryption, the one-time codes and the libraries
 
 ## Releases
 
-The app and the server have the same semantic version. `docs/versioning.md` tells which number to raise. Change it only with `npm run set-version -- major|minor|patch|X.Y.Z`, which updates every file that has it; CI runs `npm run check-version`. Pushing to a `release/**` branch runs the release publishing workflow. The main development branch is `develop`.
+The app and the server have the same semantic version. `docs/versioning.md` tells which number to raise. Change it only with `npm run set-version -- major|minor|patch|X.Y.Z`, which updates every file that has it; CI runs `npm run check-version`. Pushing to a `release/**` branch publishes the version, with the notes in `docs/release-notes`. The main development branch is `develop`.

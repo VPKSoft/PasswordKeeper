@@ -30,5 +30,8 @@ The first command changes every file that has the version: `package.json`, `pack
 ## Release
 
 1. Set the version in `develop`. A version that has been released is never used again.
-2. Push the code to a branch named `release/X.Y.Z`. **This publishes the release at once**, with the tag `app-vX.Y.Z`, and the app starts to offer the update to users.
-3. Tell in the release notes what changed. For a major version, begin with what the users and the admin must do.
+2. Tell what changed in `docs/release-notes/X.Y.Z.md`. For a major version, begin with what the users and the admin must do. The app shows only the number of the new version, not these notes.
+3. Raise the version in the commands of the [README](../README.md#the-server) and the [help](../PasswordKeeper-help/docs/admin/install-server.md) that get the code of the server.
+4. To try the version first, download the installers from the latest run of the workflow **Lint & Test deployment package**. They are kept for a week.
+5. Push the code to a branch named `release/X.Y.Z`. **This publishes the release** with the tag `app-vX.Y.Z` when it has been built for all three systems, and the app starts to offer the update to users. If a build fails, the release stays a draft. Run the failed jobs again to continue.
+6. Delete the branch.

@@ -1,3 +1,5 @@
+# Publishes the version when a release/X.Y.Z branch is pushed. See docs/versioning.md.
+# The release is a draft until all three systems have been built, so the app doesn't offer an incomplete update.
 name: 'Release publish'
 on:
   push:
@@ -6,8 +8,47 @@ on:
   
   workflow_dispatch:
 
+concurrency:
+  group: release-publish
+
 jobs:
+  create-draft:
+    name: Create the draft
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      tag: ${{ steps.draft.outputs.tag }}
+      id: ${{ steps.draft.outputs.id }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Check that the version is the same everywhere
+        run: node util/Version.mjs check
+      - name: Create the draft with its release notes
+        id: draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="$(node -p 'require("./package.json").version')"
+          tag="app-v$version"
+          if ! gh release view "$tag" >/dev/null 2>&1; then
+            gh release create "$tag" --draft --target "$GITHUB_SHA" \
+              --title "PasswordKeeper v$version" --notes-file "docs/release-notes/$version.md"
+          fi
+          # A new try after a failure continues with the same draft
+          if [ "$(gh release view "$tag" --json isDraft --jq .isDraft)" != true ]; then
+            echo "$tag has already been released." >&2
+            exit 1
+          fi
+          gh release edit "$tag" --target "$GITHUB_SHA" --notes-file "docs/release-notes/$version.md"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "id=$(gh release view "$tag" --json databaseId --jq .databaseId)" >> "$GITHUB_OUTPUT"
+
   publish-tauri:
+    needs: create-draft
     environment: Release
     env: 
       TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
@@ -26,8 +67,6 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 24
-      - name: Check that the version is the same everywhere
-        run: node util/Version.mjs check
       - name: install Rust stable
         uses: dtolnay/rust-toolchain@stable
       - name: install dependencies (ubuntu only)
@@ -47,8 +86,29 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
-          tagName: app-v__VERSION__ # the action automatically replaces \_\_VERSION\_\_ with the app version
-          releaseName: 'PasswordKeeper v__VERSION__'
-          releaseBody: 'See the assets to download this version and install.'
-          releaseDraft: false
-          prerelease: false
+          releaseId: ${{ needs.create-draft.outputs.id }}
+          tagName: ${{ needs.create-draft.outputs.tag }}
+          # Only for the updater. The release already has its notes
+          releaseBody: 'https://github.com/${{ github.repository }}/releases/tag/${{ needs.create-draft.outputs.tag }}'
+
+  publish:
+    name: Publish
+    needs: [create-draft, publish-tauri]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ needs.create-draft.outputs.tag }}
+    steps:
+      - name: Check that the updater finds every system
+        run: |
+          gh release download "$TAG" --pattern latest.json
+          cat latest.json
+          for platform in windows-x86_64 linux-x86_64 darwin-aarch64; do
+            jq --exit-status --arg platform "$platform" --arg tag "$TAG" \
+              '.platforms[$platform] | (.signature | length > 0) and (.url | contains("/releases/download/" + $tag + "/"))' latest.json
+          done
+      - name: Publish the release
+        run: gh release edit "$TAG" --draft=false --latest
