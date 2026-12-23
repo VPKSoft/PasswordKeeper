@@ -177,7 +177,6 @@ const OldEntriesPopup = ({
                         hidePasswordTimeout={10}
                         showCopyButton
                         hideQrAuthPopup
-                        notesFont={options?.notesFont}
                         useHtmlOnNotes={options?.useHtmlOnNotes}
                         defaultUseMarkdown={options?.useMarkdownOnNotes}
                         defaultUseMonospacedFont={options?.useMonospacedFont}

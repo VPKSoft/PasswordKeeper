@@ -1,21 +1,10 @@
 {
     "settings": "Asetukset",
-    "theme": "Teema",
-    "saveFailed": "Asetusten tallennus epäonnistui.",
-    "saveSuccess": "Asetukset tallennettiin onnistuneesti.",
     "lockTimeoutMinutes": "Lukituksen aikakatkaisu (minuuttia)",
     "failedUnlockExitCount": "Sulje ohjelma virheellisten salasanan syöttökertojen jälkeen",
     "saveWindowPosition": "Tallenna ikkunan sijainti",
     "defaultUseMonoSpacedFontOnNotes": "Käytä tasavälistä fonttia oletuksena muistiinpanoissa",
     "defaultUseMarkdownOnNotes": "Käytä Markdown:ia oletuksena muistiinpanoissa",
     "useHtmlIOnNotes": "Käytä HTML:ää muistiinpanoissa",
-    "darkMode": "Tumma tila",
-    "serverAddress": "Palvelimen osoite",
-    "serverUserFullName": "Palvelimen käyttäjän koko nimi",
-    "serverPassword": "Palvelimen salasana",
-    "serverAdminUsername": "Palvelimen ylläpitäjän kayttajänimi",
-    "serverAdminPassword": "Palvelimen ylläpitäjän salasana",
-    "userCollectionToken": "Käyttäjän kokoelman avain",
-    "sharedCollectionToken": "Julkisen kokoelman avain",
-    "serverUsername": "Palvelimen käyttäjän nimi"
+    "darkMode": "Tumma tila"
 }

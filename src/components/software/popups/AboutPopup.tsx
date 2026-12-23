@@ -244,7 +244,6 @@ const StyledAboutPopup = styled(AboutPopup)`
     }
     .LogoImage {
         height: 90%;
-        // margin-left: 25%;
         margin-top: 10px;
         cursor: pointer;
     }

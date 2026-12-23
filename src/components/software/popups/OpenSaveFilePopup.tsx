@@ -90,7 +90,6 @@ const OpenSaveFilePopup = ({
             onClose(userAccepted, fileName, password);
             setPassword("");
             setPassword2("");
-            // eslint-disable-next-line unicorn/no-useless-undefined
             setFileName(undefined);
         },
         [onClose]
@@ -236,9 +235,6 @@ const StyledOpenSaveFilePopup = styled(OpenSaveFilePopup)`
     flex-direction: column;
     height: 100%;
     background-color: ${props => (props.darkMode ? darkModeMenuBackground : lightModeMenuBackground)};
-    .Popup-entryEditor {
-        height: 100%;
-    }
     .Popup-ButtonRow {
         display: flex;
         width: 100%;

@@ -11,12 +11,5 @@
     "qrSuccess": "QR-koodi luettu onnistuneesti.",
     "otpSelectAccount": "QR-koodissa on useita tilejä. Valitse tälle kohteelle käytettävä tili:",
     "otpSelectAccountPlaceholder": "Valitse tili",
-    "otpAccountNotSupported": "{{name}} (ei tuettu)",
-    "updateCheckFailed": "Päivityksen tarkistus epäonnistui virheellä '{{error}}'.",
-    "updateCheckError": "Päivityksen tarkistusvirhe",
-    "passwordMustBe8Characters": "Salasanan pitää olla vähintään 8 merkkiä pitkä",
-    "passwordMustContainUppercase": "Salasanassa pitää olla vähintään yksi iso kirjain",
-    "passwordMustContainLowercase": "Salasanassa pitää olla vähintään yksi pieni kirjain",
-    "passwordMustContainNumber": "Salasanassa pitää olla vähintään yksi numero",
-    "passwordMustContainSpecialCharacter": "Salasanassa pitää olla vähintään yksi erikoismerkki"
+    "otpAccountNotSupported": "{{name}} (ei tuettu)"
 }

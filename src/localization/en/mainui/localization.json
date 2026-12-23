@@ -17,7 +17,6 @@
     "orMode": "Search mode: OR",
     "searchLabel": "Search",
     "clearSearch": "Clear search",
-    "qrCodeTitle": "Read QR code from image",
     "readQrCodeTitle": "Read QR code",
     "displayQrCodeTitle": "View QR code",
     "qrCodePopupTitle": "QR code"

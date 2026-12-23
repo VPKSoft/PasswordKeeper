@@ -118,7 +118,6 @@ const HtmlEditor = ({
                 value={safeValue}
                 config={joditConfig}
                 // For some reason the useCallBack function doesn't work in this case, need to use function that is regenerated on each render.
-                // eslint-disable-next-line react/jsx-no-bind
                 onBlur={onChangeCallback} // preferred to use only this option to update the content for performance reasons
             />
         </div>

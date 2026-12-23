@@ -51,37 +51,6 @@ type CssFont = {
 };
 
 /**
- * Creates a CSS style declaration of the specified {@link CssFont}.
- * @param font The {@link CssFont} specifying the font style data.
- * @returns The CSS styling for the font.
- */
-const makeFont = (font?: CssFont) => {
-    let result = "";
-
-    if (!font) {
-        return result;
-    }
-
-    if (font.fontSize) {
-        result += `font-size: ${font.fontSize};\n`;
-    }
-
-    if (font.fontFamily) {
-        result += `font-family: ${font.fontFamily};\n`;
-    }
-
-    if (font.fontWeight) {
-        result += `font-weight: ${font.fontWeight};\n`;
-    }
-
-    if (font.FontStyle) {
-        result += `font-style: ${font.FontStyle};\n`;
-    }
-
-    return result;
-};
-
-/**
  * An entry or a directory of the vault on the server.
  */
 type VaultItem = {
@@ -147,7 +116,7 @@ type GeneralEntry<T> = {
 type FileOptions = {
     /** A value indicating whether to use markdown by default on entry editing and rendering. */
     useMarkdownOnNotes?: boolean;
-    /** An optional CSS style for the entry notes rendering. */
+    /** An optional CSS style for the notes. Not used, but the files of earlier versions may have it. */
     notesFont?: CssFont;
     /** A value indicating whether to use monospaced font by default on entry editing and rendering. */
     useMonospacedFont?: boolean;
@@ -164,14 +133,5 @@ const isDataEntry = (value: DataEntry | GeneralEntry<unknown>): value is DataEnt
     return (value as DataEntry).id !== undefined;
 };
 
-/**
- * A type guard for the {@link GeneralEntry} type.
- * @param value Either {@link DataEntry} or {@link GeneralEntry} type to check if the parameter is of type of {@link GeneralEntry}.
- * @returns `true` if the specified parameter type was {@link GeneralEntry}; otherwise false.
- */
-const isGeneralEntry = <T>(value: DataEntry | GeneralEntry<T>): value is GeneralEntry<T> => {
-    return (value as GeneralEntry<T>).type !== undefined;
-};
-
-export { isDataEntry, isGeneralEntry, makeFont };
-export type { DataEntry, GeneralEntry, FileData, FileOptions, CssFont };
+export { isDataEntry };
+export type { DataEntry, GeneralEntry, FileData, FileOptions };

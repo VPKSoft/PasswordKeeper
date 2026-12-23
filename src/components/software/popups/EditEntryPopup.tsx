@@ -29,7 +29,7 @@ import { styled } from "styled-components";
 import { type Locales, useLocalize } from "../../../I18n";
 import { canWrite } from "../../../misc/DataUtils";
 import { ModifyType } from "../../../types/Enums";
-import type { CssFont, DataEntry } from "../../../types/PasswordEntry";
+import type { DataEntry } from "../../../types/PasswordEntry";
 import type { CommonProps } from "../../Types";
 import { darkModeMenuBackground, lightModeMenuBackground } from "../../app/AntdConstants";
 import { StyledEntryEditor } from "../EntryEditor";
@@ -58,8 +58,6 @@ type EditEntryPopupProps = {
     useHtmlOnNotes: boolean | undefined;
     /** The current application locale used by the i18next library. */
     locale: Locales;
-    /** An optional font definition for the notes area. */
-    notesFont?: CssFont;
     /** A value indicating whether to use dark mode with the application. */
     darkMode: boolean;
     /** Occurs when the popup has been closed. */
@@ -81,7 +79,6 @@ const EditEntryPopup = ({
     allTags,
     defaultUseMarkdown,
     defaultUseMonospacedFont,
-    notesFont,
     useHtmlOnNotes,
     locale,
     darkMode,
@@ -181,7 +178,6 @@ const EditEntryPopup = ({
                     showQrViewButton={false}
                     defaultUseMarkdown={defaultUseMarkdown}
                     defaultUseMonospacedFont={defaultUseMonospacedFont}
-                    notesFont={notesFont}
                     useHtmlOnNotes={useHtmlOnNotes}
                     locale={locale}
                     darkMode={darkMode}

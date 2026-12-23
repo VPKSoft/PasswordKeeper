@@ -42,8 +42,6 @@ type TagBoxProps = {
     placeHolder?: string | undefined;
     /** Occurs when the {@link TagBoxComponent} value has been changed. */
     onChange: (values: string[]) => void;
-    /** Occurs when user created an item (tag) which doesn't already exist int the {@link dataSource}. */
-    onCustomItemCreating: (value: string) => void;
 } & CommonProps;
 
 /**
@@ -58,7 +56,6 @@ const TagBoxComponent = ({
     value,
     placeHolder,
     onChange,
-    onCustomItemCreating,
 }: TagBoxProps) => {
     const options = React.useMemo(() => {
         const result: SelectProps["options"] = [];
@@ -69,18 +66,6 @@ const TagBoxComponent = ({
         }
         return result;
     }, [dataSource]);
-
-    const handleChange = React.useCallback(
-        (values: string[]) => {
-            for (const value of values) {
-                if (!dataSource?.some(f => f === value)) {
-                    onCustomItemCreating(value.trim());
-                }
-            }
-            onChange(values);
-        },
-        [dataSource, onChange, onCustomItemCreating]
-    );
 
     if (readOnly) {
         return (
@@ -98,7 +83,7 @@ const TagBoxComponent = ({
             mode="tags"
             value={value ?? []}
             placeholder={placeHolder}
-            onChange={handleChange}
+            onChange={onChange}
             options={options}
         />
     );

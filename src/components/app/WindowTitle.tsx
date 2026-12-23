@@ -3,7 +3,7 @@ import classNames from "classnames";
 import * as React from "react";
 import { styled } from "styled-components";
 import { useLocalize } from "../../I18n";
-import { AppIcon, MdiClose, MdiWindowMaximize, MdiWindowMinimize } from "../../utilities/app/Images";
+import { AppIcon } from "../../utilities/app/Images";
 import type { CommonProps } from "../Types";
 const appWindow = getCurrentWebviewWindow();
 
@@ -215,4 +215,4 @@ const StyledTitle = styled(WindowTitle)`
     }
 `;
 
-export { StyledTitle, titleColorConfigDark, titleColorConfigLight };
+export { StyledTitle };

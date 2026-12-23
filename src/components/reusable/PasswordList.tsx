@@ -1,6 +1,5 @@
 import {
     ClockCircleOutlined,
-    FolderOpenFilled,
     FolderOpenOutlined,
     TagsOutlined,
     TeamOutlined,
@@ -11,7 +10,6 @@ import Tree from "antd/es/tree/Tree";
 import classNames from "classnames";
 import * as React from "react";
 import { styled } from "styled-components";
-import { useLocalize } from "../../I18n";
 import type { DataEntry } from "../../types/PasswordEntry";
 import type { CommonProps } from "../Types";
 import { darkModeMenuBackground, lightModeMenuBackground } from "../app/AntdConstants";
@@ -254,11 +252,6 @@ const filterOr = (value: DataEntry, search: string) => {
 };
 
 const StyledPasswordList = styled(PasswordList)`
-    .PasswordList-imageCell {
-        display: flex;
-        align-items: center;
-        flex-flow: column;
-    }
     background-color: ${props => (props.darkMode ? darkModeMenuBackground : lightModeMenuBackground)};
 `;
 
