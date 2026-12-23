@@ -28,8 +28,10 @@ SOFTWARE.
 use browser_host::{frame, message_len, read_message, write_message, Listener};
 use std::{
     fs,
+    io::ErrorKind,
     path::Path,
     process::{Child, Command, Stdio},
+    time::Duration,
 };
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 
@@ -39,12 +41,20 @@ fn start(folder: &Path) -> Child {
     if !program.exists() {
         fs::copy(env!("CARGO_BIN_EXE_password-keeper-browser-host"), &program).unwrap();
     }
-    Command::new(program)
-        .arg("chrome-extension://example/")
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .spawn()
-        .unwrap()
+    loop {
+        let result = Command::new(&program)
+            .arg("chrome-extension://example/")
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .spawn();
+        match result {
+            // On Linux, a program that another test starts at the same time holds the new copy open for a moment
+            Err(error) if error.kind() == ErrorKind::ExecutableFileBusy => {
+                std::thread::sleep(Duration::from_millis(10));
+            }
+            result => return result.unwrap(),
+        }
+    }
 }
 
 fn ask(host: &mut Child, message: &str) -> Option<String> {
