@@ -1,0 +1,113 @@
+{
+    "extensionName": {
+        "message": "PasswordKeeper"
+    },
+    "extensionDescription": {
+        "message": "Fills in the logins you have saved in the PasswordKeeper app. The app must be open and unlocked."
+    },
+    "loading": {
+        "message": "Connecting to the app…"
+    },
+    "notPaired": {
+        "message": "This browser isn't connected to the PasswordKeeper app yet."
+    },
+    "connect": {
+        "message": "Connect"
+    },
+    "compareCode": {
+        "message": "Open the app and accept this browser, if the app shows the same code:"
+    },
+    "openAgain": {
+        "message": "Then open this extension again."
+    },
+    "noLogins": {
+        "message": "There are no logins for this site. Add the site to a login in the app, under Sites for browsers."
+    },
+    "notEncrypted": {
+        "message": "This page isn't encrypted. Others in the network may see what you send."
+    },
+    "shared": {
+        "message": "shared"
+    },
+    "fillCode": {
+        "message": "Code"
+    },
+    "fillCodeHint": {
+        "message": "Fill in the one-time code"
+    },
+    "saveLogin": {
+        "message": "Save a login for this site"
+    },
+    "userName": {
+        "message": "User name"
+    },
+    "password": {
+        "message": "Password"
+    },
+    "sendToApp": {
+        "message": "Continue in the app"
+    },
+    "sentToApp": {
+        "message": "Finish saving in the PasswordKeeper app."
+    },
+    "filled": {
+        "message": "Filled in."
+    },
+    "codeFilled": {
+        "message": "The code was filled in."
+    },
+    "error_failed": {
+        "message": "Something went wrong. Try again."
+    },
+    "error_no_connection": {
+        "message": "The PasswordKeeper app wasn't found. In the app, open Tools > Browsers and allow the extension to connect."
+    },
+    "error_app_not_running": {
+        "message": "The PasswordKeeper app isn't open, or the connection is turned off in Tools > Browsers."
+    },
+    "error_disabled": {
+        "message": "The connection is turned off. Turn it on in the app in Tools > Browsers."
+    },
+    "error_unsupported_protocol": {
+        "message": "The app and the extension don't work together. Update both."
+    },
+    "error_locked": {
+        "message": "The app is locked. Unlock it, and open this extension again."
+    },
+    "error_signed_out": {
+        "message": "Sign in to the app, and open this extension again."
+    },
+    "error_not_paired": {
+        "message": "This browser was removed in the app. Open this extension again to connect it."
+    },
+    "error_not_a_site": {
+        "message": "Logins can be filled in only on web pages."
+    },
+    "error_not_found": {
+        "message": "This login is no longer available for this site. Open this extension again."
+    },
+    "error_no_code": {
+        "message": "The app can't calculate a code for this login. Check its 2FA key."
+    },
+    "error_too_many_requests": {
+        "message": "Too many requests. Wait a minute and try again."
+    },
+    "error_too_long": {
+        "message": "The user name or the password is too long to fill in."
+    },
+    "error_offline": {
+        "message": "The app has no connection to the server, so nothing can be saved."
+    },
+    "error_no_fields": {
+        "message": "No login fields were found on the page. You can copy the login from the app."
+    },
+    "error_no_code_field": {
+        "message": "No field for a one-time code was found on the page. You can copy the code from the app."
+    },
+    "error_page_changed": {
+        "message": "The page has changed. Open this extension again."
+    },
+    "error_page_closed": {
+        "message": "The browser doesn't let extensions use this page."
+    }
+}

@@ -35,6 +35,12 @@ const places = [
     { file: "package.json", pattern: /^(\t"version": ")([^"]*)/m },
     { file: "package-lock.json", pattern: /^(\t"version": ")([^"]*)/m },
     { file: "package-lock.json", pattern: /^(\t\t"": \{\n\t\t\t"name": "password-keeper",\n\t\t\t"version": ")([^"]*)/m },
+    { file: "extension/package.json", pattern: /^(\t"version": ")([^"]*)/m },
+    { file: "extension/package-lock.json", pattern: /^(\t"version": ")([^"]*)/m },
+    {
+        file: "extension/package-lock.json",
+        pattern: /^(\t\t"": \{\n\t\t\t"name": "password-keeper-extension",\n\t\t\t"version": ")([^"]*)/m,
+    },
     { file: "src-tauri/tauri.conf.json", pattern: /^( {2}"version": ")([^"]*)/m },
     { file: "src-tauri/Cargo.toml", pattern: /^(\[package\]\nname = "password_keeper"\nversion = ")([^"]*)/m },
     { file: "src-tauri/Cargo.lock", pattern: /^(name = "password_keeper"\nversion = ")([^"]*)/m },

@@ -1,0 +1,113 @@
+{
+    "extensionName": {
+        "message": "PasswordKeeper"
+    },
+    "extensionDescription": {
+        "message": "Täyttää PasswordKeeper-sovellukseen tallentamasi kirjautumistiedot. Sovelluksen on oltava auki ja lukitsematta."
+    },
+    "loading": {
+        "message": "Yhdistetään sovellukseen…"
+    },
+    "notPaired": {
+        "message": "Tätä selainta ei ole vielä yhdistetty PasswordKeeper-sovellukseen."
+    },
+    "connect": {
+        "message": "Yhdistä"
+    },
+    "compareCode": {
+        "message": "Avaa sovellus ja hyväksy tämä selain, jos sovellus näyttää saman koodin:"
+    },
+    "openAgain": {
+        "message": "Avaa sitten tämä laajennus uudelleen."
+    },
+    "noLogins": {
+        "message": "Tälle sivustolle ei ole kirjautumistietoja. Lisää sivusto kirjautumistietoon sovelluksen kohdassa Sivustot selaimille."
+    },
+    "notEncrypted": {
+        "message": "Tätä sivua ei ole salattu. Muut verkossa voivat nähdä, mitä lähetät."
+    },
+    "shared": {
+        "message": "jaettu"
+    },
+    "fillCode": {
+        "message": "Koodi"
+    },
+    "fillCodeHint": {
+        "message": "Täytä kertakäyttökoodi"
+    },
+    "saveLogin": {
+        "message": "Tallenna kirjautumistieto tälle sivustolle"
+    },
+    "userName": {
+        "message": "Käyttäjänimi"
+    },
+    "password": {
+        "message": "Salasana"
+    },
+    "sendToApp": {
+        "message": "Jatka sovelluksessa"
+    },
+    "sentToApp": {
+        "message": "Viimeistele tallennus PasswordKeeper-sovelluksessa."
+    },
+    "filled": {
+        "message": "Täytetty."
+    },
+    "codeFilled": {
+        "message": "Koodi täytettiin."
+    },
+    "error_failed": {
+        "message": "Jokin meni vikaan. Yritä uudelleen."
+    },
+    "error_no_connection": {
+        "message": "PasswordKeeper-sovellusta ei löytynyt. Avaa sovelluksessa Työkalut > Selaimet ja salli laajennuksen yhdistää."
+    },
+    "error_app_not_running": {
+        "message": "PasswordKeeper-sovellus ei ole auki, tai yhteys on poistettu käytöstä kohdassa Työkalut > Selaimet."
+    },
+    "error_disabled": {
+        "message": "Yhteys on poistettu käytöstä. Ota se käyttöön sovelluksen kohdassa Työkalut > Selaimet."
+    },
+    "error_unsupported_protocol": {
+        "message": "Sovellus ja laajennus eivät toimi yhdessä. Päivitä molemmat."
+    },
+    "error_locked": {
+        "message": "Sovellus on lukittu. Avaa lukitus ja avaa sitten tämä laajennus uudelleen."
+    },
+    "error_signed_out": {
+        "message": "Kirjaudu sovellukseen ja avaa sitten tämä laajennus uudelleen."
+    },
+    "error_not_paired": {
+        "message": "Tämä selain on poistettu sovelluksessa. Yhdistä se avaamalla tämä laajennus uudelleen."
+    },
+    "error_not_a_site": {
+        "message": "Kirjautumistietoja voi täyttää vain verkkosivuilla."
+    },
+    "error_not_found": {
+        "message": "Tämä kirjautumistieto ei ole enää käytettävissä tällä sivustolla. Avaa tämä laajennus uudelleen."
+    },
+    "error_no_code": {
+        "message": "Sovellus ei voi laskea koodia tälle kirjautumistiedolle. Tarkista sen 2FA-avain."
+    },
+    "error_too_many_requests": {
+        "message": "Liian monta pyyntöä. Odota minuutti ja yritä uudelleen."
+    },
+    "error_too_long": {
+        "message": "Käyttäjänimi tai salasana on liian pitkä täytettäväksi."
+    },
+    "error_offline": {
+        "message": "Sovelluksella ei ole yhteyttä palvelimeen, joten mitään ei voi tallentaa."
+    },
+    "error_no_fields": {
+        "message": "Sivulta ei löytynyt kirjautumiskenttiä. Voit kopioida tiedot sovelluksesta."
+    },
+    "error_no_code_field": {
+        "message": "Sivulta ei löytynyt kenttää kertakäyttökoodille. Voit kopioida koodin sovelluksesta."
+    },
+    "error_page_changed": {
+        "message": "Sivu on vaihtunut. Avaa tämä laajennus uudelleen."
+    },
+    "error_page_closed": {
+        "message": "Selain ei anna laajennusten käyttää tätä sivua."
+    }
+}
