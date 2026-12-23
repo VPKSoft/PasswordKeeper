@@ -8,9 +8,14 @@
 #                        restart the server afterwards.
 #   ./setup.sh --test    Also creates the database for the automatic tests.
 #   ./setup.sh --docker  Creates the passwords and starts everything with Docker Compose instead.
+#   ./setup.sh --docker --network
+#                        Also accepts connections from other computers of the local network. This is
+#                        remembered for the next time.
 #   ./setup.sh --docker --domain passwords.example.com
-#                        Also accepts encrypted connections (HTTPS) from other computers to that
-#                        address. The address is remembered for the next time.
+#                        Also accepts connections from the internet to that address, and gets a
+#                        certificate for it. The address is remembered for the next time.
+#
+# All connections are encrypted (HTTPS).
 #
 # PGHOST, PGPORT, PGUSER and PGPASSWORD can be used to choose the PostgreSQL server and superuser.
 set -euo pipefail
@@ -21,12 +26,14 @@ host="${PGHOST:-localhost}"
 port="${PGPORT:-5432}"
 use_docker=false
 use_test=false
+use_network=false
 domain=
 
 while [ $# -gt 0 ]; do
     case "$1" in
         --docker) use_docker=true ;;
         --test) use_test=true ;;
+        --network) use_network=true ;;
         --domain) domain="${2:-}"; shift ;;
         *) echo "Unknown option: $1" >&2; exit 2 ;;
     esac
@@ -35,6 +42,17 @@ done
 
 if [ -n "$domain" ] && { ! $use_docker || ! [[ "$domain" =~ ^[A-Za-z0-9.-]+$ ]]; }; then
     echo "Use --domain together with --docker, and give only the name, such as passwords.example.com." >&2
+    exit 2
+fi
+
+if $use_network && { ! $use_docker || [ -n "$domain" ]; }; then
+    echo "Use --network together with --docker, and without --domain." >&2
+    exit 2
+fi
+# These can't have a certificate that other computers trust
+if [ -n "$domain" ] && ! [[ "$domain" =~ \.[A-Za-z][A-Za-z0-9-]*$ ]] ||
+    [[ "$domain" =~ \.(local|internal|localhost|home\.arpa)$ ]]; then
+    echo "$domain isn't an address on the internet. For a local network, use --network instead." >&2
     exit 2
 fi
 
@@ -107,11 +125,16 @@ if $use_docker; then
     if [ -n "$domain" ]; then
         # Docker Compose reads this file by itself
         printf 'COMPOSE_PROFILES=https\nPASSWORD_KEEPER_DOMAIN=%s\n' "$domain" > "$root/.env"
+    elif $use_network; then
+        printf 'PASSWORD_KEEPER_BIND=0.0.0.0\n' > "$root/.env"
     fi
     docker compose --project-directory "$root" up --detach --build
-    echo "The server is running at http://localhost:${PASSWORD_KEEPER_PORT:-8080}"
+    echo "The server is running at https://localhost:${PASSWORD_KEEPER_PORT:-8443}"
+    if $use_network; then
+        echo "Other computers can use the name or the IP address of this computer instead of localhost"
+    fi
     if [ -n "$domain" ]; then echo "Other computers can use https://$domain"; fi
-    echo "The code for creating the admin account is in the log: docker compose logs server"
+    echo "The server code and the code for creating the admin account are in the log: docker compose logs server"
     exit 0
 fi
 

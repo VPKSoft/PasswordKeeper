@@ -113,6 +113,7 @@ pub async fn run() {
             load_image_file,
             server::server_status,
             server::server_is_setup_required,
+            server::server_trust,
             server::server_open_invitation,
             server::server_create_keys,
             server::server_discard_keys,

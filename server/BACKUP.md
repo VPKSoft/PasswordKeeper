@@ -1,6 +1,6 @@
 # Back up and restore the server
 
-Everything the server needs is in one PostgreSQL database, `password_keeper`. Back it up at least once a day, and try restoring it now and then.
+Everything the server needs is in one PostgreSQL database, `password_keeper`, and in [the key of the server](#the-key-of-the-server). Back up the database at least once a day, and try restoring it now and then. The key doesn't change, so one backup of it is enough.
 
 - **A backup can't open any passwords.** They are encrypted with keys that only the users have. Users still need their own master password and account key, or the recovery key, after restoring.
 - **Keep it private anyway.** It shows the names of the users and groups, who shares with whom, and the audit log.
@@ -52,6 +52,20 @@ find /path/to/backups -name 'password-keeper-*.dump' -mtime +30 -delete
 
 Without Docker, the task can't answer when PostgreSQL asks for a password. Put it in the [password file](https://www.postgresql.org/docs/18/libpq-pgpass.html) of the user who runs the task.
 
+## The key of the server
+
+The app recognizes the server by its key. If the key is lost, the server creates a new one, and every user must get the new [server code](README.md#the-server-code) before the app connects again.
+
+**Keep the key secret, and apart from the other backups.** It opens no passwords, but whoever has it can imitate the server.
+
+With Docker:
+
+```sh
+docker compose cp server:/data/key/server.key server.key
+```
+
+Without Docker, copy `server.key` from the folder in the [README](README.md#the-server-code).
+
 ## Check a backup
 
 Restore it to a separate database, which doesn't affect the server:
@@ -98,10 +112,15 @@ The backup is good if there are no errors, and the number of entries and the lat
 
    If it says that the database is being used by others, something is still connected to it, such as the server.
 
-4. Run the setup script again, with the same options as when installing. It updates the tables if the server is newer than the backup. With Docker it also starts the server; otherwise start it yourself.
-5. Check that `/health/ready` answers `Healthy`.
+4. On a new computer, restore also the key of the server. Without Docker, copy `server.key` to its folder over the new one. With Docker, run this in the folder where it is:
 
-On a new computer with a `.internal` or `.home.arpa` address, the server also has a new root certificate. Each computer must be set to trust it, as described in the [README](README.md#connections-from-other-computers).
+   ```sh
+   docker run --rm -v password-keeper_server-key:/key -v "${PWD}:/backup:ro" postgres:18-alpine install -o 1654 -g 1654 -m 600 /backup/server.key /key/server.key
+   ```
+
+5. Run the setup script again, with the same options as when installing. It updates the tables if the server is newer than the backup. With Docker it also starts the server; otherwise start it yourself.
+   If you use `--domain` and restored the key, also run `docker compose restart https`, so that it notices the new certificate.
+6. Check that `/health/ready` answers `Healthy`.
 
 ## After restoring
 

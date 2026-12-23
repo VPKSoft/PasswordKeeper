@@ -22,7 +22,6 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 */
 
-using System.Net;
 using PasswordKeeper.Server.Security;
 
 namespace PasswordKeeper.Server.Endpoints;
@@ -45,14 +44,14 @@ public static class RequestChecks
         });
 
     /// <summary>
-    /// Refuses unencrypted requests, except those to the same computer.
+    /// Refuses unencrypted requests, also from the same computer.
     /// </summary>
     /// <remarks>
     /// The request has already been sent, but this shows a wrong setup before it is taken into use.
     /// </remarks>
     public static void UseHttpsRequirement(this IApplicationBuilder app) => app.Use(async (http, next) =>
     {
-        if (http.Request.IsHttps || IsLocal(http.Request.Host.Host))
+        if (http.Request.IsHttps)
         {
             await next(http);
             return;
@@ -60,8 +59,4 @@ public static class RequestChecks
 
         await ApiProblem.HttpsRequired().ExecuteAsync(http);
     });
-
-    private static bool IsLocal(string host) =>
-        string.Equals(host, "localhost", StringComparison.OrdinalIgnoreCase)
-        || (IPAddress.TryParse(host.Trim('[', ']'), out var address) && IPAddress.IsLoopback(address));
 }

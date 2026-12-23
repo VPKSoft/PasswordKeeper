@@ -112,6 +112,21 @@ const ServerAccountView = ({ status, locale, onSignOut, onRemoveCopy, onSessionL
                 bordered
                 items={[
                     { key: "server", label: ls("server"), children: status.server },
+                    ...(status.serverCode
+                        ? [
+                              {
+                                  key: "serverCode",
+                                  label: ls("serverCode"),
+                                  children: (
+                                      <>
+                                          {status.serverCode}
+                                          <br />
+                                          {ls("serverCodeHint")}
+                                      </>
+                                  ),
+                              },
+                          ]
+                        : []),
                     {
                         key: "user",
                         label: ls("user"),

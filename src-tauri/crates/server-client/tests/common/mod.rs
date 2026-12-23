@@ -24,13 +24,24 @@ SOFTWARE.
 
 //! What the tests with a real server share.
 
-use server_client::{MemoryStore, NewKeys, NoOfflineStore, Result, ServerClient};
+use server_client::{KnownServers, MemoryStore, NewKeys, NoOfflineStore, Result, ServerClient};
 use zeroize::Zeroizing;
 
 pub const PASSWORD: &str = "correct horse battery";
 
 pub fn client(device: &str) -> ServerClient {
-    ServerClient::new(MemoryStore::default(), NoOfflineStore, device)
+    ServerClient::new(
+        MemoryStore::default(),
+        NoOfflineStore,
+        KnownServers::default(),
+        device,
+    )
+}
+
+/// Gives the client the server code from the environment, like a user who has got it from the admin.
+pub async fn trust(client: &ServerClient, server: &str) {
+    let code = std::env::var("PASSWORD_KEEPER_TEST_SERVER_CODE").expect("the server code");
+    client.trust_server(server, &code).await.unwrap();
 }
 
 pub fn text(value: &str) -> Zeroizing<String> {

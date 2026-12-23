@@ -24,7 +24,9 @@ SOFTWARE.
 
 using System.ComponentModel;
 using System.Diagnostics;
+using System.Net;
 using System.Text;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Hosting.Server.Features;
 using Microsoft.EntityFrameworkCore;
@@ -48,14 +50,16 @@ public class ClientTests
 
         await TestServer.DeleteUsersAsync();
         await using var server = new TestServer();
-        server.UseKestrel(0);
+        server.UseKestrel(options => options.Listen(IPAddress.Loopback, 0, listen => listen.UseHttps()));
         server.StartServer();
         var address = server.Services.GetRequiredService<IServer>().Features
-            .Get<IServerAddressesFeature>()!.Addresses.First().Replace("[::]", "localhost");
+            .Get<IServerAddressesFeature>()!.Addresses.First();
+        Assert.StartsWith("https://", address);
 
         var result = await RunCargoAsync(
             $"test --manifest-path \"{FindManifest()}\" --locked -p server-client --test {test} -- --ignored",
             ("PASSWORD_KEEPER_TEST_SERVER", address),
+            ("PASSWORD_KEEPER_TEST_SERVER_CODE", server.ServerCode),
             ("PASSWORD_KEEPER_TEST_SETUP_CODE", server.SetupCode));
         Assert.True(result!.Value.ExitCode == 0, result.Value.Output);
         Assert.Contains("1 passed", result.Value.Output);

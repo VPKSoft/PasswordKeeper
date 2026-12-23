@@ -11,28 +11,44 @@ The server for sharing passwords between devices and users: ASP.NET Core on .NET
 
 This creates random passwords in `secrets/` and starts PostgreSQL, Flyway and the server. Run it again after an update. Keep `secrets/`: the database can't be opened without its passwords.
 
-Only the same computer can connect to the server, at `http://localhost:8080`. Set `PASSWORD_KEEPER_PORT` to use another port.
+Only the same computer can connect to the server, at `https://localhost:8443`. Set `PASSWORD_KEEPER_PORT` to use another port.
 
 ### Connections from other computers
 
-Give the address of the server to the script. It is remembered for the next time.
+All connections use HTTPS with TLS 1.3. The choice is remembered in the file `.env` for the next time; delete the file to allow only the same computer again.
+
+**In a local network:**
+
+```sh
+./setup.sh --docker --network      # Linux and macOS
+./setup.ps1 -Docker -Network       # Windows
+```
+
+The address is the name or the IP address of the computer with the port, such as `https://nas:8443`. No certificate has to be bought or installed, as the app recognizes the server by its [server code](#the-server-code).
+
+**From the internet,** give the address to the script:
 
 ```sh
 ./setup.sh --docker --domain passwords.example.com      # Linux and macOS
 ./setup.ps1 -Docker -Domain passwords.example.com       # Windows
 ```
 
-This adds [Caddy](https://caddyserver.com), which accepts only TLS 1.3 connections and gets the certificate by itself. The address must lead to this computer, and ports 80 and 443 must be open from the internet.
+This adds [Caddy](https://caddyserver.com), which gets a certificate from a certificate authority by itself. The address must lead to this computer, and ports 80 and 443 must be open from the internet. The app needs no server code for this address.
 
-In a local network, use a name that ends with `.internal` or `.home.arpa`. Caddy then creates its own certificate, and each computer must be set to trust its root certificate:
+## The server code
 
-```sh
-docker compose cp https:/data/caddy/pki/authorities/local/root.crt .
-```
+The server creates its own key and a self-signed certificate at the first start. Such a certificate alone proves nothing, so the app asks for the server code when it connects for the first time. The code is calculated from the server's key.
+
+- **Where it is:** in the log at each start, in the invitations, and in the app in **Tools > Server account**. It isn't secret, but it must come from someone you trust. That is what keeps others from imitating the server.
+- **If the app says that the server is not the same as before,** the key has changed, or someone is imitating the server. The app sends nothing before the user gives a new code.
+- **The key needs a backup,** as described in [Back up and restore the server](BACKUP.md#the-key-of-the-server). If it is lost, every user needs the new code.
+- **If someone else may have got the key,** stop the server, delete `server.key`, start the server and give the new code to every user. Until then the one with the key could imitate the server.
+
+Without Docker, the key is in `%LOCALAPPDATA%\PasswordKeeperServer` on Windows and usually in `~/.local/share/PasswordKeeperServer` on Linux. Change the folder with the setting `ServerKey:Folder`, or the environment variable `ServerKey__Folder`.
 
 ## Create the admin account
 
-When there is no admin, the server writes a setup code to its log each time it starts. With Docker, see it with `docker compose logs server`. The code is used once, for creating the admin account. In the app, select **Tools > Server account > Set up a new server**.
+When there is no admin, the server writes a setup code to its log each time it starts. With Docker, see it with `docker compose logs server`. The code is used once, for creating the admin account. In the app, select **Tools > Server account > Set up a new server**. The app also asks for the [server code](#the-server-code), which is in the same log.
 
 ## Install without Docker
 
@@ -51,7 +67,7 @@ On Linux and macOS, install PostgreSQL 18 and the .NET 10 SDK, and use `./setup.
 
 The script creates the database and its users, updates the tables and stores the connection string in the .NET user secrets. It downloads Flyway to `.tools/` if it isn't installed. Run it again after getting new migrations, and then restart the server, as the database passwords change every time.
 
-For connections from other computers, give a certificate to the server with the [Kestrel settings](https://learn.microsoft.com/aspnet/core/fundamentals/servers/kestrel/endpoints), or put an HTTPS proxy in front of it and set `BehindProxy=true`. With that setting the server trusts the client address it is told, so only the proxy may be able to connect to it. Without encryption, the API answers only to `localhost`.
+The server is at `https://localhost:8443`. For connections from other computers, start it with `--urls https://*:8443`. To use a certificate from a certificate authority, give it with the [Kestrel settings](https://learn.microsoft.com/aspnet/core/fundamentals/servers/kestrel/endpoints) in `Kestrel:Certificates:Default`, or put an HTTPS proxy in front of the server and set `BehindProxy=true`. With that setting the server trusts the client address it is told, so only the proxy may be able to connect to it. Without encryption, the API answers to nobody, not even to the same computer.
 
 ## Backups
 

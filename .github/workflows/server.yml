@@ -75,8 +75,15 @@ jobs:
       - name: Install
         run: ./setup.sh --docker
 
+      - name: Get the certificate of the server
+        run: |
+          for attempt in $(seq 30); do
+            docker compose cp server:/data/certificate/server.crt server.crt && break
+            sleep 2
+          done
+
       - name: Check that the server is ready
-        run: curl --fail --silent --show-error --retry 30 --retry-delay 2 --retry-all-errors http://localhost:8080/health/ready
+        run: curl --fail --silent --show-error --retry 30 --retry-delay 2 --retry-all-errors --cacert server.crt https://localhost:8443/health/ready
 
       - name: Check that the database can't be reached from outside
         run: |
@@ -85,13 +92,33 @@ jobs:
 
       - name: Install again, keeping the data
         run: |
+          docker compose logs server | grep -o 'server code .*' > code.txt
           docker compose down
           ./setup.sh --docker
-          curl --fail --silent --show-error --retry 30 --retry-delay 2 --retry-all-errors http://localhost:8080/health/ready
+          curl --fail --silent --show-error --retry 30 --retry-delay 2 --retry-all-errors --cacert server.crt https://localhost:8443/health/ready
 
-      - name: Check the encrypted connections
+      - name: Check that the server is still the same
         run: |
-          ./setup.sh --docker --domain localhost
+          docker compose logs server | grep -qF "$(cat code.txt)"
+
+      - name: Check the connections to the server
+        run: |
+          curl --fail --silent --show-error --cacert server.crt --tlsv1.3 https://localhost:8443/api/setup
+          if curl --silent --cacert server.crt --tls-max 1.2 https://localhost:8443/api/setup; then exit 1; fi
+          if curl --silent --fail http://localhost:8443/api/setup; then exit 1; fi
+          # Only this computer can connect before the network is allowed
+          docker compose port server 8443 | grep -q '^127\.0\.0\.1:'
+          for name in nas nas.local nas.internal 192.168.1.2; do
+            if ./setup.sh --docker --domain "$name"; then exit 1; fi
+          done
+          ./setup.sh --docker --network
+          docker compose port server 8443 | grep -q '^0\.0\.0\.0:'
+
+      - name: Check the connections to a domain
+        run: |
+          # Caddy makes its own certificate for this name, as the runner has no address on the internet
+          printf 'COMPOSE_PROFILES=https\nPASSWORD_KEEPER_DOMAIN=localhost\n' > .env
+          ./setup.sh --docker
           for attempt in $(seq 30); do
             docker compose cp https:/data/caddy/pki/authorities/local/root.crt root.crt && break
             sleep 2
@@ -131,11 +158,29 @@ jobs:
           docker compose cp password-keeper.dump db:/tmp/password-keeper.dump
           docker compose exec -T db pg_restore -U postgres --clean --if-exists --create --exit-on-error --dbname=postgres /tmp/password-keeper.dump
           test "$(count password_keeper)" = "$before"
-          ./setup.sh --docker --domain localhost
-          curl --fail --silent --show-error --retry 30 --retry-delay 2 --retry-all-errors http://localhost:8080/health/ready
+          ./setup.sh --docker
+          curl --fail --silent --show-error --retry 30 --retry-delay 2 --retry-all-errors --cacert server.crt https://localhost:8443/health/ready
           # The server can still save
           sign_in
           test "$(count password_keeper)" -gt "$before"
+
+      - name: Restore the key of the server
+        run: |
+          code="$(grep -oE '[0-9A-Z]{6}(-[0-9A-Z]{6}){4}' code.txt | tail -1)"
+          docker compose cp server:/data/key/server.key server.key
+          docker compose rm --stop --force server https
+          docker volume rm password-keeper_server-key
+          # The server makes a new key
+          ./setup.sh --docker
+          for attempt in $(seq 30); do docker compose logs server | grep -q 'server code' && break; sleep 2; done
+          if docker compose logs server | grep -qF "$code"; then exit 1; fi
+          docker compose stop server
+          docker run --rm -v password-keeper_server-key:/key -v "${PWD}:/backup:ro" postgres:18-alpine install -o 1654 -g 1654 -m 600 /backup/server.key /key/server.key
+          ./setup.sh --docker
+          for attempt in $(seq 30); do docker compose logs server | grep -qF "$code" && break; sleep 2; done
+          docker compose logs server | grep -qF "$code"
+          docker compose restart https
+          curl --fail --silent --show-error --retry 30 --retry-delay 2 --retry-all-errors --cacert root.crt https://localhost/api/setup
 
       - name: Show the logs
         if: failure()

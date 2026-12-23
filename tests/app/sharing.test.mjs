@@ -46,6 +46,7 @@ const step = scenario(
             apps: [maria, other],
         } = environment);
         keys = await createUsers(maria, server, { bob: "member", carol: "member", maria: "manager" });
+        await other.call("server_trust", { server: server.address, code: server.serverCode });
         await other.signInAs(server, "bob", keys.bob);
         await maria.waitForText("[maria @");
         await other.waitForText("[bob @");

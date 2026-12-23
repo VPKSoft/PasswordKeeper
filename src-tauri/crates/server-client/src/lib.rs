@@ -38,6 +38,7 @@ mod client;
 mod data;
 mod error;
 mod keys;
+mod known_servers;
 mod models;
 mod offline;
 mod sharing;
@@ -45,6 +46,7 @@ mod sharing;
 pub use account_keys::{AccountKeyStore, MemoryStore, SystemStore};
 pub use client::{ServerClient, MIN_PASSWORD_LEN};
 pub use error::{codes, Error, Result};
+pub use known_servers::KnownServers;
 pub use models::{
     AccessGrant, AuditEvent, DirectoryAccessInfo, EntryChanges, EntryToDelete, EntryToSave,
     GroupMember, Invitation, Invitee, KnownUser, ManagedGroup, ManagedUser, NewKeys,
