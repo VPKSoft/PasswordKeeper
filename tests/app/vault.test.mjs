@@ -26,7 +26,7 @@ SOFTWARE.
 import assert from "node:assert/strict";
 import { createUsers } from "./support/app.mjs";
 import { outputFile } from "./support/paths.mjs";
-import { waitFor } from "./support/processes.mjs";
+import { sleep, waitFor } from "./support/processes.mjs";
 import { scenario } from "./support/scenario.mjs";
 import { password } from "./support/server.mjs";
 
@@ -38,6 +38,14 @@ const generalId = -1000;
 let app;
 let server;
 let invitation;
+
+const lockPassword = ".LockScreen-form input[type=password]";
+const unlock = async () => {
+    await app.type(lockPassword, password);
+    await app.click("Unlock");
+    await app.waitForItem("Home");
+    await app.waitForNoText("The program is locked");
+};
 
 const step = scenario(import.meta.url, async environment => {
     ({ app, server } = environment);
@@ -121,6 +129,12 @@ step("the first start asks to sign in, and erases a saved file password", async 
         localStorage.setItem("@secure.s.filePassword", "old");
         localStorage.setItem("other", "kept");
     });
+    await app.reload();
+    await app.waitForText("I have an invitation");
+    // There is nothing to lock yet
+    app.lockSystem();
+    await app.waitForNoPopup();
+    assert.ok(!(await app.text()).includes("The program is locked"));
     await app.reload();
     await app.waitForText("I have an invitation");
     assert.deepEqual(
@@ -307,16 +321,49 @@ step("locking hides everything, and only the master password opens it", async ()
     }
     await assert.rejects(app.call("server_vault_contents"), /locked/);
 
-    await app.clickAt(500, 400);
-    await app.type(".ant-modal input[type=password]", "wrong password");
-    await app.click("Ok");
+    // The password can be typed at once, and a click opens nothing
+    await app.wait("the focus", name => document.activeElement.matches(name), lockPassword);
+    await app.clickAt(100, 400);
+    assert.ok((await app.text()).includes("The program is locked"));
+    await app.type(lockPassword, "wrong password");
+    await app.click("Unlock");
     await app.waitForText("Invalid password");
-    await app.clickAt(500, 400);
-    await app.type(".ant-modal input[type=password]", password);
-    await app.click("Ok");
-    await app.waitForItem("Home");
-    await app.waitForNoPopup();
+    await unlock();
     assert.deepEqual(await app.list(), before);
+});
+
+step("locking the system locks the app, also when it is already locked", async () => {
+    await app.select("Mail");
+    const before = await app.list();
+    app.lockSystem();
+    await app.waitForText("The program is locked");
+    await assert.rejects(app.call("server_vault_contents"), /locked/);
+    // A half-typed password doesn't stay there
+    await app.type(lockPassword, "half of the pass");
+    app.lockSystem();
+    await app.wait("an empty field", name => appTest.find(name)?.value === "", lockPassword);
+    await unlock();
+    assert.deepEqual(await app.list(), before);
+});
+
+step("the app locks itself after a while, but not when that is turned off", async () => {
+    const setTimeout = async minutes => {
+        await app.run(value => {
+            const settings = JSON.parse(localStorage.getItem("settings"));
+            localStorage.setItem("settings", JSON.stringify({ ...settings, lock_timeout: value }));
+        }, minutes);
+        await app.reload();
+    };
+    const { lock_timeout: usual } = await app.run(() => JSON.parse(localStorage.getItem("settings")));
+    await setTimeout(0);
+    await app.waitForItem("Home");
+    await app.clickAt(600, 600);
+    await sleep(1000);
+    assert.ok(!(await app.text()).includes("The program is locked"));
+    await setTimeout(0.02);
+    await app.waitForText("The program is locked");
+    await setTimeout(usual);
+    await unlock();
 });
 
 step("signing out leaves nothing in the view", async () => {

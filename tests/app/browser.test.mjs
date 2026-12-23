@@ -306,11 +306,9 @@ step("a locked app gives nothing", async () => {
     await opened.waitForText("The app is locked");
     assert.equal((await readValues()).password, "");
     await (await browser.openPopup()).waitForText("The app is locked");
-    await app.clickAt(500, 400);
-    await app.type(`${popup} input[type=password]`, password);
-    await app.click("Ok");
+    await app.type(".LockScreen-form input[type=password]", password);
+    await app.click("Unlock");
     await app.waitForItem("Web");
-    await app.waitForNoPopup();
 });
 
 step("a removed browser gets nothing", async () => {

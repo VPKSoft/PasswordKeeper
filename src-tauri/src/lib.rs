@@ -42,6 +42,7 @@ mod config;
 mod encryption;
 mod fonts;
 mod server;
+mod system_lock;
 
 /// Keeps the window from moving to another page. The window has no address bar, so the page would look like the app.
 fn stay_in_app<R: tauri::Runtime>() -> tauri::plugin::TauriPlugin<R> {
@@ -94,6 +95,7 @@ pub async fn run() {
         .setup(|app| {
             app.manage(server::create_client(app.handle()));
             app.manage(browser::create(app.handle())?);
+            system_lock::start(app.handle());
             Ok(())
         })
         .plugin(stay_in_app())

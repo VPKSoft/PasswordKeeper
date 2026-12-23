@@ -25,6 +25,7 @@ SOFTWARE.
 import * as React from "react";
 import "./App.css";
 import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
 import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
 import { exit } from "@tauri-apps/plugin-process";
 import { open } from "@tauri-apps/plugin-shell";
@@ -36,11 +37,11 @@ import type { CommonProps } from "./components/Types";
 import type { VaultActionNames } from "./components/app/AppMenu";
 import { StyledAppMenuToolbar } from "./components/app/AppMenuToolbar";
 import { StyledTitle } from "./components/app/WindowTitle";
-import { StyledLockScreenOverlay } from "./components/reusable/LockScreenOverlay";
 import { useNotify } from "./components/reusable/Notify";
 import { StyledPasswordList } from "./components/reusable/PasswordList";
 import { SearchMode, type SearchTextBoxValue } from "./components/reusable/inputs/SearchTextBox";
 import { StyledEntryEditor } from "./components/software/EntryEditor";
+import { StyledLockScreen } from "./components/software/LockScreen";
 import { StyledStartView } from "./components/software/StartView";
 import { VaultNotice } from "./components/software/VaultNotice";
 import { StyledAboutPopup } from "./components/software/popups/AboutPopup";
@@ -54,7 +55,6 @@ import { ImportResultPopup } from "./components/software/popups/ImportResultPopu
 import { StyledOldEntriesPopup } from "./components/software/popups/OldEntriesPopup";
 import { StyledOpenSaveFilePopup } from "./components/software/popups/OpenSaveFilePopup";
 import { StyledPreferencesPopup } from "./components/software/popups/PreferencesPopup";
-import { StyledQueryPasswordPopup } from "./components/software/popups/QueryPasswordPopup";
 import { StyledServerPopup } from "./components/software/popups/ServerPopup";
 import { StyledSharingPopup } from "./components/software/popups/SharingPopup";
 import { useAntdTheme, useAntdToken } from "./context/AntdThemeContext";
@@ -108,8 +108,8 @@ const App = ({ className }: AppProps) => {
     const [aboutVisible, setAboutVisible] = React.useState(false);
     const [serverVisible, setServerVisible] = React.useState(false);
     const [browsersVisible, setBrowsersVisible] = React.useState(false);
-    const [viewLocked, setViewLocked] = React.useState(false);
-    const [lockPasswordQueryVisible, setLockPasswordQueryVisible] = React.useState(false);
+    // Grows each time the view is locked, also if it already was, so that a half-typed password is erased.
+    const [lockCount, setLockCount] = React.useState(0);
     const [timeOut, setTimeOut] = React.useState(10);
     const [passwordFailedCount, setPasswordFailedCount] = React.useState(0);
     const [searchTextBoxValue, setSearchTextBoxValue] = React.useState<SearchTextBoxValue>(searchBoxValueEmpty);
@@ -238,7 +238,7 @@ const App = ({ className }: AppProps) => {
 
     // A call back to lock the main window and close the popups if any.
     const lockView = React.useCallback(() => {
-        setViewLocked(true);
+        setLockCount(count => count + 1);
         // Hide the entry editor to hide sensitive data.
         setEditEntry(null);
         setEntryEditVisible(false);
@@ -250,7 +250,6 @@ const App = ({ className }: AppProps) => {
         // Hide the dialogs.
         setDialogVisible(false);
         setAboutVisible(false);
-        setLockPasswordQueryVisible(false);
         setPreferencesVisible(false);
         setServerVisible(false);
         setBrowsersVisible(false);
@@ -261,10 +260,22 @@ const App = ({ className }: AppProps) => {
         // Erase the keys of the server account from the memory. The master password is needed to continue.
         vault.lock();
 
-        // Collapse the tree. The categories are allowed to show. Nothing of the vault is kept while it is locked.
-        expandedKeysRef.current = expandedKeys;
-        setExpandedKeys([]);
-    }, [closeNotifications, closeVaultPopups, expandedKeys, vault.lock]);
+        // Collapse the tree. Nothing of the vault is kept while it is locked. Locking again must not forget what was open.
+        if (!vault.isLocked) {
+            expandedKeysRef.current = expandedKeys;
+            setExpandedKeys([]);
+        }
+    }, [closeNotifications, closeVaultPopups, expandedKeys, vault.isLocked, vault.lock]);
+
+    // The system was locked or is going to sleep. The backend has already erased the keys.
+    const lockViewRef = React.useRef(lockView);
+    React.useEffect(() => {
+        lockViewRef.current = lockView;
+    }, [lockView]);
+    React.useEffect(() => {
+        const unlisten = listen("system-locked", () => lockViewRef.current());
+        return () => void unlisten.then(stop => stop());
+    }, []);
 
     // A callback to lock the view after a time interval has elapsed.
     const onViewLockTimeout = React.useCallback(() => {
@@ -272,6 +283,13 @@ const App = ({ className }: AppProps) => {
     }, [lockView]);
 
     const [setTimeoutEnabled, resetTimeOut] = useTimeout(timeOut, onViewLockTimeout, TimeInterval.Minutes);
+
+    // Resetting the time out also enables it, so it must not be done when the user has turned it off.
+    const onUserInteraction = React.useCallback(() => {
+        if (timeOut > 0) {
+            resetTimeOut();
+        }
+    }, [resetTimeOut, timeOut]);
 
     React.useEffect(() => {
         if (settings && setTheme) {
@@ -318,19 +336,12 @@ const App = ({ className }: AppProps) => {
         }
     }, [vault.status]);
 
-    // The view was reloaded while it was locked.
-    React.useEffect(() => {
-        if (vault.isLocked) {
-            setViewLocked(true);
-        }
-    }, [vault.isLocked]);
-
     // Enable the time out hook if the view was unlocked.
     React.useEffect(() => {
-        if (settings && !viewLocked) {
+        if (settings && !vault.isLocked) {
             setTimeoutEnabled(settings.lock_timeout > 0);
         }
-    }, [setTimeoutEnabled, viewLocked, settings]);
+    }, [setTimeoutEnabled, vault.isLocked, settings]);
 
     const saveWindow = React.useCallback(async () => {
         if (settings?.save_window_state === true) {
@@ -735,13 +746,6 @@ const App = ({ className }: AppProps) => {
         setAboutVisible(false);
     }, []);
 
-    // A callback to unlock the view locked with an overlay.
-    // If the user has signed in, a password dialog is displayed instead to unlock the view.
-    const lockOverlayClick = React.useCallback(() => {
-        setLockPasswordQueryVisible(vault.isLocked);
-        setViewLocked(false);
-    }, [vault.isLocked]);
-
     // Locks the view via user interaction.
     const lockViewClick = React.useCallback(() => {
         lockView();
@@ -770,27 +774,21 @@ const App = ({ className }: AppProps) => {
         return () => document.removeEventListener("keydown", handleKeyDown);
     }, [handleKeyDown]);
 
-    // A callback to try to unlock the view with the master password.
-    const queryUnlockPassword = React.useCallback(
-        (userAccepted: boolean, password?: string) => {
-            setLockPasswordQueryVisible(false);
-            // The view stays locked while the password is checked, which takes a moment.
-            setViewLocked(true);
-            if (userAccepted && password) {
-                vault
-                    .unlock(password)
-                    .then(() => {
-                        setViewLocked(false);
-                        setExpandedKeys(expandedKeysRef.current);
-                        setPasswordFailedCount(0);
-                    })
-                    .catch(error => {
-                        notifyServerError(error);
-                        if (toServerError(error).code === "wrong_password") {
-                            increaseUnlockFail();
-                        }
-                    });
+    // Opens the vault again with the master password. The view stays locked while the password is checked.
+    const unlockView = React.useCallback(
+        async (password: string) => {
+            try {
+                await vault.unlock(password);
+            } catch (error) {
+                notifyServerError(error);
+                if (toServerError(error).code === "wrong_password") {
+                    increaseUnlockFail();
+                }
+                return false;
             }
+            setExpandedKeys(expandedKeysRef.current);
+            setPasswordFailedCount(0);
+            return true;
         },
         [increaseUnlockFail, notifyServerError, vault.unlock]
     );
@@ -877,7 +875,7 @@ const App = ({ className }: AppProps) => {
             {contextHolder}
             <StyledTitle //
                 title={title}
-                onUserInteraction={resetTimeOut}
+                onUserInteraction={onUserInteraction}
                 darkMode={previewDarkMode ?? settings.dark_mode ?? false}
             />
             <StyledAppMenuToolbar //
@@ -903,11 +901,11 @@ const App = ({ className }: AppProps) => {
             />
             <div //
                 className={classNames(App.name, className)}
-                onMouseDown={resetTimeOut}
-                onMouseUp={resetTimeOut}
-                onMouseMove={resetTimeOut}
-                onKeyDown={resetTimeOut}
-                onKeyUp={resetTimeOut}
+                onMouseDown={onUserInteraction}
+                onMouseUp={onUserInteraction}
+                onMouseMove={onUserInteraction}
+                onKeyDown={onUserInteraction}
+                onKeyUp={onUserInteraction}
             >
                 {isOpen && (
                     <VaultNotice //
@@ -1073,24 +1071,13 @@ const App = ({ className }: AppProps) => {
                     textColor="white"
                     darkMode={previewDarkMode ?? settings.dark_mode ?? false}
                 />
-                <StyledLockScreenOverlay //
-                    lockText={lm("programLockedClickToUnlock")}
-                    onClick={lockOverlayClick}
-                    visible={viewLocked}
-                    backgroundColor={settings?.dark_mode ? "#000000" : "#ffffff"}
-                    foreColor={settings?.dark_mode ? "#FFFFFF" : "#000000"}
-                    backgroundOpacity={1}
-                />
-                {lockPasswordQueryVisible && (
-                    <StyledQueryPasswordPopup //
-                        showCloseButton={false}
-                        verifyMode={false}
-                        initialShowPassword={false}
-                        onClose={queryUnlockPassword}
-                        onExitRequested={exitApp}
-                        visible={lockPasswordQueryVisible}
-                        disableCloseViaKeyboard={true}
+                {vault.isLocked && (
+                    <StyledLockScreen //
+                        key={lockCount}
                         darkMode={previewDarkMode ?? settings.dark_mode ?? false}
+                        onUnlock={unlockView}
+                        onExit={exitClick}
+                        onUserInteraction={onUserInteraction}
                     />
                 )}
                 <FilePreferencesPopupStyled //

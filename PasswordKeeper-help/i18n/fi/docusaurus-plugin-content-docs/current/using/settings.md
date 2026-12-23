@@ -13,7 +13,7 @@ Valitse **Työkalut > Asetukset**. Nämä vaikuttavat vain tähän laitteeseen.
 | Asetus | Mitä se tekee |
 | --- | --- |
 | **Kieli** | Sovelluksen kieli |
-| **Lukituksen aikakatkaisu (minuuttia)** | Lukitsee näkymän, kun sovellusta ei ole käytetty tähän aikaan. Arvolla 0 näkymää ei koskaan lukita itsestään |
+| **Lukituksen aikakatkaisu (minuuttia)** | Lukitsee näkymän, kun sovellusta ei ole käytetty tähän aikaan. Arvolla 0 näkymää ei lukita ajan perusteella. Versiossa 1.0.0 arvo 0 ei toimi, vaan lukitsee näkymän heti |
 | **Sulje ohjelma virheellisten salasanan syöttökertojen jälkeen** | Sulkee sovelluksen, kun väärä salasana on annettu näin monta kertaa. Arvolla 0 sovellus pysyy auki |
 | **Tallenna ikkunan sijainti** | Avaa ikkunan siihen, missä se oli viimeksi |
 | **Tumma tila** | Käyttää tummia värejä |

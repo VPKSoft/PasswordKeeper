@@ -430,9 +430,7 @@ const takePictures = async () => {
     await shoot("account");
     await closePopup();
     await app.clickOn("svg[data-icon=lock]");
-    await app.waitForText(t("The program is locked. Click the view to unlock."));
-    await app.clickAt(500, 400);
-    await app.wait("the password field", () => appTest.find(".ant-modal input[type=password]"));
+    await app.waitForText(t("The program is locked"));
     await shoot("unlock");
 
     // Without a connection

@@ -190,11 +190,16 @@ pub async fn server_recover(
         .await
 }
 
+/// Erases the keys, and what a browser has sent for saving.
+pub fn lock(client: &ServerClient, browsers: &Browsers) {
+    client.lock();
+    browsers.forget();
+}
+
 /// Erases the keys from memory when the view is locked.
 #[tauri::command]
 pub async fn server_lock(client: Client<'_>, browsers: State<'_, Browsers>) -> Result<()> {
-    client.lock();
-    browsers.forget();
+    lock(&client, &browsers);
     Ok(())
 }
 

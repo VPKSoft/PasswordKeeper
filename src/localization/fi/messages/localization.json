@@ -1,6 +1,7 @@
 {
     "fileOpenFail": "Tiedoston avaaminen epäonistui viestillä '{{msg}}'.",
-    "programLockedClickToUnlock": "Ohjelma on lukittu. Klikkaa näkymää poistaaksesi lukitus.",
+    "programLocked": "Ohjelma on lukittu",
+    "exitProgram": "Sulje ohjelma",
     "passwordFailLockWarning": "Virheellinen salasana. Ohjelma lopetetaan {{lockAfter}} virheellisen yrityksen jälkeen.",
     "otpAuthKeyGenFailed": "OTP-avaimen luonti epäonnistui.",
     "qrCodeImageReadFailed": "QR-koodin kuvan dataluku epäonnistui viestillä: '{{message}}'.",

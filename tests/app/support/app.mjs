@@ -23,6 +23,7 @@ SOFTWARE.
 */
 // A running copy of the app and the things a user does in it.
 
+import { spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -70,6 +71,42 @@ export const startApp = async () => {
     }
 };
 
+// Finds the hidden window of the process and sends the same message as Windows does: WM_WTSSESSION_CHANGE
+// with WTS_SESSION_LOCK
+const systemLockScript = `
+param($processId)
+$ErrorActionPreference = 'Stop'
+Add-Type -Namespace Test -Name User32 -MemberDefinition @'
+[DllImport("user32.dll", CharSet = CharSet.Unicode)]
+public static extern IntPtr FindWindowEx(IntPtr parent, IntPtr after, string className, string title);
+[DllImport("user32.dll")]
+public static extern uint GetWindowThreadProcessId(IntPtr window, out uint processId);
+[DllImport("user32.dll")]
+public static extern IntPtr SendMessage(IntPtr window, uint message, IntPtr type, IntPtr session);
+'@
+$window = [IntPtr]::Zero
+while ($true) {
+    $window = [Test.User32]::FindWindowEx([IntPtr]-3, $window, 'PasswordKeeperSystemLock', [NullString]::Value)
+    if ($window -eq [IntPtr]::Zero) { throw 'The app has no window for the signal.' }
+    $owner = 0
+    [void][Test.User32]::GetWindowThreadProcessId($window, [ref]$owner)
+    if ($owner -eq $processId) { break }
+}
+[void][Test.User32]::SendMessage($window, 0x2B1, [IntPtr]7, [IntPtr]::Zero)
+`;
+
+const sendSystemLock = processId => {
+    const command = `& { ${systemLockScript} } ${processId}`;
+    const encoded = Buffer.from(command, "utf16le").toString("base64");
+    const { status, stderr } = spawnSync("powershell", ["-NoProfile", "-EncodedCommand", encoded], {
+        encoding: "utf8",
+        windowsHide: true,
+    });
+    if (status !== 0) {
+        throw new Error(`The signal could not be sent: ${stderr}`);
+    }
+};
+
 const createApp = (child, page, dispose) => {
     const { send, run, check, problems } = page;
 
@@ -104,6 +141,8 @@ const createApp = (child, page, dispose) => {
             await dispose();
         },
         isRunning: () => isRunning(child),
+        /** Tells the app that Windows has been locked, without locking it. */
+        lockSystem: () => sendSystemLock(child.pid),
 
         async prepare() {
             // The window first has an empty page

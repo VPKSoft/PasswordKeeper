@@ -13,7 +13,7 @@ Select **Tools > Settings**. These affect only this device.
 | Setting | What it does |
 | --- | --- |
 | **Language** | The language of the app |
-| **Lock timeout (minutes)** | Locks the view when the app hasn't been used for this time. With 0 it is never locked by itself |
+| **Lock timeout (minutes)** | Locks the view when the app hasn't been used for this time. With 0 it isn't locked because of the time. In version 1.0.0, 0 doesn't work and locks the view at once |
 | **Exit program after failed password attempts** | Closes the app when a wrong password has been given this many times. With 0 it stays open |
 | **Save window position** | Opens the window where it was the last time |
 | **Dark mode** | Uses dark colors |
