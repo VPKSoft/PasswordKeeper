@@ -24,13 +24,18 @@ SOFTWARE.
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-/// Draws the pages without the graphics card on Linux, as with some of them, such as those of virtual machines, the window
-/// stays empty. The views are simple enough for that. A value the user has given is kept.
+/// Draws the pages without the graphics card on Linux, as with some of them, such as those of virtual machines, or without
+/// the OpenGL ES library the window stays empty. The views are simple enough for that. The values the user has given are
+/// kept.
 #[cfg(target_os = "linux")]
 fn draw_without_graphics_card() {
-    const VARIABLE: &str = "WEBKIT_DISABLE_COMPOSITING_MODE";
-    if std::env::var_os(VARIABLE).is_none() {
-        std::env::set_var(VARIABLE, "1");
+    for variable in [
+        "WEBKIT_DISABLE_COMPOSITING_MODE",
+        "WEBKIT_DISABLE_DMABUF_RENDERER",
+    ] {
+        if std::env::var_os(variable).is_none() {
+            std::env::set_var(variable, "1");
+        }
     }
 }
 
