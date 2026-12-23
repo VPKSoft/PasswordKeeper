@@ -43,4 +43,6 @@ Viimeinen painike tyhjentää haun.
 
 ## Lukitse näkymä {#lock-the-view}
 
-Napsauta työkalurivin lukkoa, kun poistut tietokoneelta. Sovellus myös lukittuu itsestään jonkin ajan kuluttua, ja voit muuttaa aikaa [asetuksissa](settings.md). Jatka napsauttamalla lukittua näkymää ja antamalla pääsalasanasi.
+Napsauta työkalurivin lukkoa, kun poistut tietokoneelta. Sovellus myös lukittuu itsestään jonkin ajan kuluttua, ja voit muuttaa aikaa [asetuksissa](settings.md). Jatka antamalla pääsalasanasi.
+
+Versiota 1.0.0 uudemmat versiot lukittuvat myös, kun lukitset tietokoneen tai se siirtyy lepotilaan. Tallentamattomat muutokset häviävät, kun näkymä lukitaan. Linuxissa tämä riippuu työpöydästä: GNOME, KDE ja Cinnamon kertovat sovellukselle näytön lukitsemisesta, mutta jotkin muut eivät välttämättä kerro. Versiossa 1.0.0 napsauta ensin lukittua näkymää, niin voit antaa salasanan.

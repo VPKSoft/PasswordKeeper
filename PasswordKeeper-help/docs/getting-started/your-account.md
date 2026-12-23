@@ -49,7 +49,7 @@ The app remembers both, so later you need only the master password. If you have 
 
 If the app says later that the server is not the same as before, don't continue before the admin has told you that the server has a new code.
 
-The app signs out when you close it. When the view is locked, the keys are erased from the memory, and you need the master password to continue. Click the locked view to give it.
+The app signs out when you close it. When the view is locked, the keys are erased from the memory, and you need the master password to continue. In version 1.0.0, click the locked view to give it.
 
 ![Unlocking the view](../img/unlock.png)
 

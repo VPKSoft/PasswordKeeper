@@ -43,4 +43,6 @@ The last button clears the search.
 
 ## Lock the view
 
-Click the lock in the toolbar when you leave the computer. The app also locks itself after a while, which you can change in the [settings](settings.md). Click the locked view and give your master password to continue.
+Click the lock in the toolbar when you leave the computer. The app also locks itself after a while, which you can change in the [settings](settings.md). Give your master password to continue.
+
+Versions after 1.0.0 also lock when you lock the computer or it goes to sleep. Changes you haven't saved are lost when the view is locked. On Linux this depends on the desktop: GNOME, KDE and Cinnamon tell the app when the screen is locked, but some others may not. In version 1.0.0, click the locked view first to give the password.

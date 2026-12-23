@@ -49,7 +49,7 @@ Sovellus muistaa molemmat, joten myöhemmin tarvitset vain pääsalasanan. Jos s
 
 Jos sovellus ilmoittaa myöhemmin, että palvelin ei ole sama kuin ennen, älä jatka, ennen kuin pääkäyttäjä on kertonut, että palvelimella on uusi koodi.
 
-Sovellus kirjautuu ulos, kun suljet sen. Kun näkymä on lukittu, avaimet on pyyhitty muistista, ja tarvitset jatkamiseen pääsalasanan. Anna se napsauttamalla lukittua näkymää.
+Sovellus kirjautuu ulos, kun suljet sen. Kun näkymä on lukittu, avaimet on pyyhitty muistista, ja tarvitset jatkamiseen pääsalasanan. Versiossa 1.0.0 anna se napsauttamalla lukittua näkymää.
 
 ![Näkymän lukituksen avaaminen](../img/unlock.png)
 
