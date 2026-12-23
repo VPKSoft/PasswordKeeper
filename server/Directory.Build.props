@@ -1,7 +1,7 @@
 <Project>
   <PropertyGroup>
     <!-- The same as in the app. Change it with "npm run set-version", see docs/versioning.md -->
-    <Version>0.9.2</Version>
+    <Version>1.0.0</Version>
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>

@@ -366,7 +366,7 @@ Each phase ends with something that works and is merged on its own. The file-bas
 - The app is tried on macOS and Linux, including the saved account key, the content security policy and links in notes.
 - The help pages in `PasswordKeeper-help` describe the server version. With the release, remove the notice about it not being released (`announcementBar` in `docusaurus.config.js`).
 - `README.md` describes the server version. With the release, remove the notice about it not being released at the beginning, and the one in **Install**.
-- The version is raised as told in [Versions](versioning.md).
+- The version is 1.0.0. Release it as told in [Versions](versioning.md#release).
 - The release notes tell those who update from 0.9.2 that they need a server, and that they can stay with 0.9.2 if they don't want one. The app updates itself when the user accepts it, and the new version can't show a file without signing in.
 
 ## Not part of the release

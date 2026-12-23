@@ -3,7 +3,7 @@ members = ["crates/server-client", "crates/vault-crypto"]
 
 [package]
 name = "password_keeper"
-version = "0.9.2"
+version = "1.0.0"
 description = "PasswordKeeper"
 authors = ["VPKSoft", "Petteri Kautonen"]
 license = "MIT"
