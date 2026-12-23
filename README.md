@@ -5,7 +5,7 @@ A free and open source password manager for Windows, Linux and macOS. It keeps y
 [![Lint & Test deployment package](https://github.com/VPKSoft/PasswordKeeper/actions/workflows/main-lint-test-deploy.yml/badge.svg)](https://github.com/VPKSoft/PasswordKeeper/actions/workflows/main-lint-test-deploy.yml) [![Server](https://github.com/VPKSoft/PasswordKeeper/actions/workflows/server.yml/badge.svg)](https://github.com/VPKSoft/PasswordKeeper/actions/workflows/server.yml)
 
 > [!IMPORTANT]
-> This page describes the coming version, which **isn't released yet**. The latest release, [0.9.2](https://github.com/VPKSoft/PasswordKeeper/releases/tag/app-v0.9.2), keeps the passwords in an encrypted file and needs no server. See [its own README](https://github.com/VPKSoft/PasswordKeeper/blob/app-v0.9.2/README.md).
+> This page describes the coming version 1.0.0, which **isn't released yet**. The latest release, [0.9.2](https://github.com/VPKSoft/PasswordKeeper/releases/tag/app-v0.9.2), keeps the passwords in an encrypted file and needs no server. See [its own README](https://github.com/VPKSoft/PasswordKeeper/blob/app-v0.9.2/README.md).
 
 ![The main window](PasswordKeeper-help/docs/img/vault.png)
 
