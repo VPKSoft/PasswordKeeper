@@ -119,8 +119,6 @@ The app is made with [Tauri](https://tauri.app): Rust in `src-tauri`, and React 
 
 With [VS Code](https://code.visualstudio.com), install the extensions [CodeLLDB](https://marketplace.visualstudio.com/items?itemName=vadimcn.vscode-lldb), [rust-analyzer](https://marketplace.visualstudio.com/items?itemName=rust-lang.rust-analyzer) and [Tauri](https://marketplace.visualstudio.com/items?itemName=tauri-apps.tauri-vscode), and debug with <kbd>F5</kbd>.
 
-The translations are made in [Crowdin](https://crowdin.com/project/passwordkeeper).
-
 ### Versions
 
 The app and the server have the same version, which follows [Semantic Versioning](https://semver.org). [Versions](docs/versioning.md) tells which number to raise and how to make a release.
