@@ -82,3 +82,34 @@ jobs:
             src-tauri/target/release/bundle/macos/*.app.tar.gz
           if-no-files-found: error
           retention-days: 7
+
+      # The AppImage has its own copies of the libraries, so what is missing is noticed only by starting it
+      - name: Start the AppImage
+        if: matrix.platform == 'ubuntu-24.04'
+        env:
+          APPIMAGE_EXTRACT_AND_RUN: 1
+        run: |
+          sudo apt-get install -y xvfb imagemagick
+          cat > start.sh <<'SCRIPT'
+          ./src-tauri/target/release/bundle/appimage/*.AppImage > appimage.log 2>&1 &
+          app=$!
+          sleep 20
+          import -window root appimage.png
+          kill -0 $app
+          SCRIPT
+          result=0
+          xvfb-run -a -s '-screen 0 1280x900x24' dbus-run-session -- bash -e start.sh || result=$?
+          cat appimage.log
+          if [ $result -ne 0 ]; then echo 'The app has closed.'; exit 1; fi
+          if grep -E 'not found\. Please install|CRITICAL|Aborting' appimage.log; then exit 1; fi
+
+      - name: Keep the picture and the log of the AppImage
+        if: always() && matrix.platform == 'ubuntu-24.04'
+        uses: actions/upload-artifact@v7
+        with:
+          name: appimage-start
+          path: |
+            appimage.png
+            appimage.log
+          if-no-files-found: ignore
+          retention-days: 7
