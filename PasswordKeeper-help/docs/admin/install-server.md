@@ -91,6 +91,8 @@ Then set up the [daily backups](maintenance.md#backups), and [add the users](use
 | Problem | What to do |
 | --- | --- |
 | The app says that the server doesn't answer | Check that `docker compose ps` shows the server as running, that the address begins with `https://` and has the port, and that a firewall doesn't block it. Other computers can connect only with `--network` or `--domain` |
+| `unknown flag: --project-directory`, or the Compose plugin is missing | Docker is installed without its Compose plugin. With the packages of Ubuntu, run `sudo apt install docker-compose-v2 docker-buildx`. With the packages of Docker, run `sudo apt install docker-compose-plugin docker-buildx-plugin`. For others, see [Install Docker Compose](https://docs.docker.com/compose/install/) |
+| Permission denied when connecting to Docker on Linux | Run the commands with `sudo` |
 | The setup code is wrong | The server has been started again. Take the latest code from the log |
 | The server code is not right | Copy it again from the log. If it is the same as the one you gave, something else answers at the address |
 | Something else | Look at `docker compose logs`. It has no passwords |

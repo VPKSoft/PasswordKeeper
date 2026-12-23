@@ -107,6 +107,18 @@ connection_string() {
 }
 
 if $use_docker; then
+    if ! command -v docker >/dev/null; then
+        echo "Docker was not found. Install it first: https://docs.docker.com/get-started/get-docker/" >&2
+        exit 1
+    fi
+    # Without the plugin, Docker only complains about an unknown flag
+    if ! docker compose version >/dev/null 2>&1; then
+        echo "The Compose plugin of Docker is missing. Install it with one of these, depending on where Docker is from:" >&2
+        echo "  Packages of Ubuntu:  sudo apt install docker-compose-v2 docker-buildx" >&2
+        echo "  Packages of Docker:  sudo apt install docker-compose-plugin docker-buildx-plugin" >&2
+        echo "  Other systems:       https://docs.docker.com/compose/install/" >&2
+        exit 1
+    fi
     secrets="$root/secrets"
     # The database keeps the passwords it was created with, so existing ones are not replaced
     if [ ! -f "$secrets/app_connection_string" ]; then

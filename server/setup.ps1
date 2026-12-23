@@ -99,6 +99,13 @@ if ($Domain -and ($Domain -notmatch '\.[a-z][a-z0-9-]*$' -or $Domain -match '\.(
 }
 
 if ($Docker) {
+    if (-not (Get-Command docker -ErrorAction SilentlyContinue)) {
+        throw 'Docker was not found. Install it first: https://docs.docker.com/get-started/get-docker/'
+    }
+    docker compose version | Out-Null
+    if ($LASTEXITCODE -ne 0) {
+        throw 'The Compose plugin of Docker is missing. Install it first: https://docs.docker.com/compose/install/'
+    }
     $secrets = Join-Path $PSScriptRoot 'secrets'
     # The database keeps the passwords it was created with, so existing ones are not replaced
     if (-not (Test-Path (Join-Path $secrets 'app_connection_string'))) {
