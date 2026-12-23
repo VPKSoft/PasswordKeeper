@@ -70,3 +70,15 @@ jobs:
 
       - name: Test deploy
         run: npm run tauri build
+
+      # For trying the app before a release. These aren't meant for users
+      - name: Keep the installers for a while
+        uses: actions/upload-artifact@v7
+        with:
+          name: PasswordKeeper-${{ matrix.platform }}
+          path: |
+            src-tauri/target/release/bundle/appimage/*.AppImage
+            src-tauri/target/release/bundle/nsis/*-setup.exe
+            src-tauri/target/release/bundle/macos/*.app.tar.gz
+          if-no-files-found: error
+          retention-days: 7
