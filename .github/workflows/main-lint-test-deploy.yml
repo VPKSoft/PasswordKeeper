@@ -51,6 +51,9 @@ jobs:
           node-version: 24
           cache: 'npm' # Set this to npm, yarn or pnpm.
 
+      - name: Check that the version is the same everywhere
+        run: node util/Version.mjs check
+
       - name: Install frontend dependencies
         # If you don't have `beforeBuildCommand` configured you may want to build your frontend here too.
         run: npm install # Change this to npm, yarn or pnpm.

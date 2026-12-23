@@ -45,6 +45,10 @@ jobs:
         with:
           dotnet-version: '10.0.x'
 
+      - name: Check that the server has the same version as the app
+        run: node util/Version.mjs check
+        working-directory: .
+
       - name: Set up the databases
         run: ./setup.sh --test
         env:
