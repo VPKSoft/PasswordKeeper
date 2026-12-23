@@ -41,6 +41,11 @@ The signed formats changed, so shared folders, and all other data saved to a ser
 - Someone the user shares with for the first time is trusted as the server shows them, unless the users compare their fingerprints. The same is true of a whole folder that a new device sees for the first time, if someone who has had its key helps the server.
 - A device that synchronizes for the first time, or for the first time after someone was removed, can't tell if an entry with the old key was saved before the removal.
 
+**Found after the review, on 2026-12-23:** the content security policy doesn't cover opening pages, downloads and WebRTC, and WebView2 sent the request of a page before the app stopped it. A script inside the page could have sent data out that way. No way for a note to run a script is known. On Windows the page now has no network at all (`block_network` in [lib.rs](../src-tauri/src/lib.rs)), which [notes.test.mjs](../tests/app/notes.test.mjs) tests. What is left:
+
+- The page can still use the app's own commands, so a script could sign in to a server of the attacker's with data in the user name, or open a web address in the browser.
+- On macOS and Linux only the policy and the check of opened pages are in use. What gets past them there hasn't been tried.
+
 **Smaller points:** a shared folder shown as a personal one no longer opens, and the file password is no longer stored, as the file mode has been removed. The others haven't been changed.
 
 The tests in [security-review-tests.rs](security-review-tests.rs) work only with the reviewed version, as the attacks fail now and the signed formats are different.
