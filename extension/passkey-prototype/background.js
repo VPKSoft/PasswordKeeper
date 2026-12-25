@@ -19,17 +19,17 @@ const start = async tabId => {
     });
 };
 
-// The access lasts while the user stays on the site, so the next page of the same site can be prepared too
+// In Chrome the access lasts while the user stays on the site, so the next page of the same site can be prepared too.
+// Without access the address is missing and the start fails
 chrome.tabs.onUpdated.addListener((tabId, { status }, { url }) => {
-    if (status !== "loading" || !tabs.has(tabId)) {
+    if (!status || !tabs.has(tabId)) {
         return;
     }
-    // The address is given only while there is access
-    if (url && new URL(url).origin === tabs.get(tabId)) {
-        start(tabId).catch(() => tabs.delete(tabId));
-    } else {
+    if (url && new URL(url).origin !== tabs.get(tabId)) {
         tabs.delete(tabId);
+        return;
     }
+    start(tabId).catch(() => status === "complete" && tabs.delete(tabId));
 });
 
 const confirm = async text => {

@@ -28,7 +28,7 @@ execFileSync(
 const page = `<!doctype html><title>Test</title>
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'nonce-test'; require-trusted-types-for 'script'">
 <script nonce="test">
-const early = navigator.credentials.get.bind(navigator.credentials);
+window.early = navigator.credentials.get.bind(navigator.credentials);
 const toBytes = text => Uint8Array.from(text, c => c.charCodeAt(0));
 const show = promise => {
     window.result = undefined;
@@ -41,13 +41,13 @@ const show = promise => {
         error => { window.result = { error: error.name }; }
     );
 };
-const create = (rpId, excluded = []) => show(navigator.credentials.create({ publicKey: {
+window.create = (rpId, excluded = []) => show(navigator.credentials.create({ publicKey: {
     challenge: toBytes("challenge-1"), rp: { id: rpId, name: "Test" },
     user: { id: toBytes("user-1"), name: "maria", displayName: "Maria" },
     pubKeyCredParams: [{ type: "public-key", alg: -7 }],
     excludeCredentials: excluded.map(id => ({ type: "public-key", id: Uint8Array.fromBase64(id, { alphabet: "base64url" }) })),
 } }));
-const get = rpId => show(navigator.credentials.get({ publicKey: { challenge: toBytes("challenge-2"), rpId } }));
+window.get = rpId => show(navigator.credentials.get({ publicKey: { challenge: toBytes("challenge-2"), rpId } }));
 </script>`;
 
 const results = [];
@@ -142,11 +142,22 @@ try {
     await check("a function the page saved earlier is NOT replaced (known limit)", async () =>
         assert.equal(await browser.run(() => early.name.includes("get") && early.isPasskeyPrototype), undefined)
     );
-    await check("the next page of the same site works without opening the extension again", async () => {
-        await browser.open(`${site}/login`);
-        await waitFor("the functions to be replaced", isReplaced, 3000);
-        await signIn();
-    });
+    const next = `${site}/login`;
+    if (name === "firefox") {
+        await check("the next page of the same site needs opening the extension again (known limit)", async () => {
+            await browser.open(next);
+            await assert.rejects(waitFor("the functions to be replaced", isReplaced, 3000));
+            await browser.openPopup();
+            await browser.closePopup();
+            await signIn();
+        });
+    } else {
+        await check("the next page of the same site works without opening the extension again", async () => {
+            await browser.open(next);
+            await waitFor("the functions to be replaced", isReplaced, 3000);
+            await signIn();
+        });
+    }
     await check("another site gets nothing", async () => {
         await browser.open("https://example.org/");
         assert.equal(await isReplaced(), false);
