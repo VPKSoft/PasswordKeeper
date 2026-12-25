@@ -1,0 +1,12 @@
+{
+    "manifest_version": 3,
+    "name": "PasswordKeeper passkey prototype",
+    "version": "0.0.1",
+    "action": { "default_popup": "popup.html" },
+    "background": { "service_worker": "background.js", "scripts": ["background.js"], "type": "module" },
+    "permissions": ["activeTab", "scripting"],
+    "minimum_chrome_version": "137",
+    "browser_specific_settings": {
+        "gecko": { "id": "password-keeper@vpksoft.github.io", "strict_min_version": "140.0" }
+    }
+}

@@ -54,12 +54,18 @@ const findProgram = name => {
  * @param certificate The certificate for the encrypted pages.
  * @param getPage Gets the HTML of a page by its path.
  * @param name The browser: `chrome`, `edge` or `firefox`.
+ * @param folder The folder of another extension than the built one.
  */
-export const startBrowser = async (certificate, getPage, name = process.env.TEST_BROWSER ?? "chrome") => {
+export const startBrowser = async (
+    certificate,
+    getPage,
+    name = process.env.TEST_BROWSER ?? "chrome",
+    folder = undefined
+) => {
     const pages = await startPages(certificate, getPage);
     const [securePort, port] = pages.ports;
     if (name === "firefox") {
-        return await startFirefox(pages);
+        return await startFirefox(pages, folder);
     }
     const profile = mkdtempSync(join(tmpdir(), "password-keeper-browser-test-"));
     const child = spawn(
@@ -140,7 +146,9 @@ export const startBrowser = async (certificate, getPage, name = process.env.TEST
         return { targetId, run, send: (method, params) => send(method, params, sessionId) };
     };
 
-    const { id: extensionId } = await send("Extensions.loadUnpacked", { path: join(testExtension, "chromium") });
+    const { id: extensionId } = await send("Extensions.loadUnpacked", {
+        path: folder ?? join(testExtension, "chromium"),
+    });
     const isPopup = url => url === `chrome-extension://${extensionId}/popup.html`;
     const tab = await waitFor("the tab", () => findTarget("tab", url => url === "about:blank"));
     const page = await attach(await findTarget("page", url => url === "about:blank"));
@@ -174,6 +182,15 @@ export const startBrowser = async (certificate, getPage, name = process.env.TEST
             await send("Extensions.triggerAction", { id: extensionId, targetId: tab.targetId });
             const popup = await attach(await waitFor("the popup", () => findTarget("page", isPopup)));
             return await usePopup(popup.run);
+        },
+        /** Runs a function in another page of the extension, and waits for the page to open. */
+        async runInExtension(path, action, ...args) {
+            const isRight = url => url.startsWith(`chrome-extension://${extensionId}/${path}`);
+            const target = await attach(await waitFor(path, () => findTarget("page", isRight)));
+            await waitFor("the page to be ready", () =>
+                target.run(() => document.querySelector("main")?.getAttribute("aria-busy") === "false")
+            );
+            return await target.run(action, ...args);
         },
         /** Closes the browser, but keeps its profile. */
         async close() {

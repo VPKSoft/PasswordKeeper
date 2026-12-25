@@ -1,0 +1,24 @@
+# Only for the branch of the prototype
+name: Passkey prototype
+
+on:
+  push:
+    branches: [passkey-prototype]
+
+permissions:
+  contents: read
+
+jobs:
+  try:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chrome, edge, firefox]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: node tests/app/passkey-prototype.mjs ${{ matrix.browser }}

@@ -80,8 +80,9 @@ const connectTo = async port => {
 /**
  * Starts Firefox with a new profile and the extension. The functions are the same as those of the other browsers.
  * @param pages The web pages of the test.
+ * @param folder The folder of the extension.
  */
-export const startFirefox = async pages => {
+export const startFirefox = async (pages, folder = join(testExtension, "firefox")) => {
     const program = process.env.TEST_FIREFOX ?? join(process.env.ProgramFiles, "Mozilla Firefox", "firefox.exe");
     if (!existsSync(program)) {
         throw new Error("Firefox wasn't found. Give the path of firefox.exe in the environment variable TEST_FIREFOX.");
@@ -141,7 +142,7 @@ export const startFirefox = async pages => {
     const run = (action, ...args) => runIn("content", action, args);
     const runInWindow = (action, ...args) => runIn("chrome", action, args);
 
-    await send("Addon:Install", { path: join(testExtension, "firefox"), temporary: true });
+    await send("Addon:Install", { path: folder, temporary: true });
 
     const isPopupOpen = () => runInWindow(() => document.querySelector("browser.webextension-popup-browser") !== null);
 
@@ -211,6 +212,32 @@ export const startFirefox = async pages => {
             }, extensionId);
             await waitFor("the popup", isPopupOpen);
             return await usePopup(runInPopup);
+        },
+        /** Runs a function in another page of the extension, and waits for the page to open. */
+        async runInExtension(path, action, ...args) {
+            await send("Marionette:SetContext", { value: "content" });
+            const own = await send("WebDriver:GetWindowHandle");
+            try {
+                await waitFor(path, async () => {
+                    for (const handle of await send("WebDriver:GetWindowHandles")) {
+                        await send("WebDriver:SwitchToWindow", { handle, focus: false });
+                        const isReady = await run(
+                            wanted =>
+                                location.protocol === "moz-extension:" &&
+                                location.pathname === `/${wanted}` &&
+                                document.querySelector("main")?.getAttribute("aria-busy") === "false",
+                            path
+                        );
+                        if (isReady) {
+                            return true;
+                        }
+                    }
+                    return false;
+                });
+                return await run(action, ...args);
+            } finally {
+                await send("WebDriver:SwitchToWindow", { handle: own.value, focus: false });
+            }
         },
         /** Closes Firefox, but keeps its profile. */
         async close() {
