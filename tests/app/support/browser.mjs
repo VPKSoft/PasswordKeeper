@@ -166,6 +166,8 @@ export const startBrowser = async (certificate, getPage, name = process.env.TEST
         profile,
         /** Runs a function in the open page. */
         run: page.run,
+        /** Clicks an element of the page like the user. */
+        click: selector => page.run(wanted => document.querySelector(wanted).click(), selector),
         async open(url) {
             await browser.closePopup();
             const { errorText } = await page.send("Page.navigate", { url });

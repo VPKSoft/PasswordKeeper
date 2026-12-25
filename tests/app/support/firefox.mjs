@@ -217,6 +217,12 @@ export const startFirefox = async pages => {
         profile,
         run,
         isPopupOpen,
+        /** Clicks an element of the page like the user. A click made by a script isn't enough for Firefox. */
+        async click(selector) {
+            await send("Marionette:SetContext", { value: "content" });
+            const { value } = await send("WebDriver:FindElement", { using: "css selector", value: selector });
+            await send("WebDriver:ElementClick", { id: Object.values(value)[0] });
+        },
         async open(url) {
             await browser.closePopup();
             await send("Marionette:SetContext", { value: "content" });

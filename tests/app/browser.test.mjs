@@ -74,6 +74,7 @@ const form = `
 const passkeyPage = `
     <meta http-equiv="Content-Security-Policy"
         content="default-src 'none'; script-src 'nonce-test'; require-trusted-types-for 'script'">
+    <button>Passkey</button>
     <script nonce="test">
         for (const name of ["create", "get"]) {
             CredentialsContainer.prototype[name] = async () => ({ toJSON: () => "browser " + name });
@@ -81,8 +82,7 @@ const passkeyPage = `
         const toBytes = text => Uint8Array.from(text, character => character.charCodeAt(0));
         const fromText = text => toBytes(atob(text.replaceAll("-", "+").replaceAll("_", "/")));
         const toList = ids => ids.map(id => ({ type: "public-key", id: fromText(id) }));
-        window.ask = (action, id, ids = [], more = {}) => {
-            window.result = undefined;
+        const ask = (action, id, ids = [], more = {}) => {
             const publicKey = {
                 create: {
                     challenge: toBytes("challenge 1"),
@@ -102,6 +102,7 @@ const passkeyPage = `
                 error => { window.result = { error: error.name }; }
             );
         };
+        document.querySelector("button").addEventListener("click", () => ask(...window.asked));
     </script>`;
 
 const pages = {
@@ -363,9 +364,14 @@ const openForPasskey = async (origin = site) => {
     await opened.waitForText("You can now use the passkey button");
     await browser.closePopup();
 };
-const askPasskey = async (action, ...args) => {
+/** Clicks the button of the page, as the extension opens its window again only after a click of the user. */
+const askPasskey = async (...asked) => {
     await waitForTurn();
-    await browser.run((name, values) => void window.ask(name, ...values), action, args);
+    await browser.run(values => {
+        window.asked = values;
+        window.result = undefined;
+    }, asked);
+    await browser.click("button");
 };
 const getPasskeyResult = () => waitFor("the answer to the page", () => browser.run(() => window.result));
 const waitForNoWindow = () => waitFor("the window to close", async () => !(await browser.isWindowOpen()));
