@@ -9,3 +9,11 @@ A separate test extension that shows whether passkeys of websites can work with 
 Try it: `node tests/app/passkey-prototype.mjs chrome`, or `edge` or `firefox`. It needs `openssl`. The pages are local, so it doesn't tell how real sites behave.
 
 Known limits: a page that asks for a passkey while loading, or has saved the original function, gets the browser's own dialog. Only the main frame is handled, and suggestions in text fields (`mediation: "conditional"`) are left to the browser.
+
+## Results
+
+Tried on 2026-12-25 on Windows with local pages. Creating, signing in, cancelling and refusing another site's passkey work in Chrome, Edge and Firefox, with a strict content security policy in the page.
+
+In Chrome and Edge the next page of the same site works too. In Firefox the extension must be opened again after each page change.
+
+Not tried: real sites, other extensions with passkeys, and macOS or Linux.
