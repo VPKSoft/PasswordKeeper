@@ -28,7 +28,7 @@ The extension gets logins from the running desktop app, not from the server. The
 
 One extension codebase covers Chrome, Edge and other Chromium browsers, and Firefox 140 or later.
 
-**Not in the first version:** payment cards, addresses and the user's own fields, suggestions inside web pages, filling without a click, passkeys, Safari and phones. Firefox for Android [doesn't offer native messaging](https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/API/runtime/connectNative) to ordinary extensions.
+**Not in the first version:** payment cards, addresses and the user's own fields, suggestions inside web pages, filling without a click, Safari and phones. [Passkeys](#passkeys) come in version 1.2.0. Firefox for Android [doesn't offer native messaging](https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/API/runtime/connectNative) to ordinary extensions.
 
 ## Decisions
 
@@ -105,6 +105,10 @@ The cost is that the app must be installed, running and unlocked. Closing the ap
 | `code` with an entry and the address | The current one-time code, never the 2FA key |
 | `save` with an address and a login | Received. The user finishes saving in the app |
 
+| `findPasskeys` with an address, and what the page accepts | Names, user names, and whether each is in a shared folder |
+| `usePasskey` with an entry, a passkey, the address and a random value of the page | The signed answer for the page |
+| `createPasskey` with an address and what the page tells of the user | The public key, after the user has saved the passkey in the app |
+
 There is no message that lists the whole vault. The protocol has its own version, because the stores update the extension at a different time than the app.
 
 ### Entry types
@@ -149,6 +153,31 @@ A web page must never get a login the user didn't choose for that exact site.
 **What this can't prevent:** a malicious program running as the same user could imitate a browser or read its files. Pairing makes that harder and visible, but not impossible. The help pages should say so.
 
 The extension asks for `activeTab`, `scripting` and `nativeMessaging`. [`activeTab`](https://developer.chrome.com/docs/extensions/develop/concepts/activeTab) gives access to a page only after the user opens the extension there, so the browser doesn't warn about reading all websites.
+
+## Passkeys
+
+Added in version 1.2.0. The maintainer chose on 2026-12-25 to release the extension first without them.
+
+Browsers have no way for a password manager to offer passkeys. `webAuthenticationProxy` of Chrome is meant for remote desktops, only one extension can use it at a time, and Firefox doesn't have it. So the extension replaces `navigator.credentials.create` and `get` of the page, as other password managers do.
+
+1. The user opens the extension, which gives it access to the page (`activeTab`). Only then are the functions replaced, so the permissions stay the same.
+2. The page asks for a passkey. A window of the extension opens and asks the app.
+3. **Signing in:** the user chooses a passkey in the window, and the app signs the answer.
+4. **Creating:** the app makes the passkey and opens the login of the same user, or a new one, in the editor. The page gets the public key only after the entry has been saved, so that nobody is left with a passkey that was lost.
+
+| Topic | Rule |
+| --- | --- |
+| Private key | Never leaves the app. It is in `passkeys` of the entry, in the format PKCS #8, and encrypted like the rest of it |
+| Which site | The app decides from the address given by the browser, not by the page. A passkey is for its own site and the subdomains of it, never for names like `co.uk`. The sites of the login don't matter |
+| Only logins | As with passwords, an entry of another type gives nothing |
+| What the page can do | It can change or call the replaced functions, but gets only what it could ask for with the original ones. Choosing happens in the window, whose buttons work only after a moment, so that a click meant for the page doesn't hit them |
+| Verifying the user | The answer tells that the user was verified, as opening the vault needs the master password. The password isn't asked again for each passkey |
+| Limits | 10 passkeys in a minute for a browser, and a notice in the app each time one is used |
+| When in doubt | The original function is called: no suitable passkey, a security key is wanted, the app isn't running, or the site isn't allowed |
+
+**What doesn't work:** a page that asks before the extension has been opened, or has kept the original function. The suggestions in text fields, frames, and passkeys shared between different domains are also left to the browser. In Firefox the access ends when the page changes, so the extension must be opened again.
+
+Only the algorithm ES256 is supported, which practically all sites accept.
 
 ## Browsers and stores
 

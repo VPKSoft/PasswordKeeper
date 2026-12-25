@@ -127,6 +127,9 @@
     "choosePasskey": {
         "message": "Valitse avainkoodi, jolla kirjaudut:"
     },
+    "saveElsewhere": {
+        "message": "Tallenna se muualle"
+    },
     "useOtherPasskey": {
         "message": "Käytä toista avainkoodia tai laitetta"
     },

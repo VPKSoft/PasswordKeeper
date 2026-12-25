@@ -24,6 +24,9 @@ The app started with another identifier, as with `--config '{"identifier":"Passw
 | `src/CurrentPage.ts` | Chooses the frames of the page to fill in |
 | `src/PageScript.ts` | Runs in the page: finds and fills in the fields |
 | `src/Popup.tsx` | The view |
+| `src/PasskeyPage.ts` | Runs in the page: replaces its passkey functions, and passes what it asks to the window |
+| `src/PasskeyWindow.tsx` | The window that opens when a page asks for a passkey |
+| `src/Background.ts` | Opens the window, and prepares the next page of the same site in Chrome. Remembers nothing |
 | `public/_locales` | The texts. An error code of the app needs an `error_<code>` text |
 
 - Ask the app for a password only after the page has been found to have a place for it, and check the address again before filling in.
@@ -54,11 +57,15 @@ These need the maintainer:
 
 **Summary:** Fills in the logins you have saved in the PasswordKeeper app. The app must be open and unlocked.
 
+**The parts about passkeys are for version 1.2.0.** Leave them out of a listing of 1.1.0.
+
 **Description:**
 
 > Sign in to web pages with the passwords you keep in PasswordKeeper, a free and open source password manager for Windows, Linux and macOS.
 >
 > Open the extension on a login page and choose a login. It fills in the user name and the password, and also the one-time code if the login has one. You can also save a new login.
+>
+> Passkeys work too: open the extension, and then use the passkey button of the page. The app keeps the passkey and signs with it.
 >
 > - Needs the PasswordKeeper app on the same computer, open and unlocked.
 > - Only the logins of the open site are offered, and only you choose when they are filled in.
@@ -67,16 +74,16 @@ These need the maintainer:
 >
 > You must accept the browser in the app before it gets anything.
 
-**Single purpose (Chrome):** Filling in and saving the logins of the open web page with the PasswordKeeper app on the same computer.
+**Single purpose (Chrome):** Saving the logins and passkeys of the open web page, and signing in with them, using the PasswordKeeper app on the same computer.
 
 **Why each permission is needed:**
 
 | Permission | Reason |
 | --- | --- |
-| `activeTab` | To read the address of the open page and fill in its login fields, only after the user opens the extension there |
-| `scripting` | To find and fill in the login fields |
+| `activeTab` | To read the address of the open page, fill in its login fields and answer its passkey requests, only after the user opens the extension there |
+| `scripting` | To find and fill in the login fields, and to pass the passkey requests of the page to the extension |
 | `nativeMessaging` | To get the logins from the PasswordKeeper app on the same computer |
 
 **Data to disclose:** authentication information, and web history (the address of the open site). They are sent only to the app on the same computer, not sold, and not used for anything else.
 
-**For the reviewers:** the extension does nothing without the app. Install the app and a server as told in the [README](../README.md), turn on **Tools > Browsers**, and add a login with a site.
+**For the reviewers:** the extension does nothing without the app. Install the app and a server as told in the [README](../README.md), turn on **Tools > Browsers**, and add a login with a site. To try passkeys, open the extension on a page such as `https://webauthn.io` before using its buttons.

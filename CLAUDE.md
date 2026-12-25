@@ -76,6 +76,7 @@ Apart from those, only the file encryption, the one-time codes and the libraries
 - `STORE_IDS` in `browser/install.rs` has the IDs given by the stores. A released app accepts only those, and the Firefox ID.
 - Only logins are given, only for their `sites`, and one at a time. `browser/login.rs` and `EntryTypes.ts` must read entries alike: add a case to `test_data/browser_entries.json`, which both test.
 - The app and the extension are updated at different times, so keep the messages working. An error code needs an `error_<code>` text in `extension/public/_locales`.
+- Passkeys: the private key never leaves the app, `Page::passkey_site` decides which site a page may use, and a page gets a new passkey only after the entry has been saved. The functions in `PasskeyPage.ts` that run in a page can't use anything outside of themselves.
 - Read entries for it with `read_entries`, never with `server_vault_contents`, which tells each change only once.
 - `build.rs` builds the host program into the app, which writes it to its data folder when the user turns the feature on.
 

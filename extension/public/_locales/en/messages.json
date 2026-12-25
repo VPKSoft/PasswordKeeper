@@ -127,6 +127,9 @@
     "choosePasskey": {
         "message": "Choose the passkey to sign in with:"
     },
+    "saveElsewhere": {
+        "message": "Save it somewhere else"
+    },
     "useOtherPasskey": {
         "message": "Use another passkey or device"
     },

@@ -26,7 +26,7 @@ SOFTWARE.
 
 import { preparePage } from "./PasskeyPage";
 
-const windowSize = { width: 380, height: 420 };
+const windowSize = { width: 380, height: 320 };
 
 chrome.runtime.onMessage.addListener((message, { tab, frameId }, sendResponse) => {
     if (message?.type === "passkey" && typeof message.id === "string" && tab?.id !== undefined && frameId === 0) {
