@@ -24,7 +24,7 @@ Server, run from `server/` (details in `server/README.md`):
 - Format: `dotnet format PasswordKeeper.slnx --exclude src/PasswordKeeper.Data/Context src/PasswordKeeper.Data/Entities`
 - Lint the SQL: `sqlfluff lint migrations` in `server/database`
 
-Tests of the whole app with a real server, only on Windows (details in `tests/app/README.md`):
+Tests of the whole app with a real server, only on Windows, except that the test of the browser extension also works on Linux (details in `tests/app/README.md`):
 
 - Everything, including building the server and the test copy of the app: `npm run test-app`. Needs the test database of the server (`./setup.ps1 -Test`), and can't run at the same time as the tests of the server, as both empty it
 - One scenario without building again: `npm run test-app -- --no-build sharing`

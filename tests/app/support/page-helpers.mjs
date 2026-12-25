@@ -26,7 +26,7 @@ SOFTWARE.
 /** Adds `appTest` to the window, for finding elements the way a user sees them. */
 export const pageHelpers = () => {
     // Loading another page or a frame must not be given anything
-    if (window.appTest || location.hostname !== "tauri.localhost") {
+    if (window.appTest || (location.hostname !== "tauri.localhost" && location.protocol !== "tauri:")) {
         return;
     }
 

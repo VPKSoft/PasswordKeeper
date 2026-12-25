@@ -27,6 +27,10 @@ SOFTWARE.
 import { execFileSync } from "node:child_process";
 
 const findTargets = port => {
+    // Without a keyring, as on the runner of GitHub, the app saves nothing on Linux
+    if (process.platform !== "win32") {
+        return [];
+    }
     const list = execFileSync("cmdkey", ["/list"], { encoding: "latin1" });
     const pattern = new RegExp(`target=(\\S+@https://localhost:${port}\\.PasswordKeeper account key)`, "g");
     return [...list.matchAll(pattern)].map(([, target]) => target);

@@ -1,6 +1,6 @@
 # Browser extension plan
 
-Status: **phases 1 to 3 are built and tested on Windows with Chrome, Edge and Firefox.** Written 2026-12-23, and built the same day. The app shows it since version 1.1.0, so that the stores can review the extension. What is left is in [What is left](#what-is-left).
+Status: **phases 1 to 3 are built and tested on Windows with Chrome, Edge and Firefox, and on Linux with Chrome and Firefox.** Written 2026-12-23, and built the same day. The app shows it since version 1.1.0, so that the stores can review the extension. What is left is in [What is left](#what-is-left).
 
 ## What is left
 
@@ -9,7 +9,7 @@ Status: **phases 1 to 3 are built and tested on Windows with Chrome, Edge and Fi
 | 1. Connection | Done |
 | 2. Filling | Done |
 | 3. Codes and saving | Done |
-| 4. macOS and Linux | The registration and the host program are written, and have unit tests. Nothing has been tried with a real browser there, including Firefox as a Snap or Flatpak |
+| 4. macOS and Linux | Linux is tested with Chrome and Firefox. Nothing has been tried with a real browser on macOS, or with a browser installed as a Snap or Flatpak |
 | 5. Release | The help, the privacy policy, the texts and the packages for the stores are ready. The Chrome Web Store has given an ID to a draft. Sending the extension to the stores and a review by a security expert are left. The steps are in the [README of the extension](../extension/README.md#before-sending-it-to-the-stores) |
 
 **Changed while building:**

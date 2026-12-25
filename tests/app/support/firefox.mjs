@@ -82,9 +82,13 @@ const connectTo = async port => {
  * @param pages The web pages of the test.
  */
 export const startFirefox = async pages => {
-    const program = process.env.TEST_FIREFOX ?? join(process.env.ProgramFiles, "Mozilla Firefox", "firefox.exe");
+    const usualProgram =
+        process.platform === "win32"
+            ? join(process.env.ProgramFiles, "Mozilla Firefox", "firefox.exe")
+            : "/usr/bin/firefox";
+    const program = process.env.TEST_FIREFOX ?? usualProgram;
     if (!existsSync(program)) {
-        throw new Error("Firefox wasn't found. Give the path of firefox.exe in the environment variable TEST_FIREFOX.");
+        throw new Error("Firefox wasn't found. Give the path of the program in the environment variable TEST_FIREFOX.");
     }
     const profile = mkdtempSync(join(tmpdir(), "password-keeper-browser-test-"));
     const [, port] = pages.ports;
@@ -171,6 +175,8 @@ export const startFirefox = async pages => {
                     },
                 };
                 manager.addMessageListener("popup-result", listener);
+                // The popup can change to another process while it opens, and then the answer never comes
+                setTimeout(() => resolve({ error: "The popup didn't answer." }), 2000);
                 manager.loadFrameScript(`data:,${encodeURIComponent(script)}`, false);
             });
         }, code);
