@@ -21,5 +21,6 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 24
-      - run: for i in 1 2 3; do node tests/app/passkey-prototype.mjs ${{ matrix.browser }}
-        shell: bash || exit 1; done
+      # Many times, to notice if it works only sometimes
+      - run: for i in 1 2 3; do node tests/app/passkey-prototype.mjs ${{ matrix.browser }} || exit 1; done
+        shell: bash
