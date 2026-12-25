@@ -185,6 +185,15 @@ step("the extension can't connect before the user allows it", async () => {
     await closeBrowsers();
 });
 
+step("the browser doesn't make the text smaller", async () => {
+    const opened = await openAt("/login");
+    await opened.waitForText("isn't connected");
+    const sizes = await opened.run(() =>
+        [...document.querySelectorAll("body, p, button")].map(element => getComputedStyle(element).fontSize)
+    );
+    assert.deepEqual(sizes, ["14px", "14px", "14px"]);
+});
+
 step("a browser that the user refuses gets nothing", async () => {
     const opened = await openAt("/login");
     await opened.waitForText("isn't connected");
