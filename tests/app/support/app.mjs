@@ -30,9 +30,10 @@ import { join } from "node:path";
 import { browserArguments } from "./browser-arguments.mjs";
 import { connect } from "./devtools.mjs";
 import { pageHelpers } from "./page-helpers.mjs";
-import { appConfig, testApp } from "./paths.mjs";
+import { appConfig, dataFolders, testApp } from "./paths.mjs";
 import { isRunning, start, stop, waitFor } from "./processes.mjs";
 import { password } from "./server.mjs";
+import { startWithWebDriver } from "./webdriver.mjs";
 
 const clickable = "button, .ant-tabs-tab, .ant-menu-item, .ant-select-item";
 const popup = ".ant-modal";
@@ -40,13 +41,19 @@ const popup = ".ant-modal";
 /** Deletes what the copies of the app have saved outside of the data of the page. Only the test copy uses these folders. */
 export const deleteAppData = () => {
     const { identifier } = JSON.parse(readFileSync(appConfig, "utf8"));
-    for (const folder of [process.env.APPDATA, process.env.LOCALAPPDATA]) {
+    for (const folder of Object.values(dataFolders)) {
         rmSync(join(folder, identifier), { recursive: true, force: true, maxRetries: 50, retryDelay: 100 });
     }
 };
 
 /** Starts a copy of the app that has never been used. */
 export const startApp = async () => {
+    if (process.platform !== "win32") {
+        const { child, page, dispose } = await startWithWebDriver(testApp, process.env);
+        const app = createApp(child, page, dispose);
+        await app.prepare();
+        return app;
+    }
     const dataFolder = mkdtempSync(join(tmpdir(), "password-keeper-app-test-"));
     const child = start(testApp, [], {
         env: {
@@ -148,7 +155,9 @@ const createApp = (child, page, dispose) => {
             // The window first has an empty page
             await wait(
                 "the first page",
-                () => location.hostname === "tauri.localhost" && document.readyState === "complete"
+                () =>
+                    (location.hostname === "tauri.localhost" || location.protocol === "tauri:") &&
+                    document.readyState === "complete"
             );
             await send("Page.enable");
             await send("Runtime.enable");

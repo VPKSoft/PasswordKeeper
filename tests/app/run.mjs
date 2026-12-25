@@ -40,13 +40,12 @@ const run = (command, args) => {
     }
 };
 
-if (process.platform !== "win32") {
-    console.error("These tests work only on Windows, as they use the debugging port of WebView2.");
-    process.exit(1);
-}
-
 const args = process.argv.slice(2);
 const names = args.filter(arg => arg !== "--no-build");
+if (process.platform !== "win32" && (process.platform !== "linux" || names.join() !== "browser")) {
+    console.error("These tests work only on Windows, except the test of the browser, which also works on Linux.");
+    process.exit(1);
+}
 const folder = join(root, "tests", "app");
 const files = readdirSync(folder)
     .filter(file => file.endsWith(".test.mjs"))

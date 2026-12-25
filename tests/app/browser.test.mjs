@@ -26,11 +26,12 @@ SOFTWARE.
 
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { readFileSync, readdirSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, rmSync } from "node:fs";
+import { homedir } from "node:os";
 import { join } from "node:path";
 import { createUsers } from "./support/app.mjs";
 import { startBrowser } from "./support/browser.mjs";
-import { browserHostName } from "./support/paths.mjs";
+import { browserHostName, dataFolders } from "./support/paths.mjs";
 import { sleep, waitFor } from "./support/processes.mjs";
 import { scenario } from "./support/scenario.mjs";
 import { password } from "./support/server.mjs";
@@ -100,7 +101,7 @@ const step = scenario(import.meta.url, async started => {
         await browser?.dispose();
         // Nothing is left when a step fails either
         for (const key of hostKeys.filter(isRegistered)) {
-            execFileSync("reg", ["delete", key, "/f"]);
+            unregister(key);
         }
     });
     await createUsers(app, server, { maria: "manager" });
@@ -112,7 +113,10 @@ const step = scenario(import.meta.url, async started => {
     browser = await startBrowser(server.certificate, path => pages[path] && `<!doctype html>${pages[path]}`);
 });
 
-const hostKeys = [
+const isWindows = process.platform === "win32";
+
+/** Where the host program is registered: the keys in the registry, or the files on Linux. */
+const windowsKeys = [
     "Google\\Chrome",
     "Microsoft\\Edge",
     "Mozilla",
@@ -120,7 +124,14 @@ const hostKeys = [
     "Vivaldi",
     "BraveSoftware\\Brave-Browser",
 ].map(name => `HKCU\\Software\\${name}\\NativeMessagingHosts\\${browserHostName}`);
-const isRegistered = key => spawnSync("reg", ["query", key]).status === 0;
+const linuxFiles = [
+    ".config/google-chrome/NativeMessagingHosts",
+    ".config/microsoft-edge/NativeMessagingHosts",
+    ".mozilla/native-messaging-hosts",
+].map(folder => join(homedir(), folder, `${browserHostName}.json`));
+const hostKeys = isWindows ? windowsKeys : linuxFiles;
+const isRegistered = key => (isWindows ? spawnSync("reg", ["query", key]).status === 0 : existsSync(key));
+const unregister = key => (isWindows ? execFileSync("reg", ["delete", key, "/f"]) : rmSync(key));
 
 /** Opens a page and the popup. */
 const openAt = async (path, origin = site) => {
@@ -349,10 +360,7 @@ step("no password is left in the files of the browser or the app", async () => {
     assert.ok(findFilesWith(browser.profile, ["example.com"]).length > 0);
     const secrets = [...Object.values(passwords), base32];
     assert.deepEqual(findFilesWith(browser.profile, secrets), []);
-    assert.deepEqual(
-        findFilesWith(join(process.env.LOCALAPPDATA, "PasswordKeeperAppTests"), [...secrets, "example.com"]),
-        []
-    );
+    assert.deepEqual(findFilesWith(join(dataFolders.data, "PasswordKeeperAppTests"), [...secrets, "example.com"]), []);
 });
 
 step("nothing has caused errors in the console", () => {

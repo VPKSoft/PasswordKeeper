@@ -6,7 +6,7 @@ sidebar_position: 4
 
 :::note
 
-The extension can't be installed from the stores of the browsers yet. It needs version 1.1.0 or later of the app: earlier ones don't have **Browsers** in the **Tools** menu. Nobody has tried it on macOS.
+The extension can't be installed from the stores of the browsers yet. It needs version 1.1.0 or later of the app: earlier ones don't have **Browsers** in the **Tools** menu. Nobody has tried it on macOS, or on Linux with a browser installed as a Snap or a Flatpak.
 
 :::
 

@@ -27,8 +27,8 @@ SOFTWARE.
 
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { existsSync, mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, mkdtempSync, rmSync, symlinkSync } from "node:fs";
+import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { startFirefox } from "./firefox.mjs";
 import { startPages, usePopup } from "./pages.mjs";
@@ -40,7 +40,16 @@ const programs = {
     edge: ["Microsoft", "Edge", "Application", "msedge.exe"],
 };
 
+/** The programs on Linux, and the folders of their usual profiles. */
+const linuxPrograms = {
+    chrome: ["/usr/bin/google-chrome", "google-chrome"],
+    edge: ["/usr/bin/microsoft-edge", "microsoft-edge"],
+};
+
 const findProgram = name => {
+    if (process.platform !== "win32") {
+        return linuxPrograms[name][0];
+    }
     const folders = [process.env.ProgramFiles, process.env["ProgramFiles(x86)"], process.env.LOCALAPPDATA];
     const found = folders.map(folder => join(folder ?? "", ...programs[name])).find(existsSync);
     if (!found) {
@@ -62,6 +71,12 @@ export const startBrowser = async (certificate, getPage, name = process.env.TEST
         return await startFirefox(pages);
     }
     const profile = mkdtempSync(join(tmpdir(), "password-keeper-browser-test-"));
+    if (process.platform !== "win32") {
+        // The host programs are looked for in the profile. Outside of the tests it is the usual one, where the app
+        // registers them
+        const usualProfile = join(homedir(), ".config", linuxPrograms[name][1]);
+        symlinkSync(join(usualProfile, "NativeMessagingHosts"), join(profile, "NativeMessagingHosts"));
+    }
     const child = spawn(
         findProgram(name),
         [

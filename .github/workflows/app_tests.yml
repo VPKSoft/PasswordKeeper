@@ -82,3 +82,75 @@ jobs:
           path: tests/app/.output/*.png
           include-hidden-files: true
           if-no-files-found: ignore
+
+  linux:
+    name: Test the browser extension on Linux (${{ matrix.browser }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chrome, firefox]
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_PASSWORD: only-for-this-test-run
+        ports:
+          - 5432:5432
+        options: --health-cmd "pg_isready -h 127.0.0.1 -U postgres" --health-interval 2s --health-timeout 5s --health-retries 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '10.0.x'
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: 'npm'
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: './src-tauri -> target'
+          shared-key: app-tests-linux
+
+      - name: Install what the app and the test need
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgtk-3-dev build-essential libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev webkit2gtk-driver xvfb
+
+      - name: Set up the databases
+        run: ./server/setup.sh --test
+        env:
+          PGHOST: localhost
+          PGUSER: postgres
+          PGPASSWORD: only-for-this-test-run
+
+      - name: Install the packages
+        run: |
+          npm ci
+          npm ci --prefix extension
+
+      # The app connects only to the browsers that have been used, so the browsers must make their own folders
+      - name: Use the browsers once
+        run: |
+          google-chrome --version
+          firefox --version
+          readlink -f "$(which firefox)"
+          timeout 20 google-chrome --headless=new --screenshot=/dev/null about:blank || true
+          timeout 20 firefox --headless --screenshot "$RUNNER_TEMP/empty.png" about:blank || true
+          ls -d ~/.config/google-chrome ~/.mozilla ~/.config/mozilla || true
+
+      - name: Test
+        run: xvfb-run -a -s '-screen 0 1280x900x24' dbus-run-session -- npm run test-app -- browser
+        env:
+          TEST_BROWSER: ${{ matrix.browser }}
+
+      - name: Save the pictures of failures
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: app-test-failures-linux-${{ matrix.browser }}
+          path: tests/app/.output/*.png
+          include-hidden-files: true
+          if-no-files-found: ignore

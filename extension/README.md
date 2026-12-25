@@ -39,7 +39,8 @@ These need the maintainer:
 
 - [x] Create the developer account of the Chrome Web Store and upload a draft. It gave the ID that is in `STORE_IDS` in [install.rs](../src-tauri/src/browser/install.rs).
 - [ ] Create the developer accounts of Firefox Add-ons and Edge Add-ons.
-- [ ] Try the extension on macOS and Linux.
+- [x] Try the extension on Linux. The workflow **App tests** does it with Chrome and Firefox, but not with those installed as a Snap or a Flatpak.
+- [ ] Try the extension on macOS. The maintainer has no Mac, so version 1.1.0 is released without it.
 - [ ] Take the packages of the released version from the workflow **Extension**, or build them from the tag with `npm run build -- --store`. Zip the contents of `dist/chromium` and `dist/firefox`, not the folders themselves.
 - [ ] Publish the privacy policy in the [help](../PasswordKeeper-help/docs/privacy-policy.md) before giving its address to the stores.
 - [ ] Send the packages, with the texts below. Mozilla also needs the source code: give a link to the tag, and tell that `npm ci` and `npm run build -- --store` in this folder with Node 24 make the same files.
