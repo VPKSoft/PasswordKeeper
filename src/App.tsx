@@ -63,6 +63,7 @@ import { useCaptureClipboardCopy } from "./hooks/UseCaptureClipboardCopy";
 import { TimeInterval, useTimeout } from "./hooks/UseTimeout";
 import { useVault } from "./hooks/UseVault";
 import { canModify, canWrite } from "./misc/DataUtils";
+import { addPasskey, getPasskeys } from "./misc/EntryTypes";
 import { DialogButtons, DialogResult, FileQueryMode, ModifyType, PopupType } from "./types/Enums";
 import type { DataEntry, FileOptions } from "./types/PasswordEntry";
 import { type BrowserEvent, browserCommands } from "./utilities/app/Browsers";
@@ -175,13 +176,18 @@ const App = ({ className }: AppProps) => {
 
     // The browser extension has done something.
     const [hasBrowserLogin, setHasBrowserLogin] = React.useState(false);
+    const [hasBrowserPasskey, setHasBrowserPasskey] = React.useState(false);
+    // The passkey in the editor. The page waits until it has been saved.
+    const editedPasskeyRef = React.useRef<string>(undefined);
     const onBrowserEvent = React.useCallback(
         (event: BrowserEvent) => {
             if (event.type === "given") {
-                const { browser, site, isCode } = event;
-                notification("info", lb(isCode ? "codeGiven" : "loginGiven", undefined, { browser, site }, false), 8);
+                const { browser, site, what } = event;
+                notification("info", lb(`${what}Given`, undefined, { browser, site }, false), 8);
             } else if (event.type === "saved") {
                 setHasBrowserLogin(true);
+            } else if (event.type === "passkey") {
+                setHasBrowserPasskey(true);
             }
         },
         [lb, notification]
@@ -369,8 +375,23 @@ const App = ({ className }: AppProps) => {
     const saveVaultEntry = React.useCallback(
         async (entry: DataEntry) => {
             setSaving(true);
+            const passkeyId = editedPasskeyRef.current;
+            // The user may have removed it in the editor
+            const hasPasskey = getPasskeys(entry).some(({ id }) => id === passkeyId);
+            const onSaved = async () => {
+                editedPasskeyRef.current = undefined;
+                if (passkeyId && !(await browserCommands.answerPasskey(passkeyId, hasPasskey)) && hasPasskey) {
+                    notification("warning", lb("passkeyNotReceived"), 15);
+                }
+            };
             try {
+                if (passkeyId && hasPasskey && !(await browserCommands.isPasskeyWaited(passkeyId))) {
+                    notification("warning", lb("passkeyNotWaited"), 15);
+                    setEntryEditVisible(false);
+                    return;
+                }
                 const id = await vault.saveEntry(entry);
+                await onSaved();
                 selectVaultItem(id);
                 setEntryEditVisible(false);
                 setEditEntry(null);
@@ -383,6 +404,7 @@ const App = ({ className }: AppProps) => {
                 } else {
                     notifyServerError(error);
                     if (code === "saved_not_synchronized") {
+                        await onSaved();
                         setEntryEditVisible(false);
                         setEditEntry(null);
                     }
@@ -391,7 +413,7 @@ const App = ({ className }: AppProps) => {
                 setSaving(false);
             }
         },
-        [notifyServerError, selectVaultItem, vault.refresh, vault.saveEntry]
+        [lb, notification, notifyServerError, selectVaultItem, vault.refresh, vault.saveEntry]
     );
 
     // The user decided what to do when an entry was changed on two devices.
@@ -561,6 +583,10 @@ const App = ({ className }: AppProps) => {
                 void saveVaultEntry(entry);
             } else {
                 setEntryEditVisible(false);
+                if (editedPasskeyRef.current) {
+                    void browserCommands.answerPasskey(editedPasskeyRef.current, false).catch(() => false);
+                    editedPasskeyRef.current = undefined;
+                }
             }
         },
         [saveVaultEntry]
@@ -637,11 +663,12 @@ const App = ({ className }: AppProps) => {
                     parentId = await vault.saveDirectory(lv("general"), undefined, { isGeneral: true });
                 } catch (error) {
                     notifyServerError(error);
-                    return;
+                    return false;
                 }
             }
             setEditEntry({ name: "", notes: "", tags: "", ...values, id: 0, parentId });
             setEntryEditVisible(true);
+            return true;
         },
         [dataSource, lv, notifyServerError, vault.saveDirectory]
     );
@@ -669,13 +696,42 @@ const App = ({ className }: AppProps) => {
         }
     }, [dataSource, editNewEntry]);
 
-    // What the user is already editing must not be lost, so the login from the browser waits.
+    // Opens a new passkey for saving, in the login of the same user or in a new one.
+    const editBrowserPasskey = React.useCallback(async () => {
+        const created = await browserCommands.takePasskey().catch(() => null);
+        if (!created) {
+            return;
+        }
+        const { name, site, passkey, entryId } = created;
+        // Locking the vault ends the waiting of the page, so only closing the editor must tell it
+        editedPasskeyRef.current = passkey.id;
+        const existing = dataSource.find(f => f.parentId !== -1 && f.vault?.id === entryId);
+        if (existing && canModify(existing)) {
+            setEditEntry(addPasskey(existing, passkey));
+            setEntryEditMode(ModifyType.Edit);
+            setEntryEditVisible(true);
+        } else {
+            const { userName } = passkey;
+            const values = { name, domain: name, userName, sites: [{ address: site }] };
+            if (!(await editNewEntry(addPasskey(values, passkey)))) {
+                void browserCommands.answerPasskey(passkey.id, false).catch(() => false);
+            }
+        }
+    }, [dataSource, editNewEntry]);
+
+    // What the user is already editing must not be lost, so the login or the passkey from the browser waits.
     React.useEffect(() => {
-        if (hasBrowserLogin && isOpen && !entryEditVisible) {
+        if (!isOpen || entryEditVisible) {
+            return;
+        }
+        if (hasBrowserPasskey) {
+            setHasBrowserPasskey(false);
+            void editBrowserPasskey();
+        } else if (hasBrowserLogin) {
             setHasBrowserLogin(false);
             void editBrowserLogin();
         }
-    }, [editBrowserLogin, entryEditVisible, hasBrowserLogin, isOpen]);
+    }, [editBrowserLogin, editBrowserPasskey, entryEditVisible, hasBrowserLogin, hasBrowserPasskey, isOpen]);
 
     // Memoize the delete query message based on the selected entry.
     const deleteQueryMessage = React.useMemo(() => {

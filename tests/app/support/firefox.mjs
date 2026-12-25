@@ -186,6 +186,33 @@ export const startFirefox = async pages => {
         return JSON.parse(value);
     };
 
+    await send("Marionette:SetContext", { value: "content" });
+    const { value: ownTab } = await send("WebDriver:GetWindowHandle");
+    const switchTo = async handle => {
+        await send("Marionette:SetContext", { value: "content" });
+        await send("WebDriver:SwitchToWindow", { handle, focus: false });
+    };
+
+    /** Runs a function in another tab or window than the usual one. */
+    const runInTab = async (handle, action, args = []) => {
+        await switchTo(handle);
+        try {
+            return await run(action, ...args);
+        } finally {
+            await switchTo(ownTab);
+        }
+    };
+    const findWindow = async () => {
+        await send("Marionette:SetContext", { value: "content" });
+        for (const handle of await send("WebDriver:GetWindowHandles")) {
+            // A window that is closing can't be used
+            const path = handle !== ownTab && (await runInTab(handle, () => location.pathname).catch(() => ""));
+            if (path === "/passkey.html") {
+                return handle;
+            }
+        }
+    };
+
     const browser = {
         profile,
         run,
@@ -218,6 +245,12 @@ export const startFirefox = async pages => {
             await waitFor("the popup", isPopupOpen);
             return await usePopup(runInPopup);
         },
+        /** Waits for the window that the extension opens when the page asks for a passkey. */
+        async findWindow() {
+            const handle = await waitFor("the window of the extension", findWindow);
+            return await usePopup((action, ...args) => runInTab(handle, action, args));
+        },
+        isWindowOpen: async () => (await findWindow()) !== undefined,
         /** Closes Firefox, but keeps its profile. */
         async close() {
             await Promise.race([

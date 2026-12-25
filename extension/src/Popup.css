@@ -8,6 +8,9 @@ body {
     margin: 0;
     width: 320px;
 }
+body.window {
+    width: auto;
+}
 main {
     padding: 12px;
 }

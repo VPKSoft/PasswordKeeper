@@ -109,5 +109,28 @@
     },
     "error_page_closed": {
         "message": "The browser doesn't let extensions use this page."
+    },
+    "passkeysReady": {
+        "message": "You can now use the passkey button of the page."
+    },
+    "createPasskey": {
+        "message": "Save a passkey for $USER$ in PasswordKeeper?",
+        "placeholders": {
+            "user": {
+                "content": "$1"
+            }
+        }
+    },
+    "savePasskeyInApp": {
+        "message": "Finish saving in the PasswordKeeper app. Keep this window open until then."
+    },
+    "choosePasskey": {
+        "message": "Choose the passkey to sign in with:"
+    },
+    "useOtherPasskey": {
+        "message": "Use another passkey or device"
+    },
+    "error_passkey_failed": {
+        "message": "The passkey can't be used, as it is damaged."
     }
 }

@@ -25,14 +25,11 @@ SOFTWARE.
 import * as React from "react";
 import { AppLink, type Credentials, type FoundLogin, type Welcome, toCode } from "./AppLink";
 import { type CurrentPage, fillCode, fillLogin, getCurrentPage, readLogin } from "./CurrentPage";
+import { preparePage } from "./PasskeyPage";
+import { errorText, text } from "./Texts";
 
 /** How long the result is displayed before the popup closes. */
 const closeDelay = 900;
-
-/** Gets a localized text. */
-const text = (name: string, ...values: string[]) => chrome.i18n.getMessage(name, values);
-
-const errorText = (code: string) => text(`error_${code}`) || text("error_failed");
 
 /** Gets the name to display for this browser in the app. */
 const getBrowserName = () => {
@@ -53,7 +50,7 @@ type View =
     | { name: "error"; code: string }
     /** The user hasn't accepted this browser in the app. There is a code if they have been asked to. */
     | { name: "unpaired"; code?: string }
-    | { name: "logins"; page: CurrentPage; logins: FoundLogin[] }
+    | { name: "logins"; page: CurrentPage; logins: FoundLogin[]; hasPasskeys: boolean }
     | { name: "save"; page: CurrentPage; login: Credentials }
     | { name: "done"; message: string };
 
@@ -85,12 +82,21 @@ const Popup = () => {
 
     React.useEffect(() => {
         const start = async (link: AppLink) => {
-            const { isPaired, state, code }: Welcome = await link.signIn();
+            const { isPaired, state, code, hasPasskeys: isSupported }: Welcome = await link.signIn();
             if (!isPaired) {
                 setView({ name: "unpaired", code });
             } else if (state === "unlocked") {
                 const page = await getCurrentPage();
-                setView({ name: "logins", page, logins: await link.find(page.origin) });
+                const logins = await link.find(page.origin);
+                // Some pages, such as the web stores, don't let extensions in
+                const hasPasskeys =
+                    isSupported === true &&
+                    page.origin.startsWith("https://") &&
+                    (await preparePage(page.tabId, page.origin).then(
+                        () => true,
+                        () => false
+                    ));
+                setView({ name: "logins", page, logins, hasPasskeys });
             } else {
                 setView({ name: "error", code: state === "locked" ? "locked" : "signed_out" });
             }
@@ -183,6 +189,7 @@ const Popup = () => {
                             </li>
                         ))}
                     </ul>
+                    {view.hasPasskeys && <p>{text("passkeysReady")}</p>}
                     <button type="button" className="link" onClick={() => onSaveClick(view.page)} disabled={busy}>
                         {text("saveLogin")}
                     </button>

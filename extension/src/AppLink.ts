@@ -23,6 +23,7 @@ SOFTWARE.
 */
 
 import { getBrowserKey, getPublicKey, signChallenge } from "./BrowserKey";
+import type { PasskeyRequest, PasskeyResponse } from "./PasskeyPage";
 
 /** The name of the host program. The build sets it. */
 declare const __HOST_NAME__: string;
@@ -32,6 +33,9 @@ const protocol = 1;
 
 /** The app answers at once, so waiting longer means that something is wrong. */
 const answerTime = 15_000;
+
+/** The app waits for the user for five minutes when a passkey is saved. */
+const savingTime = 6 * 60_000;
 
 /** The state of the app for a browser that has been accepted. */
 type AppState = "signedOut" | "locked" | "unlocked";
@@ -43,6 +47,8 @@ type Welcome = {
     state?: AppState;
     /** The code to compare, if this browser is waiting until the user accepts it. */
     code?: string;
+    /** A value indicating whether the app has passkeys. Those before version 1.2.0 don't tell this. */
+    hasPasskeys?: boolean;
 };
 
 /** A login of the open site, without its password. */
@@ -53,6 +59,17 @@ type FoundLogin = {
     isShared: boolean;
     /** A value indicating whether the login has one-time codes. */
     hasCode: boolean;
+};
+
+/** A passkey of the open site. */
+type FoundPasskey = {
+    /** The identifier of the login that has the passkey. */
+    id: string;
+    passkeyId: string;
+    /** The name of the login. */
+    name: string;
+    userName: string;
+    isShared: boolean;
 };
 
 /** The values to fill in. */
@@ -105,7 +122,7 @@ class AppLink {
     }
 
     /** Sends a message and waits for the answer. The answers have no numbers, so only one message waits at a time. */
-    private ask<T>(message: object): Promise<T> {
+    private ask<T>(message: object, time = answerTime): Promise<T> {
         const send = () =>
             new Promise<T>((resolve, reject) => {
                 if (this.isClosed) {
@@ -113,7 +130,7 @@ class AppLink {
                     return;
                 }
                 // Another answer could still come, so the connection can't be used after this
-                const timer = setTimeout(() => this.close(), answerTime);
+                const timer = setTimeout(() => this.close(), time);
                 const finish = () => {
                     clearTimeout(timer);
                     this.waiting = undefined;
@@ -159,7 +176,19 @@ class AppLink {
     /** Sends a login to the app, where the user finishes saving it. */
     save = (address: string, { userName, password }: Credentials) =>
         this.ask<unknown>({ type: "save", address, userName, password });
+
+    /** Finds the passkeys that the page accepts. */
+    findPasskeys = async (address: string, { rpId, allowed }: PasskeyRequest & { action: "get" }) =>
+        (await this.ask<{ passkeys: FoundPasskey[] }>({ type: "findPasskeys", address, rpId, allowed })).passkeys;
+
+    /** Signs in with the passkey that the user chose. */
+    signInWithPasskey = (address: string, { rpId, challenge }: PasskeyRequest, { id, passkeyId }: FoundPasskey) =>
+        this.ask<PasskeyResponse>({ type: "usePasskey", address, rpId, id, passkeyId, challenge });
+
+    /** Creates a passkey. The answer comes when the user has saved it in the app. */
+    createPasskey = (address: string, { action, ...values }: PasskeyRequest & { action: "create" }) =>
+        this.ask<PasskeyResponse>({ ...values, type: "createPasskey", address }, savingTime);
 }
 
 export { AppLink, LinkError, toCode };
-export type { Credentials, FoundLogin, Welcome };
+export type { Credentials, FoundLogin, FoundPasskey, Welcome };

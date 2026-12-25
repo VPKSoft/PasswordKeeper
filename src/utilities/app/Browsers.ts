@@ -24,6 +24,7 @@ SOFTWARE.
 
 import { invoke } from "@tauri-apps/api/core";
 import { type UnlistenFn, listen } from "@tauri-apps/api/event";
+import type { Passkey } from "../../types/PasswordEntry";
 
 /** A browser that the user has accepted. */
 type PairedBrowser = {
@@ -65,16 +66,27 @@ type BrowserLogin = {
     entryId: string | null;
 };
 
+/** A new passkey. The page gets it only after it has been saved. */
+type BrowserPasskey = {
+    /** The name for a new entry. */
+    name: string;
+    /** The address of the site. */
+    site: string;
+    passkey: Passkey;
+    /** The identifier of the login with the same site and user name, if there is one. */
+    entryId: string | null;
+};
+
 /** Something the browser extension has done. */
 type BrowserEvent =
     | { type: "changed" }
     | { type: "saved" }
+    | { type: "passkey" }
     | {
           type: "given";
           browser: string;
           site: string;
-          /** A value indicating whether a one-time code was given, and not a password. */
-          isCode: boolean;
+          what: "login" | "code" | "passkey";
       };
 
 /** The commands of the backend. They fail with the same kind of errors as those of the server. */
@@ -85,9 +97,15 @@ const browserCommands = {
     remove: (id: string) => invoke<BrowserStatus>("browser_remove", { id }),
     /** Gets the login that waits for saving. It is given only once. */
     takeLogin: () => invoke<BrowserLogin | null>("browser_take_login"),
+    /** Gets the passkey that waits for saving. It is given only once. */
+    takePasskey: () => invoke<BrowserPasskey | null>("browser_take_passkey"),
+    /** Tells if the page still waits for the passkey. */
+    isPasskeyWaited: (id: string) => invoke<boolean>("browser_is_passkey_waited", { id }),
+    /** Tells the page whether the passkey was saved. Gives `false` if the page no longer waits for it. */
+    answerPasskey: (id: string, isSaved: boolean) => invoke<boolean>("browser_answer_passkey", { id, isSaved }),
     listen: (onEvent: (event: BrowserEvent) => void): Promise<UnlistenFn> =>
         listen<BrowserEvent>("browser", ({ payload }) => onEvent(payload)),
 };
 
 export { browserCommands };
-export type { BrowserEvent, BrowserLogin, BrowserStatus };
+export type { BrowserEvent, BrowserLogin, BrowserPasskey, BrowserStatus };

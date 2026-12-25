@@ -30,6 +30,7 @@ SOFTWARE.
 use super::{
     known::{now, BrowserKey, KnownBrowser, SettingsFile},
     login::Login,
+    passkey::{self, Created, Passkey},
 };
 use crate::auth2fa::gen_secret_otpauth;
 use base64::{engine::general_purpose::STANDARD, Engine};
@@ -47,7 +48,7 @@ use std::{
 };
 use tokio::{
     io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt},
-    sync::Semaphore,
+    sync::{oneshot, Semaphore},
     time::{timeout, Instant},
 };
 use zeroize::Zeroizing;
@@ -71,7 +72,7 @@ const MAX_CONNECTIONS: usize = 8;
 /// A connection where nothing happens is closed.
 const IDLE_TIME: Duration = Duration::from_secs(10 * 60);
 
-/// How long a request to be paired and a login to save wait for the user.
+/// How long a request to be paired, and a login or a passkey to save, wait for the user.
 const WAITING_TIME: Duration = Duration::from_secs(5 * 60);
 const MAX_WAITING: usize = 3;
 
@@ -96,21 +97,32 @@ pub struct VaultStatus {
     pub is_offline: bool,
 }
 
+/// What was given to a browser.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Given {
+    Login,
+    Code,
+    /// Not the passkey itself, but an answer signed with it.
+    Passkey,
+}
+
 /// Something the user should see.
 #[derive(Clone, Debug, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase", tag = "type")]
 pub enum Event {
     /// The list of browsers or requests has changed.
     Changed,
-    /// A login or a one-time code was given to a browser.
-    #[serde(rename_all = "camelCase")]
+    /// Something was given to a browser.
     Given {
         browser: String,
         site: String,
-        is_code: bool,
+        what: Given,
     },
     /// There is a login to save.
     Saved,
+    /// There is a passkey to save.
+    Passkey,
 }
 
 #[derive(Deserialize)]
@@ -144,6 +156,32 @@ enum Request {
         user_name: String,
         password: Zeroizing<String>,
     },
+    #[serde(rename_all = "camelCase")]
+    FindPasskeys {
+        address: String,
+        /// The site of the passkey, if the page tells it.
+        rp_id: Option<String>,
+        /// The passkeys that the page accepts. Empty means all of them.
+        allowed: Vec<String>,
+    },
+    #[serde(rename_all = "camelCase")]
+    UsePasskey {
+        address: String,
+        rp_id: Option<String>,
+        id: String,
+        passkey_id: String,
+        challenge: String,
+    },
+    #[serde(rename_all = "camelCase")]
+    CreatePasskey {
+        address: String,
+        rp_id: Option<String>,
+        user_id: String,
+        user_name: String,
+        challenge: String,
+        /// The passkeys that the user already has. Another one isn't created for the same account.
+        excluded: Vec<String>,
+    },
 }
 
 /// Why a request was refused. The extension has a text for each.
@@ -165,6 +203,8 @@ struct ProveAnswer {
     /// Only for a paired browser.
     #[serde(skip_serializing_if = "Option::is_none")]
     state: Option<State>,
+    /// Tells the extension that this version of the app has passkeys.
+    has_passkeys: bool,
     /// The code to compare, if this browser is waiting for the user.
     #[serde(skip_serializing_if = "Option::is_none")]
     code: Option<String>,
@@ -209,6 +249,21 @@ struct CodeAnswer {
 #[serde(rename_all = "camelCase")]
 struct SaveAnswer {
     is_received: bool,
+}
+
+#[derive(Serialize)]
+struct FindPasskeysAnswer {
+    passkeys: Vec<FoundPasskey>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct FoundPasskey {
+    id: String,
+    passkey_id: String,
+    name: String,
+    user_name: String,
+    is_shared: bool,
 }
 
 #[derive(Serialize)]
@@ -259,16 +314,41 @@ struct WaitingLogin {
     asked_at: Instant,
 }
 
+/// A passkey that must be saved before the page gets it, so that the user isn't left without it.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SavedPasskey {
+    /// The host of the page, for a name.
+    pub name: String,
+    /// The site to save.
+    pub site: String,
+    pub passkey: Passkey,
+    /// The login with the same site and user name, if there is exactly one.
+    pub entry_id: Option<String>,
+}
+
+struct WaitingPasskey {
+    id: String,
+    /// Missing when the app has started to save it.
+    passkey: Option<SavedPasskey>,
+    user_id: Option<String>,
+    /// Closed when the page no longer waits.
+    answer: oneshot::Sender<bool>,
+}
+
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 enum Limited {
     Finding,
     Giving,
+    /// Creating or using a passkey.
+    Passkeys,
 }
 
 #[derive(Default)]
 struct Waiting {
     browsers: Vec<PairRequest>,
     login: Option<WaitingLogin>,
+    passkey: Option<WaitingPasskey>,
     used: HashMap<(BrowserKey, Limited), VecDeque<Instant>>,
 }
 
@@ -400,9 +480,38 @@ impl<V: Vault> Link<V> {
         (is_same && is_waiting(waiting.asked_at)).then_some(waiting.login)
     }
 
-    /// Forgets the login that waits for saving. Nothing else of the vault is kept here.
+    /// Gives the passkey that waits for saving, but only once and to the same user.
+    pub fn take_passkey(&self) -> Option<SavedPasskey> {
+        let status = self.vault.status();
+        let mut waiting = lock(&self.waiting);
+        let passkey = waiting.passkey.as_mut()?;
+        let is_same = status.state == State::Unlocked && status.user_id == passkey.user_id;
+        if !is_same || passkey.answer.is_closed() {
+            waiting.passkey = None;
+            return None;
+        }
+        passkey.passkey.take()
+    }
+
+    /// Tells if the page still waits for the passkey. If it doesn't, saving would leave one that the site doesn't know.
+    pub fn is_passkey_waited(&self, id: &str) -> bool {
+        lock(&self.waiting)
+            .passkey
+            .as_ref()
+            .is_some_and(|waiting| waiting.id == id && !waiting.answer.is_closed())
+    }
+
+    /// Ends the waiting of a page. Tells if the page still waited for the passkey.
+    pub fn answer_passkey(&self, id: &str, is_saved: bool) -> bool {
+        let waiting = lock(&self.waiting).passkey.take_if(|p| p.id == id);
+        waiting.is_some_and(|waiting| waiting.answer.send(is_saved).is_ok())
+    }
+
+    /// Forgets the login and the passkey that wait for saving. Nothing else of the vault is kept here.
     pub fn forget(&self) {
-        lock(&self.waiting).login = None;
+        let mut waiting = lock(&self.waiting);
+        waiting.login = None;
+        waiting.passkey = None;
     }
 
     /// Answers the messages of a connection until it closes.
@@ -420,7 +529,14 @@ impl<V: Vault> Link<V> {
             }
             let mut message = Zeroizing::new(vec![0; len]);
             timeout(IDLE_TIME, stream.read_exact(&mut message)).await??;
-            let answer = match self.answer(&mut connection, &message).await {
+            // The extension sends nothing before it has got the answer, so this notices when it stops waiting
+            let mut next = [0];
+            let answer = tokio::select! {
+                biased;
+                answer = self.answer(&mut connection, &message) => answer,
+                _ = stream.read(&mut next) => return Ok(()),
+            };
+            let answer = match answer {
                 Ok(answer) => answer,
                 Err(error) => to_answer(&ErrorAnswer { error }).map_err(io::Error::other)?,
             };
@@ -463,6 +579,44 @@ impl<V: Vault> Link<V> {
                 user_name,
                 password,
             } => self.save(key, &address, user_name, password).await,
+            Request::FindPasskeys {
+                address,
+                rp_id,
+                allowed,
+            } => self.find_passkeys(key, &address, rp_id, &allowed).await,
+            Request::UsePasskey {
+                address,
+                rp_id,
+                id,
+                passkey_id,
+                challenge,
+            } => {
+                let (page, site) = passkey_page(&address, rp_id)?;
+                self.use_passkey(&browser, &page, &site, id, &passkey_id, &challenge)
+                    .await
+            }
+            Request::CreatePasskey {
+                address,
+                rp_id,
+                user_id,
+                user_name,
+                challenge,
+                excluded,
+            } => {
+                let (page, site) = passkey_page(&address, rp_id)?;
+                self.check_limit(key, Limited::Passkeys)?;
+                self.check_new_passkey(&site, &excluded).await?;
+                let (passkey, created) = passkey::create(
+                    &site,
+                    &user_id,
+                    &to_listed(&user_name),
+                    &challenge,
+                    &page.origin(),
+                    now(),
+                )
+                .ok_or("invalid_message")?;
+                self.save_passkey(&page, passkey, &created).await
+            }
             _ => Err("invalid_message"),
         }
     }
@@ -501,6 +655,7 @@ impl<V: Vault> Link<V> {
         to_answer(&ProveAnswer {
             is_paired,
             state: is_paired.then(|| self.vault.status().state),
+            has_passkeys: is_paired,
             code: request.map(|request| request.code.clone()),
         })
     }
@@ -536,7 +691,7 @@ impl<V: Vault> Link<V> {
     fn check_limit(&self, key: BrowserKey, action: Limited) -> Result<(), Refusal> {
         let max = match action {
             Limited::Finding => MAX_FOUND,
-            Limited::Giving => MAX_GIVEN,
+            Limited::Giving | Limited::Passkeys => MAX_GIVEN,
         };
         let mut waiting = lock(&self.waiting);
         let times = waiting.used.entry((key, action)).or_default();
@@ -552,6 +707,13 @@ impl<V: Vault> Link<V> {
 
     /// Reads the logins of the page: all of them, or the one with the ID.
     async fn read_logins(&self, page: &Page, id: Option<String>) -> Result<Vec<Login>, Refusal> {
+        let mut logins = self.read_all(id).await?;
+        logins.retain(|login| login.is_for(page));
+        Ok(logins)
+    }
+
+    /// Reads the logins of all sites, or the one with the ID. The caller must check that the page may get them.
+    async fn read_all(&self, id: Option<String>) -> Result<Vec<Login>, Refusal> {
         let before = self.vault.status();
         let entries = self.vault.read(id).await;
         // Reading takes a while, so the user may have locked the vault
@@ -559,11 +721,7 @@ impl<V: Vault> Link<V> {
             return Err("locked");
         }
         let logins = entries.unwrap_or_default();
-        Ok(logins
-            .iter()
-            .filter_map(Login::read)
-            .filter(|login| login.is_for(page))
-            .collect())
+        Ok(logins.iter().filter_map(Login::read).collect())
     }
 
     /// Reads the login the user chose. The reason isn't told if it isn't for the page.
@@ -604,7 +762,7 @@ impl<V: Vault> Link<V> {
             user_name: &login.user_name,
             password: &login.password,
         });
-        self.tell_given(browser, &page, false);
+        self.tell_given(browser, &page, Given::Login);
         answer
     }
 
@@ -616,18 +774,18 @@ impl<V: Vault> Link<V> {
         if !result.success {
             return Err("no_code");
         }
-        self.tell_given(browser, &page, true);
+        self.tell_given(browser, &page, Given::Code);
         to_answer(&CodeAnswer {
             code: result.key,
             valid_until: result.valid_until,
         })
     }
 
-    fn tell_given(&self, browser: &KnownBrowser, page: &Page, is_code: bool) {
+    fn tell_given(&self, browser: &KnownBrowser, page: &Page, what: Given) {
         self.vault.notify(Event::Given {
             browser: browser.name.clone(),
             site: page.name(),
-            is_code,
+            what,
         });
     }
 
@@ -667,6 +825,108 @@ impl<V: Vault> Link<V> {
         self.vault.notify(Event::Saved);
         to_answer(&SaveAnswer { is_received: true })
     }
+
+    async fn find_passkeys(
+        &self,
+        key: BrowserKey,
+        address: &str,
+        rp_id: Option<String>,
+        allowed: &[String],
+    ) -> Answer {
+        let (_, site) = passkey_page(address, rp_id)?;
+        self.check_limit(key, Limited::Finding)?;
+        let mut passkeys = Vec::new();
+        for login in self.read_all(None).await? {
+            let suitable = login.passkeys.iter().filter(|passkey| {
+                passkey.rp_id == site && (allowed.is_empty() || allowed.contains(&passkey.id))
+            });
+            passkeys.extend(suitable.map(|passkey| FoundPasskey {
+                id: login.id.clone(),
+                passkey_id: passkey.id.clone(),
+                name: to_listed(&login.name),
+                user_name: to_listed(&passkey.user_name),
+                is_shared: login.is_shared,
+            }));
+        }
+        passkeys.sort_by_cached_key(|found| (found.name.to_lowercase(), found.user_name.clone()));
+        passkeys.truncate(MAX_LISTED);
+        to_answer(&FindPasskeysAnswer { passkeys })
+    }
+
+    async fn use_passkey(
+        &self,
+        browser: &KnownBrowser,
+        page: &Page,
+        site: &str,
+        id: String,
+        passkey_id: &str,
+        challenge: &str,
+    ) -> Answer {
+        self.check_limit(browser.key, Limited::Passkeys)?;
+        let logins = self.read_all(Some(id.clone())).await?;
+        let passkey = logins
+            .iter()
+            .filter(|login| login.id == id)
+            .flat_map(|login| &login.passkeys)
+            .find(|passkey| passkey.id == passkey_id && passkey.rp_id == site)
+            .ok_or("not_found")?;
+        let used = passkey
+            .sign_in(challenge, &page.origin())
+            .ok_or("passkey_failed")?;
+        self.tell_given(browser, page, Given::Passkey);
+        to_answer(&used)
+    }
+
+    /// Checks that a new passkey can be saved and that the user doesn't already have one for the account.
+    async fn check_new_passkey(&self, site: &str, excluded: &[String]) -> Result<(), Refusal> {
+        if self.vault.status().is_offline {
+            return Err("offline");
+        }
+        let logins = self.read_all(None).await?;
+        let mut passkeys = logins.iter().flat_map(|login| &login.passkeys);
+        if passkeys.any(|passkey| passkey.rp_id == site && excluded.contains(&passkey.id)) {
+            return Err("passkey_exists");
+        }
+        Ok(())
+    }
+
+    /// Gives a new passkey to the page only after the user has saved it.
+    async fn save_passkey(&self, page: &Page, passkey: Passkey, created: &Created) -> Answer {
+        let user_id = self.vault.status().user_id;
+        let logins = self.read_logins(page, None).await?;
+        let mut same = logins
+            .into_iter()
+            .filter(|login| login.user_name == passkey.user_name);
+        let entry_id = match (same.next(), same.next()) {
+            (Some(login), None) => Some(login.id),
+            _ => None,
+        };
+        let (answer, answered) = oneshot::channel();
+        lock(&self.waiting).passkey = Some(WaitingPasskey {
+            id: passkey.id.clone(),
+            passkey: Some(SavedPasskey {
+                name: page.name(),
+                site: page.site(),
+                passkey,
+                entry_id,
+            }),
+            user_id,
+            answer,
+        });
+        self.vault.notify(Event::Passkey);
+        match timeout(WAITING_TIME, answered).await {
+            Ok(Ok(true)) => to_answer(created),
+            _ if self.vault.status().state != State::Unlocked => Err("locked"),
+            _ => Err("passkey_refused"),
+        }
+    }
+}
+
+/// Reads the page and the site of its passkeys.
+fn passkey_page(address: &str, rp_id: Option<String>) -> Result<(Page, String), Refusal> {
+    let page = Page::parse(address).ok_or("not_a_site")?;
+    let site = page.passkey_site(rp_id.as_deref()).ok_or("wrong_site")?;
+    Ok((page, site))
 }
 
 fn hello(connection: &mut Connection, protocol: u32, key: &str) -> Answer {

@@ -214,13 +214,43 @@ fn error(code: &str) -> Value {
 const BANK: &str = "https://bank.example";
 
 /// Everything that needs pairing.
-fn requests() -> [Value; 4] {
+fn requests() -> [Value; 7] {
     [
         json!({ "type": "find", "address": BANK }),
         json!({ "type": "get", "id": "bank", "address": BANK }),
         json!({ "type": "code", "id": "bank", "address": BANK }),
         json!({ "type": "save", "address": BANK, "userName": "a", "password": "b" }),
+        find_passkeys(BANK, None, &[]),
+        use_passkey("bank", "old", BANK),
+        create_passkey(BANK, "maria", &[]),
     ]
+}
+
+const CHALLENGE: &str = "Y2hhbGxlbmdl";
+
+fn find_passkeys(address: &str, site: Option<&str>, allowed: &[&str]) -> Value {
+    json!({ "type": "findPasskeys", "address": address, "rpId": site, "allowed": allowed })
+}
+
+fn use_passkey(id: &str, passkey_id: &str, address: &str) -> Value {
+    json!({
+        "type": "usePasskey",
+        "address": address,
+        "id": id,
+        "passkeyId": passkey_id,
+        "challenge": CHALLENGE,
+    })
+}
+
+fn create_passkey(address: &str, user_name: &str, excluded: &[&str]) -> Value {
+    json!({
+        "type": "createPasskey",
+        "address": address,
+        "userId": "dXNlcg",
+        "userName": user_name,
+        "challenge": CHALLENGE,
+        "excluded": excluded,
+    })
 }
 
 #[tokio::test]
@@ -230,7 +260,10 @@ async fn an_unknown_browser_gets_nothing() {
     for signed_in in [false, true] {
         if signed_in {
             // Not even whether the vault is locked
-            assert_eq!(browser.sign_in().await, json!({ "isPaired": false }));
+            assert_eq!(
+                browser.sign_in().await,
+                json!({ "isPaired": false, "hasPasskeys": false })
+            );
         }
         for request in requests() {
             assert_eq!(browser.ask(request).await, error("not_paired"));
@@ -256,7 +289,7 @@ async fn pairing_needs_the_user() {
     let mut again = Browser::new(&setup, 1);
     assert_eq!(
         again.sign_in().await,
-        json!({ "isPaired": false, "code": code })
+        json!({ "isPaired": false, "hasPasskeys": false, "code": code })
     );
     assert_eq!(again.ask(pair.clone()).await["code"], code);
     let mut other = Browser::new(&setup, 2);
@@ -277,7 +310,7 @@ async fn pairing_needs_the_user() {
     assert_eq!(other.find(BANK).await, error("not_paired"));
     assert_eq!(
         Browser::new(&setup, 1).sign_in().await,
-        json!({ "isPaired": true, "state": "unlocked" })
+        json!({ "isPaired": true, "state": "unlocked", "hasPasskeys": true })
     );
 
     // The browser is remembered, until the user removes it
@@ -380,12 +413,12 @@ async fn gives_only_the_login_of_the_site() {
         browser.get("bank", BANK).await,
         json!({ "userName": "maria", "password": "secret of Bank" })
     );
-    let given = |is_code| Event::Given {
+    let given = |what| Event::Given {
         browser: "Chrome".to_owned(),
         site: "bank.example".to_owned(),
-        is_code,
+        what,
     };
-    assert_eq!(setup.events(), [given(false)]);
+    assert_eq!(setup.events(), [given(Given::Login)]);
     for id in ["shop", "card", "future", "missing"] {
         assert_eq!(browser.get(id, BANK).await, error("not_found"), "{id}");
     }
@@ -399,7 +432,7 @@ async fn gives_only_the_login_of_the_site() {
     assert_eq!(answer.as_object().unwrap().len(), 2);
     assert_eq!(answer["code"].as_str().unwrap().len(), 6);
     assert!(answer["validUntil"].as_u64().unwrap() > now() / 1000 - 1);
-    assert_eq!(setup.events(), [given(true)]);
+    assert_eq!(setup.events(), [given(Given::Code)]);
     assert_eq!(browser.ask(code("shared", BANK)).await, error("no_code"));
     assert_eq!(browser.ask(code("bank", evil)).await, error("not_found"));
 }
@@ -426,6 +459,7 @@ async fn gives_nothing_when_locked_signed_out_or_turned_off() {
     *setup.link.vault.locks_when_read.lock().unwrap() = false;
     setup.set_state(State::Unlocked);
     assert!(setup.link.take_login().is_none());
+    assert!(setup.link.take_passkey().is_none());
 
     setup.link.set_enabled(false).unwrap();
     for request in requests() {
@@ -453,6 +487,11 @@ async fn the_number_of_requests_is_limited() {
     assert_eq!(again.get("bank", BANK).await, error("too_many_requests"));
     let code = json!({ "type": "code", "id": "bank", "address": BANK });
     assert_eq!(again.ask(code).await, error("too_many_requests"));
+    for i in 0..=MAX_GIVEN {
+        let answer = again.ask(use_passkey("bank", "x", BANK)).await;
+        let code = ["not_found", "too_many_requests"][usize::from(i == MAX_GIVEN)];
+        assert_eq!(answer, error(code));
+    }
     for _ in 0..MAX_FOUND {
         assert!(again.find(BANK).await["logins"].is_array());
     }
@@ -509,6 +548,201 @@ async fn a_login_to_save_waits_for_the_user() {
     setup.link.vault.status.lock().unwrap().is_offline = true;
     let save = json!({ "type": "save", "address": BANK, "userName": "a", "password": "b" });
     assert_eq!(browser.ask(save).await, error("offline"));
+}
+
+/// Asks for something that waits for the user, and gives what the app does meanwhile.
+async fn ask_and<T>(
+    setup: &Setup,
+    browser: &mut Browser,
+    message: Value,
+    action: impl FnOnce(SavedPasskey) -> T,
+) -> (Value, T) {
+    let wait = async {
+        while !setup.events().contains(&Event::Passkey) {
+            tokio::task::yield_now().await;
+        }
+        action(setup.link.take_passkey().unwrap())
+    };
+    tokio::join!(browser.ask(message), wait)
+}
+
+#[tokio::test]
+async fn a_passkey_is_given_only_after_saving() {
+    let setup = setup();
+    let mut browser = setup.paired(1).await;
+    let shop = "https://shop.example";
+    let request = create_passkey(shop, "maria", &[]);
+    let (answer, saved) = ask_and(&setup, &mut browser, request, |saved| {
+        // It is given to the view only once
+        assert!(setup.link.take_passkey().is_none());
+        assert!(!setup.link.is_passkey_waited("other"));
+        assert!(!setup.link.answer_passkey("other", true));
+        assert!(setup.link.is_passkey_waited(&saved.passkey.id));
+        assert!(setup.link.answer_passkey(&saved.passkey.id, true));
+        saved
+    })
+    .await;
+    assert_eq!(answer["id"], json!(saved.passkey.id));
+    // Everything that the page gets
+    let mut keys: Vec<_> = answer.as_object().unwrap().keys().collect();
+    keys.sort();
+    let expected = [
+        "attestationObject",
+        "authenticatorData",
+        "clientDataJSON",
+        "id",
+        "publicKey",
+    ];
+    assert_eq!(keys, expected);
+    assert!(!answer.to_string().contains(&*saved.passkey.private_key));
+    assert_eq!(
+        (saved.site.as_str(), saved.entry_id.as_deref()),
+        ("shop.example", Some("shop"))
+    );
+    assert!(!setup.link.answer_passkey(&saved.passkey.id, true));
+
+    // It is saved in an entry that has no sites, as the passkey itself tells its site
+    let id = saved.passkey.id.clone();
+    let entry = json!({ "name": "New", "passkeys": [saved.passkey] });
+    let mut card = entry.clone();
+    card["type"] = "card".into();
+    setup
+        .link
+        .vault
+        .entries
+        .lock()
+        .unwrap()
+        .extend([("new", entry), ("card2", card)]);
+    let found = json!({ "passkeys": [
+        { "id": "new", "passkeyId": id, "name": "New", "userName": "maria", "isShared": false },
+    ] });
+    let none = json!({ "passkeys": [] });
+    for (request, expected) in [
+        (find_passkeys(shop, None, &[]), &found),
+        (
+            find_passkeys(shop, Some("shop.example"), &["x", &id]),
+            &found,
+        ),
+        (find_passkeys(shop, None, &["x"]), &none),
+        (find_passkeys(BANK, None, &[]), &none),
+        (
+            find_passkeys("https://login.shop.example", None, &[]),
+            &none,
+        ),
+        (
+            find_passkeys("https://login.shop.example", Some("shop.example"), &[]),
+            &found,
+        ),
+    ] {
+        assert_eq!(browser.ask(request.clone()).await, *expected, "{request}");
+    }
+    assert!(setup.events().is_empty());
+    let used = browser.ask(use_passkey("new", &id, shop)).await;
+    assert_eq!(
+        (&used["id"], &used["userHandle"]),
+        (&json!(id), &json!("dXNlcg"))
+    );
+    assert!(used["signature"].is_string());
+    assert_eq!(
+        setup.events(),
+        [Event::Given {
+            browser: "Chrome".to_owned(),
+            site: "shop.example".to_owned(),
+            what: Given::Passkey,
+        }]
+    );
+    for request in [
+        use_passkey("new", &id, BANK),
+        use_passkey("new", "x", shop),
+        use_passkey("shop", &id, shop),
+        use_passkey("card2", &id, shop),
+    ] {
+        assert_eq!(
+            browser.ask(request.clone()).await,
+            error("not_found"),
+            "{request}"
+        );
+    }
+    let again = create_passkey(shop, "maria", &["x", &id]);
+    assert_eq!(browser.ask(again).await, error("passkey_exists"));
+    assert!(setup.events().is_empty());
+}
+
+#[tokio::test]
+async fn a_page_gets_no_passkeys_of_other_sites() {
+    let setup = setup();
+    let mut browser = setup.paired(1).await;
+    for (address, site) in [
+        ("http://bank.example", None),
+        ("https://bank.example", Some("shop.example")),
+        ("https://bank.example", Some("example")),
+        ("https://me.github.io", Some("github.io")),
+        ("https://bank.example.evil.org", Some("bank.example")),
+    ] {
+        let mut requests = [
+            find_passkeys(address, site, &[]),
+            use_passkey("bank", "x", address),
+            create_passkey(address, "maria", &[]),
+        ];
+        for request in &mut requests {
+            request["rpId"] = json!(site);
+            assert_eq!(
+                browser.ask(request.clone()).await,
+                error("wrong_site"),
+                "{request}"
+            );
+        }
+    }
+    let mut request = create_passkey(BANK, "maria", &[]);
+    request["userId"] = "?".into();
+    assert_eq!(browser.ask(request).await, error("invalid_message"));
+    assert!(setup.events().is_empty());
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_passkey_that_is_not_saved_is_not_given() {
+    let setup = setup();
+    let mut browser = setup.paired(1).await;
+    let request = || create_passkey(BANK, "maria", &[]);
+    let (answer, id) = ask_and(&setup, &mut browser, request(), |saved| {
+        setup.link.answer_passkey(&saved.passkey.id, false);
+        // Two logins have the same user name
+        assert_eq!(saved.entry_id, None);
+        saved.passkey.id
+    })
+    .await;
+    assert_eq!(answer, error("passkey_refused"));
+    assert!(!setup.link.is_passkey_waited(&id));
+
+    // The user locks the vault, or does nothing
+    let (answer, ()) = ask_and(&setup, &mut browser, request(), |_| {
+        setup.set_state(State::Locked);
+        setup.link.forget();
+    })
+    .await;
+    assert_eq!(answer, error("locked"));
+    setup.set_state(State::Unlocked);
+    let (answer, ()) = ask_and(&setup, &mut browser, request(), |_| ()).await;
+    assert_eq!(answer, error("passkey_refused"));
+
+    // The page stops waiting
+    let message = frame(request().to_string().as_bytes()).unwrap();
+    browser.stream.write_all(&message).await.unwrap();
+    while !setup.events().contains(&Event::Passkey) {
+        tokio::task::yield_now().await;
+    }
+    let id = setup.link.take_passkey().unwrap().passkey.id;
+    assert!(setup.link.is_passkey_waited(&id));
+    drop(browser);
+    while setup.link.is_passkey_waited(&id) {
+        tokio::task::yield_now().await;
+    }
+    assert!(!setup.link.answer_passkey(&id, true));
+
+    setup.link.vault.status.lock().unwrap().is_offline = true;
+    let mut browser = Browser::new(&setup, 1);
+    browser.sign_in().await;
+    assert_eq!(browser.ask(request()).await, error("offline"));
 }
 
 #[tokio::test]

@@ -107,6 +107,35 @@ impl Page {
             format!("http://{}", self.name())
         }
     }
+
+    /// The address as the browsers write it for the site to check.
+    pub fn origin(&self) -> String {
+        let scheme = if self.0.is_https { "https" } else { "http" };
+        format!("{scheme}://{}", self.name())
+    }
+
+    /// Gets the site that a passkey of the page is for: the host, or a part of it that the page asks for. Gives nothing if
+    /// the page may not use passkeys of that site.
+    ///
+    /// The sites saved in a login don't matter here, as the passkey itself tells its site.
+    pub fn passkey_site(&self, asked: Option<&str>) -> Option<String> {
+        let Origin {
+            is_https,
+            host,
+            is_ip_address,
+            ..
+        } = &self.0;
+        if !is_https || *is_ip_address {
+            return None;
+        }
+        let site = asked.unwrap_or(host);
+        let is_allowed = site == host
+            || belongs_to_someone(site)
+                && host
+                    .strip_suffix(site)
+                    .is_some_and(|rest| rest.ends_with('.'));
+        is_allowed.then(|| site.to_owned())
+    }
 }
 
 /// A site saved in a login.
@@ -224,6 +253,48 @@ mod tests {
         }
         // And not the other way either
         assert!(!matches("login.example.com", "https://example.com/"));
+    }
+
+    #[test]
+    fn passkeys_only_for_the_host_and_its_owner() {
+        let site = |page, asked| Page::parse(page).unwrap().passkey_site(asked);
+        let page = "https://login.example.com:8443/a?b";
+        assert_eq!(site(page, None).unwrap(), "login.example.com");
+        for asked in ["login.example.com", "example.com"] {
+            assert_eq!(site(page, Some(asked)).unwrap(), asked);
+        }
+        for asked in [
+            "",
+            "com",
+            ".example.com",
+            "example.org",
+            "ample.com",
+            "a.login.example.com",
+            "EXAMPLE.com",
+            "https://example.com",
+            "example.com:8443",
+        ] {
+            assert!(site(page, Some(asked)).is_none(), "{asked}");
+        }
+        assert!(site("https://me.github.io/", Some("github.io")).is_none());
+        assert!(site("https://bank.co.uk/", Some("co.uk")).is_none());
+        assert!(site("http://example.com/", None).is_none());
+        assert!(site("https://127.0.0.1/", None).is_none());
+        assert!(site("https://127.0.0.1/", Some("0.0.1")).is_none());
+    }
+
+    #[test]
+    fn the_origin_is_like_in_the_browsers() {
+        let origin = |page| Page::parse(page).unwrap().origin();
+        assert_eq!(origin("https://Example.com:443/a"), "https://example.com");
+        assert_eq!(
+            origin("https://example.com:8443/"),
+            "https://example.com:8443"
+        );
+        assert_eq!(
+            origin("https://sähkö.example/"),
+            "https://xn--shk-qla6g.example"
+        );
     }
 
     #[test]

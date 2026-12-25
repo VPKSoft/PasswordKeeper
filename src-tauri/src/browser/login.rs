@@ -25,6 +25,7 @@ SOFTWARE.
 //! Reading the logins of the vault. `EntryTypes.ts` does the same in the frontend, and both must understand the entries
 //! in `test_data/browser_entries.json` the same way.
 
+use super::passkey::Passkey;
 use serde_json::{Map, Value};
 use server_client::ReadEntry;
 use site_match::{Page, Site};
@@ -41,6 +42,7 @@ pub struct Login {
     pub user_name: String,
     pub password: Zeroizing<String>,
     pub otp_auth_key: Zeroizing<String>,
+    pub passkeys: Vec<Passkey>,
     sites: Vec<(String, bool)>,
 }
 
@@ -71,6 +73,10 @@ impl Login {
             user_name: text(&content, "userName"),
             password: text(&content, "password").into(),
             otp_auth_key: text(&content, "otpAuthKey").into(),
+            passkeys: match content.get("passkeys") {
+                Some(Value::Array(passkeys)) => passkeys.iter().filter_map(read_passkey).collect(),
+                _ => Vec::new(),
+            },
             sites,
         })
     }
@@ -81,6 +87,22 @@ impl Login {
             Site::parse(address, *includes_subdomains).is_some_and(|site| site.matches(page))
         })
     }
+}
+
+fn read_passkey(passkey: &Value) -> Option<Passkey> {
+    let passkey = passkey.as_object()?;
+    let needed = |key| Some(text(passkey, key)).filter(|text| !text.is_empty());
+    Some(Passkey {
+        id: needed("id")?,
+        rp_id: needed("rpId")?,
+        user_id: text(passkey, "userId"),
+        user_name: text(passkey, "userName"),
+        private_key: needed("privateKey")?.into(),
+        created_at: passkey
+            .get("createdAt")
+            .and_then(Value::as_u64)
+            .unwrap_or(0),
+    })
 }
 
 fn read_site(site: &Value) -> Option<(String, bool)> {
@@ -120,6 +142,7 @@ mod tests {
                     "password": *login.password,
                     "otpAuthKey": *login.otp_auth_key,
                     "sites": sites,
+                    "passkeys": login.passkeys,
                 })
             });
             assert_eq!(

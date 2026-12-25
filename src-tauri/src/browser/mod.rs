@@ -26,7 +26,7 @@ SOFTWARE.
 
 use install::Installer;
 use known::SettingsFile;
-use link::{Event, Link, SavedLogin, Vault, VaultStatus, WaitingBrowser};
+use link::{Event, Link, SavedLogin, SavedPasskey, Vault, VaultStatus, WaitingBrowser};
 use serde::Serialize;
 use server_client::{codes, Error, ReadEntry, Result, ServerClient, State as VaultState};
 use std::{sync::Arc, time::Duration};
@@ -36,6 +36,7 @@ mod install;
 mod known;
 mod link;
 mod login;
+mod passkey;
 
 /// Whether the user can turn the feature on. `false` hides it.
 const IS_AVAILABLE: bool = true;
@@ -66,7 +67,7 @@ impl Vault for AppVault {
     }
 
     fn notify(&self, event: Event) {
-        if event == Event::Changed || event == Event::Saved {
+        if matches!(event, Event::Changed | Event::Saved | Event::Passkey) {
             // The user must continue in the app, which is behind the browser
             if let Some(window) = self.0.get_webview_window("main") {
                 let _ = window.request_user_attention(Some(UserAttentionType::Informational));
@@ -272,4 +273,26 @@ pub async fn browser_remove(browsers: AppBrowsers<'_>, id: String) -> Result<Bro
 #[tauri::command]
 pub async fn browser_take_login(browsers: AppBrowsers<'_>) -> Result<Option<SavedLogin>> {
     Ok(browsers.link.take_login())
+}
+
+/// Gets the passkey that waits for saving. It is given only once.
+#[tauri::command]
+pub async fn browser_take_passkey(browsers: AppBrowsers<'_>) -> Result<Option<SavedPasskey>> {
+    Ok(browsers.link.take_passkey())
+}
+
+/// Tells if the page still waits for the passkey.
+#[tauri::command]
+pub async fn browser_is_passkey_waited(browsers: AppBrowsers<'_>, id: String) -> Result<bool> {
+    Ok(browsers.link.is_passkey_waited(&id))
+}
+
+/// Tells the page whether the passkey was saved. Returns `false` if the page no longer waits for it.
+#[tauri::command]
+pub async fn browser_answer_passkey(
+    browsers: AppBrowsers<'_>,
+    id: String,
+    is_saved: bool,
+) -> Result<bool> {
+    Ok(browsers.link.answer_passkey(&id, is_saved))
 }

@@ -157,6 +157,7 @@ export const startBrowser = async (certificate, getPage, name = process.env.TEST
 
     const { id: extensionId } = await send("Extensions.loadUnpacked", { path: join(testExtension, "chromium") });
     const isPopup = url => url === `chrome-extension://${extensionId}/popup.html`;
+    const isWindow = url => url.startsWith(`chrome-extension://${extensionId}/passkey.html`);
     const tab = await waitFor("the tab", () => findTarget("tab", url => url === "about:blank"));
     const page = await attach(await findTarget("page", url => url === "about:blank"));
     await page.send("Page.enable");
@@ -190,6 +191,12 @@ export const startBrowser = async (certificate, getPage, name = process.env.TEST
             const popup = await attach(await waitFor("the popup", () => findTarget("page", isPopup)));
             return await usePopup(popup.run);
         },
+        /** Waits for the window that the extension opens when the page asks for a passkey. */
+        async findWindow() {
+            const found = await waitFor("the window of the extension", () => findTarget("page", isWindow));
+            return await usePopup((await attach(found)).run);
+        },
+        isWindowOpen: async () => (await findTarget("page", isWindow)) !== undefined,
         /** Closes the browser, but keeps its profile. */
         async close() {
             pages.close();
