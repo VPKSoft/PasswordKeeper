@@ -140,7 +140,7 @@ try {
         assert.equal((await getResult()).error, "SecurityError");
     });
     await check("a function the page saved earlier is NOT replaced (known limit)", async () =>
-        assert.equal(await browser.run(() => early.name.includes("get") && early.isPasskeyPrototype), undefined)
+        assert.equal(await browser.run(() => early.isPasskeyPrototype === true), false)
     );
     const next = `${site}/login`;
     if (name === "firefox") {

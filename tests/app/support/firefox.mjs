@@ -172,6 +172,8 @@ export const startFirefox = async (pages, folder = join(testExtension, "firefox"
                     },
                 };
                 manager.addMessageListener("popup-result", listener);
+                // The popup can change to another process while it opens, and then the answer never comes
+                setTimeout(() => resolve({ error: "The popup didn't answer." }), 2000);
                 manager.loadFrameScript(`data:,${encodeURIComponent(script)}`, false);
             });
         }, code);
