@@ -165,6 +165,9 @@ pub async fn run() {
             browser::browser_answer,
             browser::browser_remove,
             browser::browser_take_login,
+            browser::browser_take_passkey,
+            browser::browser_is_passkey_waited,
+            browser::browser_answer_passkey,
         ])
         .build(context)
         .expect("error while running tauri application")

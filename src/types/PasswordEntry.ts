@@ -95,6 +95,23 @@ type Site = {
 };
 
 /**
+ * A passkey of a login. The binary values are in Base64 for addresses, without padding.
+ */
+type Passkey = {
+    /** The identifier that the site knows the passkey by. */
+    id: string;
+    /** The site that the passkey is for, e.g. `example.com`. */
+    rpId: string;
+    /** The identifier that the site has given to the user. */
+    userId: string;
+    userName: string;
+    /** In the format PKCS #8. Never displayed. */
+    privateKey: string;
+    /** When the passkey was created, in milliseconds since 1970. */
+    createdAt: number;
+};
+
+/**
  * The entry / category data format for the program.
  */
 type DataEntry = {
@@ -130,6 +147,8 @@ type DataEntry = {
     customFields?: CustomField[];
     /** The sites of a login. Unlike the domain, which can be any text, these decide where a browser gets it. */
     sites?: Site[];
+    /** The passkeys of a login. The browser extension signs in with them on their own sites. */
+    passkeys?: Passkey[];
     /** What the vault on the server knows of the item. This is never saved with the item. */
     vault?: VaultItem;
 };
@@ -168,4 +187,4 @@ const isDataEntry = (value: DataEntry | GeneralEntry<unknown>): value is DataEnt
 };
 
 export { isDataEntry };
-export type { CustomField, DataEntry, GeneralEntry, FileData, FileOptions, Site };
+export type { CustomField, DataEntry, GeneralEntry, FileData, FileOptions, Passkey, Site };

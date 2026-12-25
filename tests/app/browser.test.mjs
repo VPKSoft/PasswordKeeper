@@ -26,6 +26,7 @@ SOFTWARE.
 
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
+import { createHash, createPublicKey, verify } from "node:crypto";
 import { existsSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
@@ -68,7 +69,44 @@ const form = `
         <button>Sign in</button>
     </form>`;
 
+// A page that uses passkeys, with a strict policy like many of them have. The functions of the browser are replaced with ones
+// that only tell that they were called, as the dialogs of the browser can't be used in a test
+const passkeyPage = `
+    <meta http-equiv="Content-Security-Policy"
+        content="default-src 'none'; script-src 'nonce-test'; require-trusted-types-for 'script'">
+    <script nonce="test">
+        for (const name of ["create", "get"]) {
+            CredentialsContainer.prototype[name] = async () => ({ toJSON: () => "browser " + name });
+        }
+        const toBytes = text => Uint8Array.from(text, character => character.charCodeAt(0));
+        const fromText = text => toBytes(atob(text.replaceAll("-", "+").replaceAll("_", "/")));
+        const toList = ids => ids.map(id => ({ type: "public-key", id: fromText(id) }));
+        window.ask = (action, id, ids = [], more = {}) => {
+            window.result = undefined;
+            const publicKey = {
+                create: {
+                    challenge: toBytes("challenge 1"),
+                    rp: { id, name: "Test" },
+                    user: { id: toBytes("user 1"), name: "maria", displayName: "Maria" },
+                    pubKeyCredParams: [{ type: "public-key", alg: -8 }, { type: "public-key", alg: -7 }],
+                    excludeCredentials: toList(ids),
+                    extensions: { credProps: true },
+                },
+                get: { challenge: toBytes("challenge 2"), rpId: id, allowCredentials: toList(ids) },
+            }[action];
+            navigator.credentials[action]({ publicKey, ...more }).then(
+                credential => {
+                    window.credential = credential;
+                    window.result = { json: credential.toJSON() };
+                },
+                error => { window.result = { error: error.name }; }
+            );
+        };
+    </script>`;
+
 const pages = {
+    "/passkey": passkeyPage,
+    "/passkey2": passkeyPage,
     "/login": form,
     "/text": "<p>No fields</p>",
     "/user": '<input name="user" autocomplete="username">',
@@ -133,8 +171,19 @@ const hostKeys = isWindows ? windowsKeys : linuxFiles;
 const isRegistered = key => (isWindows ? spawnSync("reg", ["query", key]).status === 0 : existsSync(key));
 const unregister = key => (isWindows ? execFileSync("reg", ["delete", key, "/f"]) : rmSync(key));
 
+const searches = [];
+
+/** Waits if needed, as the app lets a browser search for logins and passkeys only 30 times in a minute. */
+const waitForTurn = async () => {
+    while (searches.length >= 28 && Date.now() - searches.at(-28) < 60_000) {
+        await sleep(500);
+    }
+    searches.push(Date.now());
+};
+
 /** Opens a page and the popup. */
 const openAt = async (path, origin = site) => {
+    await waitForTurn();
     await browser.open(`${origin}${path}`);
     // The frames load a moment later
     await sleep(300);
@@ -306,6 +355,186 @@ step("saving a login that was typed in the page", async () => {
     assert.deepEqual([userName, savedPassword], ["maria2", passwords.typed]);
     assert.deepEqual(savedSites, [{ address: "shop.example.com" }]);
     assert.deepEqual(await (await openAt("/login", origin)).logins(), ["shop.example.com"]);
+});
+
+/** Opens a page and then the extension, which makes the passkey buttons of the page use it. */
+const openForPasskey = async (origin = site) => {
+    const opened = await openAt("/passkey", origin);
+    await opened.waitForText("You can now use the passkey button");
+    await browser.closePopup();
+};
+const askPasskey = async (action, ...args) => {
+    await waitForTurn();
+    await browser.run((name, values) => void window.ask(name, ...values), action, args);
+};
+const getPasskeyResult = () => waitFor("the answer to the page", () => browser.run(() => window.result));
+const waitForNoWindow = () => waitFor("the window to close", async () => !(await browser.isWindowOpen()));
+
+/** Clicks something in the window for passkeys, which can close before the click has been answered. */
+const clickInWindow = async (name, expected) => {
+    const opened = await browser.findWindow();
+    const text = await opened.text();
+    assert.ok(text.includes(expected), text);
+    await opened.click(name).catch(() => undefined);
+};
+
+const fromBase64 = text => Buffer.from(text, "base64url");
+const sha256 = data => createHash("sha256").update(data).digest();
+let passkey;
+
+/** Checks an answer like a site does. */
+const checkSignIn = ({ json, error }, origin) => {
+    assert.equal(error, undefined);
+    const { clientDataJSON, authenticatorData, signature, userHandle } = json.response;
+    assert.deepEqual(JSON.parse(fromBase64(clientDataJSON)), {
+        type: "webauthn.get",
+        challenge: Buffer.from("challenge 2").toString("base64url"),
+        origin,
+        crossOrigin: false,
+    });
+    const data = fromBase64(authenticatorData);
+    assert.deepEqual(data.subarray(0, 32), sha256("example.com"));
+    const signed = Buffer.concat([data, sha256(fromBase64(clientDataJSON))]);
+    assert.ok(verify("sha256", signed, passkey.key, fromBase64(signature)));
+    assert.equal(json.id, passkey.id);
+    assert.equal(fromBase64(userHandle).toString(), "user 1");
+};
+
+step("a page gets a new passkey only after it has been saved in the app", async () => {
+    await browser.open(`${site}/passkey`);
+    await askPasskey("create", "example.com");
+    assert.deepEqual(await getPasskeyResult(), { json: "browser create" });
+
+    await openForPasskey();
+    await askPasskey("create", "example.com");
+    await clickInWindow("Continue in the app", "Save a passkey for maria in PasswordKeeper?");
+    await app.wait("the editor", () => appTest.find(".Popup-entryEditor .EntryPasskeys-passkey"));
+    // The login of the same user
+    assert.equal(await app.run(() => document.querySelector(".Popup-entryEditor input").value), "Maria");
+    assert.equal(await browser.run(() => window.result === undefined), true);
+    await app.click("Cancel");
+    await app.waitForNoPopup();
+    assert.deepEqual(await getPasskeyResult(), { error: "NotAllowedError" });
+    await waitForNoWindow();
+
+    await askPasskey("create", "example.com");
+    await clickInWindow("Continue in the app", "Save a passkey");
+    await app.wait("the editor", () => appTest.find(".Popup-entryEditor .EntryPasskeys-passkey"));
+    await app.click("Ok");
+    await app.waitForNoPopup();
+    const { json, error } = await getPasskeyResult();
+    assert.equal(error, undefined);
+    assert.deepEqual(json.clientExtensionResults, { credProps: { rk: true } });
+    assert.equal(JSON.parse(fromBase64(json.response.clientDataJSON)).origin, site);
+    const key = createPublicKey({ key: fromBase64(json.response.publicKey), format: "der", type: "spki" });
+    passkey = { id: json.id, key };
+    // The site reads the key from here
+    const { x } = key.export({ format: "jwk" });
+    assert.ok(fromBase64(json.response.attestationObject).includes(fromBase64(x)));
+    assert.deepEqual(
+        await browser.run(() => {
+            const { credential } = window;
+            const { response } = credential;
+            return [
+                credential instanceof PublicKeyCredential,
+                response instanceof AuthenticatorAttestationResponse,
+                credential.rawId instanceof ArrayBuffer,
+                response.getPublicKeyAlgorithm(),
+                response.getPublicKey().byteLength > 0,
+            ];
+        }),
+        [true, true, true, -7, true]
+    );
+    await app.waitForText("example.com (maria)");
+    const contents = (await app.call("server_vault_contents")).entries.map(({ content }) => JSON.parse(content));
+    const saved = contents.flatMap(({ name, passkeys = [] }) => passkeys.map(value => [name, value]));
+    assert.deepEqual(
+        saved.map(([name, { id, rpId }]) => [name, id, rpId]),
+        [["Maria", passkey.id, "example.com"]]
+    );
+    passwords.passkey = saved[0][1].privateKey;
+    assert.ok(!JSON.stringify(json).includes(passwords.passkey));
+});
+
+step("signing in with a passkey", async () => {
+    for (const origin of [site, "https://login.example.com"]) {
+        await openForPasskey(origin);
+        await askPasskey("get", "example.com");
+        await clickInWindow("Maria", "Choose the passkey");
+        checkSignIn(await getPasskeyResult(), origin);
+        await waitForNoWindow();
+    }
+    await app.waitForText("signed in to login.example.com with a passkey");
+    await askPasskey("create", "example.com", [passkey.id]);
+    await clickInWindow("Continue in the app", "Save a passkey");
+    assert.deepEqual(await getPasskeyResult(), { error: "InvalidStateError" });
+    await waitForNoWindow();
+});
+
+step("the browser is asked when the app has no suitable passkey", async () => {
+    // The site doesn't accept the passkey that there is
+    await askPasskey("get", "example.com", ["AAAA"]);
+    assert.deepEqual(await getPasskeyResult(), { json: "browser get" });
+    // The user wants to use another one
+    await askPasskey("get", "example.com", [passkey.id]);
+    await clickInWindow("Use another passkey or device", "Maria");
+    assert.deepEqual(await getPasskeyResult(), { json: "browser get" });
+    await waitForNoWindow();
+    // The suggestions of a text field
+    await askPasskey("get", "example.com", [], { mediation: "conditional" });
+    assert.deepEqual(await getPasskeyResult(), { json: "browser get" });
+    assert.ok(!(await browser.isWindowOpen()));
+    // Another site asks for the passkeys of this one
+    await openForPasskey("https://example.com.evil.net");
+    await askPasskey("get", "example.com");
+    assert.deepEqual(await getPasskeyResult(), { json: "browser get" });
+    await waitForNoWindow();
+});
+
+step("the passkey button on the next page", async () => {
+    await openForPasskey();
+    await browser.open(`${site}/passkey2`);
+    if (process.env.TEST_BROWSER === "firefox") {
+        // Firefox takes the access away when the page changes
+        await sleep(500);
+        await askPasskey("get", "example.com");
+        assert.deepEqual(await getPasskeyResult(), { json: "browser get" });
+    } else {
+        await waitFor("the page to be ready", () => browser.run(() => window.passwordKeeperPasskeys === true));
+        await askPasskey("get", "example.com");
+        await clickInWindow("Maria", "Choose the passkey");
+        checkSignIn(await getPasskeyResult(), site);
+        await waitForNoWindow();
+    }
+    // Another site needs opening the extension again
+    await browser.open("https://example.org/passkey");
+    await sleep(500);
+    await askPasskey("get", "example.org");
+    assert.deepEqual(await getPasskeyResult(), { json: "browser get" });
+});
+
+step("a locked app creates and uses no passkeys", async () => {
+    await openForPasskey();
+    await askPasskey("create", "example.com");
+    await clickInWindow("Continue in the app", "Save a passkey");
+    await app.wait("the editor", () => appTest.find(".Popup-entryEditor .EntryPasskeys-passkey"));
+    // The editor covers the button
+    await app.run(() =>
+        document.querySelector("svg[data-icon=lock]").dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    );
+    const opened = await browser.findWindow();
+    await opened.waitForText("The app is locked");
+    await app.waitForText("The program is locked");
+    await clickInWindow("Use another passkey or device", "The app is locked");
+    assert.deepEqual(await getPasskeyResult(), { json: "browser create" });
+    await waitForNoWindow();
+    await askPasskey("get", "example.com");
+    await clickInWindow("Use another passkey or device", "The app is locked");
+    assert.deepEqual(await getPasskeyResult(), { json: "browser get" });
+    await app.type(".LockScreen-form input[type=password]", password);
+    await app.click("Unlock");
+    await app.waitForItem("Web");
+    await app.waitForNoPopup();
 });
 
 step("adding a site to an old login", async () => {

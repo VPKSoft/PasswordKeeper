@@ -65,6 +65,8 @@ const manifest = {
     version,
     icons,
     action: { default_popup: "popup.html", default_icon: icons, default_title: "__MSG_extensionName__" },
+    // Chrome uses the first one and Firefox the second one
+    background: { service_worker: "background.js", scripts: ["background.js"], type: "module" },
     commands: { _execute_action: { suggested_key: { default: "Alt+Shift+K" } } },
     // activeTab gives access to the page only after the user opens the extension there
     permissions: ["activeTab", "nativeMessaging", "scripting"],
@@ -105,7 +107,14 @@ await build({
         modulePreload: false,
         // Readable, as the stores review the code
         minify: false,
-        rollupOptions: { input: join(folder, "popup.html") },
+        rollupOptions: {
+            input: {
+                popup: join(folder, "popup.html"),
+                passkey: join(folder, "passkey.html"),
+                background: join(folder, "src", "Background.ts"),
+            },
+            output: { entryFileNames: ({ name }) => (name === "background" ? "[name].js" : "assets/[name]-[hash].js") },
+        },
     },
 });
 for (const [name, content] of Object.entries(manifests)) {

@@ -109,5 +109,28 @@
     },
     "error_page_closed": {
         "message": "Selain ei anna laajennusten käyttää tätä sivua."
+    },
+    "passkeysReady": {
+        "message": "Voit nyt käyttää sivun avainkoodipainiketta."
+    },
+    "createPasskey": {
+        "message": "Tallennetaanko avainkoodi käyttäjälle $USER$ PasswordKeeperiin?",
+        "placeholders": {
+            "user": {
+                "content": "$1"
+            }
+        }
+    },
+    "savePasskeyInApp": {
+        "message": "Viimeistele tallennus PasswordKeeper-sovelluksessa. Pidä tämä ikkuna auki siihen asti."
+    },
+    "choosePasskey": {
+        "message": "Valitse avainkoodi, jolla kirjaudut:"
+    },
+    "useOtherPasskey": {
+        "message": "Käytä toista avainkoodia tai laitetta"
+    },
+    "error_passkey_failed": {
+        "message": "Avainkoodia ei voi käyttää, koska se on vioittunut."
     }
 }

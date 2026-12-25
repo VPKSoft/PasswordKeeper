@@ -57,5 +57,9 @@
     "siteAddress": "Address of the site",
     "siteSubdomains": "Also on subdomains",
     "sitesHint": "The browser extension can fill in this login on these sites.",
-    "siteInvalid": "This isn't an address like example.com."
+    "siteInvalid": "This isn't an address like example.com.",
+    "passkeys": "Passkeys",
+    "passkeysHint": "The browser extension can sign in with these. They are created on the site.",
+    "removePasskey": "Remove passkey",
+    "removePasskeyHint": "Remove the passkey. Remove it also in the settings of the site, or you may not be able to sign in there."
 }

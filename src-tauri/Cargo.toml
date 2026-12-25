@@ -45,6 +45,8 @@ base64 = "0.23.1"
 browser-host = { path = "crates/browser-host", features = ["listen"] }
 ed25519-dalek = "3.0.0"
 getrandom = "0.4.4"
+p256 = { version = "0.14.0", features = ["ecdsa", "pkcs8"] }
+sha2 = "0.11.0"
 server-client = { path = "crates/server-client" }
 site-match = { path = "crates/site-match" }
 

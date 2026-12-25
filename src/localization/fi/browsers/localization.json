@@ -13,5 +13,8 @@
     "usedAt": "Viimeksi käytetty",
     "remove": "Poista",
     "loginGiven": "{{browser}} sai kirjautumistiedon sivustolle {{site}}.",
-    "codeGiven": "{{browser}} sai kertakäyttökoodin sivustolle {{site}}."
+    "codeGiven": "{{browser}} sai kertakäyttökoodin sivustolle {{site}}.",
+    "passkeyGiven": "{{browser}} kirjautui sivustolle {{site}} avainkoodilla.",
+    "passkeyNotWaited": "Sivu ei enää odota avainkoodia, joten sitä ei tallennettu. Luo se sivulla uudelleen.",
+    "passkeyNotReceived": "Avainkoodi tallennettiin, mutta sivu ei saanut sitä. Poista se tiedoista ja luo se sivulla uudelleen."
 }

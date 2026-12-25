@@ -39,8 +39,10 @@ import {
     getEntryType,
     getFieldValue,
     getFields,
+    getPasskeys,
     getSites,
     loginType,
+    removePasskey,
     setFieldValue,
 } from "../../misc/EntryTypes";
 import type { CustomField, DataEntry, Site } from "../../types/PasswordEntry";
@@ -52,6 +54,7 @@ import { StyledPasswordTextBox } from "../reusable/inputs/PasswordTextBox";
 import { TagBox } from "../reusable/inputs/TagBox";
 import { CustomFieldRow } from "./CustomFieldRow";
 import { EntryNotesEditorStyled } from "./EntryNotesEditor";
+import { EntryPasskeysRow } from "./EntryPasskeysRow";
 import { EntrySitesRow } from "./EntrySitesRow";
 import { StyledAEntryNotesEditorPopup } from "./popups/EntryNotesEditorPopup";
 import { QrCodeInputPopupStyled } from "./popups/QrCodeInputPopup";
@@ -207,6 +210,15 @@ const EntryEditor = ({
         (address: string) => {
             if (entry && !readOnly) {
                 onEntryChanged?.(addSite(entry, address));
+            }
+        },
+        [entry, onEntryChanged, readOnly]
+    );
+
+    const onPasskeyRemoved = React.useCallback(
+        (index: number) => {
+            if (entry && !readOnly) {
+                onEntryChanged?.(removePasskey(entry, index));
             }
         },
         [entry, onEntryChanged, readOnly]
@@ -423,6 +435,14 @@ const EntryEditor = ({
                                     onChanged={onSiteChanged}
                                 />
                             )}
+                            {getPasskeys(entry).length > 0 && (
+                                <EntryPasskeysRow
+                                    entry={entry}
+                                    readOnly={readOnly}
+                                    locale={locale}
+                                    onRemoved={onPasskeyRemoved}
+                                />
+                            )}
                             {customFields.map(field => (
                                 <CustomFieldRow
                                     key={`${entry?.id}-custom-${field.id}`}
@@ -558,6 +578,7 @@ const StyledEntryEditor = styled(EntryEditor)`
         align-items: flex-start;
         gap: 6px;
     }
+    .EntryPasskeys-passkey,
     .EntrySites-site {
         display: flex;
         align-items: center;

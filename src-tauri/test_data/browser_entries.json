@@ -2,7 +2,7 @@
     {
         "about": "a login of an earlier version, which has only the domain",
         "content": { "name": "Old", "domain": "example.com", "userName": "maria", "password": "pw" },
-        "login": { "name": "Old", "userName": "maria", "password": "pw", "otpAuthKey": "", "sites": [] }
+        "login": { "name": "Old", "userName": "maria", "password": "pw", "otpAuthKey": "", "sites": [], "passkeys": [] }
     },
     {
         "about": "a login with sites",
@@ -21,7 +21,8 @@
             "sites": [
                 { "address": "example.com", "includesSubdomains": false },
                 { "address": "example.org", "includesSubdomains": true }
-            ]
+            ],
+            "passkeys": []
         }
     },
     {
@@ -32,7 +33,8 @@
             "userName": "",
             "password": "",
             "otpAuthKey": "",
-            "sites": [{ "address": "example.com", "includesSubdomains": false }]
+            "sites": [{ "address": "example.com", "includesSubdomains": false }],
+            "passkeys": []
         }
     },
     {
@@ -78,13 +80,67 @@
             "userName": "",
             "password": "",
             "otpAuthKey": "",
-            "sites": [{ "address": "example.com", "includesSubdomains": false }]
+            "sites": [{ "address": "example.com", "includesSubdomains": false }],
+            "passkeys": []
         }
     },
     {
         "about": "sites that are not a list",
         "content": { "name": "Text", "password": "pw", "sites": "example.com" },
-        "login": { "name": "Text", "userName": "", "password": "pw", "otpAuthKey": "", "sites": [] }
+        "login": { "name": "Text", "userName": "", "password": "pw", "otpAuthKey": "", "sites": [], "passkeys": [] }
+    },
+    {
+        "about": "passkeys, of which only the first two can be used",
+        "content": {
+            "name": "Passkeys",
+            "passkeys": [
+                {
+                    "id": "aWQx",
+                    "rpId": "example.com",
+                    "userId": "dXNlcg",
+                    "userName": "maria",
+                    "privateKey": "a2V5",
+                    "createdAt": 1798200000000,
+                    "future": true
+                },
+                { "id": "aWQy", "rpId": "example.org", "userName": 5, "privateKey": "a2V5", "createdAt": "today" },
+                { "id": "aWQz", "rpId": "example.com" },
+                { "id": "", "rpId": "example.com", "privateKey": "a2V5" },
+                { "id": "aWQ0", "rpId": ["example.com"], "privateKey": "a2V5" },
+                "passkey",
+                null
+            ]
+        },
+        "login": {
+            "name": "Passkeys",
+            "userName": "",
+            "password": "",
+            "otpAuthKey": "",
+            "sites": [],
+            "passkeys": [
+                {
+                    "id": "aWQx",
+                    "rpId": "example.com",
+                    "userId": "dXNlcg",
+                    "userName": "maria",
+                    "privateKey": "a2V5",
+                    "createdAt": 1798200000000
+                },
+                {
+                    "id": "aWQy",
+                    "rpId": "example.org",
+                    "userId": "",
+                    "userName": "",
+                    "privateKey": "a2V5",
+                    "createdAt": 0
+                }
+            ]
+        }
+    },
+    {
+        "about": "passkeys that are not a list",
+        "content": { "name": "Text", "passkeys": { "id": "aWQx" } },
+        "login": { "name": "Text", "userName": "", "password": "", "otpAuthKey": "", "sites": [], "passkeys": [] }
     },
     { "about": "no name", "content": { "password": "pw", "sites": [{ "address": "example.com" }] }, "login": null },
     { "about": "not an entry", "content": [1, 2], "login": null }

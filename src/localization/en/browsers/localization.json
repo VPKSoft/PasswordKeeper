@@ -13,5 +13,8 @@
     "usedAt": "Last used",
     "remove": "Remove",
     "loginGiven": "{{browser}} got a login for {{site}}.",
-    "codeGiven": "{{browser}} got a one-time code for {{site}}."
+    "codeGiven": "{{browser}} got a one-time code for {{site}}.",
+    "passkeyGiven": "{{browser}} signed in to {{site}} with a passkey.",
+    "passkeyNotWaited": "The page no longer waits for the passkey, so it wasn't saved. Create it again on the page.",
+    "passkeyNotReceived": "The passkey was saved, but the page didn't get it. Remove it from the entry, and create it again on the page."
 }

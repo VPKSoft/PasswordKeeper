@@ -27,7 +27,7 @@ SOFTWARE.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { getEntryType, getFieldValue, getSites, loginType } from "../../src/misc/EntryTypes.ts";
+import { getEntryType, getFieldValue, getPasskeys, getSites, loginType } from "../../src/misc/EntryTypes.ts";
 
 const examples = JSON.parse(
     readFileSync(new URL("../../src-tauri/test_data/browser_entries.json", import.meta.url), "utf8")
@@ -45,6 +45,10 @@ for (const { about, content, login } of examples) {
                 assert.deepEqual(
                     getSites(content).map(({ index, ...site }) => site),
                     login.sites
+                );
+                assert.deepEqual(
+                    getPasskeys(content).map(({ index, ...passkey }) => passkey),
+                    login.passkeys
                 );
             }
         });

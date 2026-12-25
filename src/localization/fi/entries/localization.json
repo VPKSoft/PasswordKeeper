@@ -57,5 +57,9 @@
     "siteAddress": "Sivuston osoite",
     "siteSubdomains": "Myös alitoimialueilla",
     "sitesHint": "Selainlaajennus voi täyttää tämän kirjautumistiedon näillä sivustoilla.",
-    "siteInvalid": "Tämä ei ole osoite, kuten example.com."
+    "siteInvalid": "Tämä ei ole osoite, kuten example.com.",
+    "passkeys": "Avainkoodit",
+    "passkeysHint": "Selainlaajennus voi kirjautua näillä. Ne luodaan sivustolla.",
+    "removePasskey": "Poista avainkoodi",
+    "removePasskeyHint": "Poista avainkoodi. Poista se myös sivuston asetuksista, tai et ehkä pääse enää kirjautumaan sinne."
 }

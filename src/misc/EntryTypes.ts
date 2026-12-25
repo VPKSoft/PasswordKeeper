@@ -22,7 +22,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 */
 
-import type { CustomField, DataEntry, Site } from "../types/PasswordEntry";
+import type { CustomField, DataEntry, Passkey, Site } from "../types/PasswordEntry";
 
 /** A field that an entry of some type has. */
 type FieldDefinition = {
@@ -275,6 +275,49 @@ const changeSite = (entry: DataEntry, index: number, changes: Partial<Site> | un
     }),
 });
 
+/** A passkey and its place in the entry. */
+type IndexedPasskey = Passkey & { index: number };
+
+/**
+ * Gets the passkeys of an entry. The backend reads them the same way in `login.rs`.
+ * @param entry The entry.
+ * @returns The passkeys. Those that can't be used are left out.
+ */
+const getPasskeys = (entry: DataEntry | null | undefined): IndexedPasskey[] =>
+    Array.isArray(entry?.passkeys)
+        ? entry.passkeys.flatMap((passkey, index) => {
+              const [id, rpId, privateKey] = [passkey?.id, passkey?.rpId, passkey?.privateKey].map(toText);
+              if (id === "" || rpId === "" || privateKey === "") {
+                  return [];
+              }
+              const createdAt = Number.isSafeInteger(passkey.createdAt) ? Math.max(passkey.createdAt, 0) : 0;
+              const [userId, userName] = [passkey.userId, passkey.userName].map(toText);
+              return [{ index, id, rpId, userId, userName, privateKey, createdAt }];
+          })
+        : [];
+
+/**
+ * Adds a passkey to an entry.
+ * @param entry The entry. It is not changed.
+ * @param passkey The passkey.
+ * @returns The changed entry.
+ */
+const addPasskey = <T extends Partial<DataEntry>>(entry: T, passkey: Passkey): T => ({
+    ...entry,
+    passkeys: [...(Array.isArray(entry.passkeys) ? entry.passkeys : []), passkey],
+});
+
+/**
+ * Removes a passkey from an entry.
+ * @param entry The entry. It is not changed.
+ * @param index The place of the passkey in the entry.
+ * @returns The changed entry.
+ */
+const removePasskey = (entry: DataEntry, index: number): DataEntry => {
+    const passkeys = (entry.passkeys ?? []).filter((_, i) => i !== index);
+    return { ...entry, passkeys: passkeys.length > 0 ? passkeys : undefined };
+};
+
 /**
  * Tells if a text can be used as the address of a site. The backend decides which pages it matches.
  * @param address The text.
@@ -311,6 +354,7 @@ const getSuggestedSite = (entry: DataEntry | null | undefined) => {
  * @returns `true` if a password or another secret has been filled in; otherwise `false`.
  */
 const hasSecret = (entry: DataEntry) =>
+    getPasskeys(entry).length > 0 ||
     getFields(entry, false).some(({ key, isSecret }) => isSecret && getFieldValue(entry, key) !== "") ||
     getCustomFields(entry).some(({ isSecret, value }) => isSecret && value !== "");
 
@@ -329,6 +373,7 @@ const getSearchText = (entry: DataEntry) =>
         ...Object.values(getTypeFields(entry)),
         ...getCustomFields(entry).flatMap(({ name, value }) => [name, value]),
         ...getSites(entry).map(({ address }) => address),
+        ...getPasskeys(entry).flatMap(({ rpId, userName }) => [rpId, userName]),
     ]
         .map(toText)
         .filter(Boolean)
@@ -337,6 +382,7 @@ const getSearchText = (entry: DataEntry) =>
 
 export {
     addCustomField,
+    addPasskey,
     addSite,
     changeCustomField,
     changeSite,
@@ -346,12 +392,14 @@ export {
     getEntryType,
     getFields,
     getFieldValue,
+    getPasskeys,
     getSearchText,
     getSites,
     getSuggestedSite,
     hasSecret,
     isSiteAddress,
     loginType,
+    removePasskey,
     setFieldValue,
 };
-export type { EntryType, FieldDefinition, IndexedSite };
+export type { EntryType, FieldDefinition, IndexedPasskey, IndexedSite };
