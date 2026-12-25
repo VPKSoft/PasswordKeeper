@@ -161,9 +161,9 @@ const PasskeyWindow = () => {
         void run(({ link, origin }) => link.createPasskey(origin, request));
     };
 
-    const otherButton = (
+    const getOtherButton = (name = "useOtherPasskey") => (
         <button type="button" className="link" onClick={() => answer({ type: "useBrowser" })} disabled={!isReady}>
-            {text("useOtherPasskey")}
+            {text(name)}
         </button>
     );
 
@@ -178,7 +178,7 @@ const PasskeyWindow = () => {
                         {text("sendToApp")}
                     </button>
                     <p />
-                    {otherButton}
+                    {getOtherButton("saveElsewhere")}
                 </>
             )}
             {view.name === "saving" && <p role="status">{text("savePasskeyInApp")}</p>}
@@ -207,13 +207,13 @@ const PasskeyWindow = () => {
                             </li>
                         ))}
                     </ul>
-                    {otherButton}
+                    {getOtherButton()}
                 </>
             )}
             {view.name === "error" && (
                 <>
                     <p role="alert">{errorText(view.code)}</p>
-                    {otherButton}
+                    {getOtherButton()}
                 </>
             )}
         </main>

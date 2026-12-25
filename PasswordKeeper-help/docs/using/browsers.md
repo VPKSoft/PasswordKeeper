@@ -46,6 +46,35 @@ Type the user name and the password on the page, but don't sign in yet. Click th
 
 If you already have a login with the same site and user name, the app opens it with the new password.
 
+## Use passkeys
+
+:::note
+
+Passkeys need version 1.2.0 of the app and the extension, which hasn't been released yet.
+
+:::
+
+A passkey signs you in without a password. PasswordKeeper keeps it in the login, so you can use it on all of your computers.
+
+**To create a passkey:**
+
+1. Open the page of the site where you can add a passkey, and click the extension or press **Alt+Shift+K**.
+2. Click the button of the page that adds a passkey. A window of the extension opens.
+3. Click **Continue in the app**, check the entry in the app and click **Ok**. The page gets the passkey only after it has been saved.
+
+**To sign in:**
+
+1. Open the page where you sign in, and click the extension.
+2. Click the passkey button of the page, and choose the login in the window that opens.
+
+In Firefox, click the extension again each time the page changes. In Chrome and Edge once is enough, as long as you stay on the same site. If you don't click the extension first, the browser asks for the passkey in its own way.
+
+To use a passkey that is on your phone or a security key, click **Use another passkey or device** in the window.
+
+- Anyone who can see a shared folder can sign in with the passkeys in it.
+- When you remove a passkey from an entry, remove it also in the settings of the site. If it is your only way to sign in, add another one first.
+- Suggestions of passkeys in the user name field, and passkeys in a page inside another page, come only from the browser.
+
 ## Remove a browser
 
 Select **Tools > Browsers** and click the button next to the browser. Do this if you no longer use the browser, or if someone else has got into it.
@@ -57,5 +86,7 @@ Payment cards, addresses, API keys, SSH keys and the fields you have added yours
 ## Is it safe?
 
 The extension shows the logins only in its own window, which the web page can't change or cover. The app checks the address before it gives anything, so a page with a similar address gets nothing. The browser keeps none of your passwords.
+
+The private key of a passkey never leaves the app. The page gets only an answer signed with it, which is good for one sign-in on that site.
 
 It can't protect from a harmful program on your computer, which could pretend to be a browser you have accepted. See [What it can't protect from](../security.md#what-it-cant-protect-from).
