@@ -47,7 +47,7 @@ The app keeps the account key in the keyring of the system, such as GNOME Keyrin
 
 :::note
 
-Version 1.0.0 is built and its code is tested automatically on macOS, but nobody has tried using it there yet. Please [tell us](https://github.com/VPKSoft/PasswordKeeper/issues) if something doesn't work.
+The app is built and its code is tested automatically on macOS, but nobody has tried using it there yet. Please [tell us](https://github.com/VPKSoft/PasswordKeeper/issues) if something doesn't work.
 
 :::
 

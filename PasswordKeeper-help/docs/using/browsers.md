@@ -6,7 +6,7 @@ sidebar_position: 4
 
 :::note
 
-The browser extension isn't released yet. **Browsers** is not in the **Tools** menu before that.
+The extension can't be installed from the stores of the browsers yet. It needs version 1.1.0 or later of the app: earlier ones don't have **Browsers** in the **Tools** menu. Nobody has tried it on macOS.
 
 :::
 

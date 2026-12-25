@@ -4,7 +4,7 @@ sidebar_position: 7
 
 # Privacy policy of the browser extension
 
-*The extension isn't released yet.*
+*The extension isn't in the stores of the browsers yet.*
 
 The PasswordKeeper browser extension fills in the logins you have saved in the PasswordKeeper app. This tells what it does with your data.
 

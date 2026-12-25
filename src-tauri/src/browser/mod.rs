@@ -37,9 +37,8 @@ mod known;
 mod link;
 mod login;
 
-/// Whether the user can turn the feature on. Released versions don't have it before the extension is in the stores, as
-/// there would be nothing to connect.
-const IS_AVAILABLE: bool = cfg!(debug_assertions);
+/// Whether the user can turn the feature on. `false` hides it.
+const IS_AVAILABLE: bool = true;
 
 /// The event for the frontend. Its payload is an [`Event`].
 const EVENT: &str = "browser";
