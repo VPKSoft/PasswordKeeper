@@ -73,7 +73,7 @@ Apart from those, only the file encryption, the one-time codes and the libraries
 - `server-client/src/offline.rs` keeps the encrypted copy for reading without a connection in the `vaults` folder of the app's local data. It must never contain readable data. The copy also remembers what has been received, so that older data from the server is refused.
 
 **Browser extension.** `docs/browser-extension-plan.md` has the design and what isn't done. The extension asks the app for logins through a host program (`crates/browser-host`), which only passes messages. All the rules are in `src-tauri/src/browser/link.rs`, and `crates/site-match` compares the addresses.
-- `IS_AVAILABLE` in `browser/mod.rs` hides the feature in release builds until the extension is in the stores.
+- `STORE_IDS` in `browser/install.rs` has the IDs given by the stores. A released app accepts only those, and the Firefox ID.
 - Only logins are given, only for their `sites`, and one at a time. `browser/login.rs` and `EntryTypes.ts` must read entries alike: add a case to `test_data/browser_entries.json`, which both test.
 - The app and the extension are updated at different times, so keep the messages working. An error code needs an `error_<code>` text in `extension/public/_locales`.
 - Read entries for it with `read_entries`, never with `server_vault_contents`, which tells each change only once.

@@ -6,7 +6,7 @@ sidebar_position: 4
 
 :::note
 
-Selainlaajennusta ei ole vielä julkaistu. **Selaimet** ei näy **Työkalut**-valikossa ennen sitä.
+Laajennusta ei voi vielä asentaa selainten kaupoista. Se tarvitsee sovelluksen version 1.1.0 tai uudemman: aiemmissa ei ole **Työkalut**-valikossa kohtaa **Selaimet**. Kukaan ei ole kokeillut sitä macOS:llä.
 
 :::
 

@@ -48,7 +48,7 @@
     "createUpdaterArtifacts": true
   },
   "productName": "PasswordKeeper",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "identifier": "PasswordKeeper",
   "plugins": {
     "updater": {

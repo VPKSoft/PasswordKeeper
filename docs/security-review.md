@@ -48,7 +48,7 @@ The signed formats changed, so shared folders, and all other data saved to a ser
 
 **Changed after the review, on 2026-12-23:** every connection now uses HTTPS, also to the same computer, and the app recognizes a server with a self-signed certificate by its key ([known_servers.rs](../src-tauri/crates/server-client/src/known_servers.rs), [ServerKey.cs](../server/src/PasswordKeeper.Server/Security/ServerKey.cs)). This also closes the point below about `Host: localhost`. The review didn't cover this code, so a review by a security expert should. The design is in the [plan](server-migration-plan.md#recognizing-the-server).
 
-**Added after the review, on 2026-12-23:** the [browser extension](browser-extension-plan.md) and the part of the app that gives it logins. This is a new way to get passwords out of the app, and the review didn't cover it. The AI that wrote it has only checked its own work, so a review by a security expert should cover `src-tauri/src/browser`, `site-match`, `browser-host` and `extension`. It is hidden in released versions for now.
+**Added after the review, on 2026-12-23:** the [browser extension](browser-extension-plan.md) and the part of the app that gives it logins. This is a new way to get passwords out of the app, and the review didn't cover it. The AI that wrote it has only checked its own work, so a review by a security expert should cover `src-tauri/src/browser`, `site-match`, `browser-host` and `extension`. It is in the app since version 1.1.0, turned off until the user turns it on.
 
 **Smaller points:** a shared folder shown as a personal one no longer opens, and the file password is no longer stored, as the file mode has been removed. The others haven't been changed.
 

@@ -47,7 +47,7 @@ Sovellus säilyttää tiliavaimen järjestelmän avainnipussa, kuten GNOME Keyri
 
 :::note
 
-Versio 1.0.0 on käännetty ja sen koodi testattu automaattisesti macOS:llä, mutta kukaan ei ole vielä kokeillut sen käyttöä siinä. [Kerro meille](https://github.com/VPKSoft/PasswordKeeper/issues), jos jokin ei toimi.
+Sovellus käännetään ja sen koodi testataan automaattisesti macOS:llä, mutta kukaan ei ole vielä kokeillut sen käyttöä siinä. [Kerro meille](https://github.com/VPKSoft/PasswordKeeper/issues), jos jokin ei toimi.
 
 :::
 

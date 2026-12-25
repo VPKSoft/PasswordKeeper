@@ -2,7 +2,7 @@
 
 Fills in logins from the running PasswordKeeper app. The design and its security rules are in the [plan](../docs/browser-extension-plan.md), and the instructions for users in the [help](../PasswordKeeper-help/docs/using/browsers.md).
 
-**The extension isn't in the stores yet.** Released versions of the app hide **Tools > Browsers** until it is (`IS_AVAILABLE` in [mod.rs](../src-tauri/src/browser/mod.rs)).
+**The extension isn't in the stores yet.** The app has **Tools > Browsers** since version 1.1.0, so that the reviewers of the stores can try the extension.
 
 ## Try it
 
@@ -37,14 +37,15 @@ The tests are in [`tests/app/browser.test.mjs`](../tests/app/browser.test.mjs).
 
 These need the maintainer:
 
-- [ ] Create the developer accounts of the Chrome Web Store, which has a one-time fee, Edge Add-ons and Firefox Add-ons.
+- [x] Create the developer account of the Chrome Web Store and upload a draft. It gave the ID that is in `STORE_IDS` in [install.rs](../src-tauri/src/browser/install.rs).
+- [ ] Create the developer accounts of Firefox Add-ons and Edge Add-ons.
 - [ ] Try the extension on macOS and Linux.
-- [ ] Take the packages from the workflow **Extension**, or build them with `npm run build -- --store`. Zip the contents of `dist/chromium` and `dist/firefox`, not the folders themselves.
+- [ ] Take the packages of the released version from the workflow **Extension**, or build them from the tag with `npm run build -- --store`. Zip the contents of `dist/chromium` and `dist/firefox`, not the folders themselves.
 - [ ] Publish the privacy policy in the [help](../PasswordKeeper-help/docs/privacy-policy.md) before giving its address to the stores.
 - [ ] Send the packages, with the texts below. Mozilla also needs the source code: give a link to the tag, and tell that `npm ci` and `npm run build -- --store` in this folder with Node 24 make the same files.
 - [ ] Turn on verified uploads in the Chrome Web Store.
-- [ ] Add the IDs that Chrome and Edge give to `STORE_IDS` in [install.rs](../src-tauri/src/browser/install.rs).
-- [ ] Change `IS_AVAILABLE` to `true`, raise the minor version and release the app. Remove the notes about the extension not being released from the help.
+- [ ] If the extension is sent to Edge Add-ons, add the ID it gives to `STORE_IDS` and release the app again.
+- [ ] When the stores have accepted the extension, add the links to the help, and remove the notes about it not being there from the help and the privacy policy.
 
 ### Texts for the stores
 

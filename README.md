@@ -3,7 +3,7 @@
 A free and open source password manager for Windows, Linux and macOS. It keeps your passwords on a server of your own, encrypted so that the server can't read them.
 
 > [!IMPORTANT]
-> Version 1.0.0 needs a server. The earlier version, [0.9.2](https://github.com/VPKSoft/PasswordKeeper/releases/tag/app-v0.9.2), keeps the passwords in an encrypted file and needs none. See [Moving from version 0.9.2](#moving-from-version-092) before updating.
+> Versions since 1.0.0 need a server. The earlier version, [0.9.2](https://github.com/VPKSoft/PasswordKeeper/releases/tag/app-v0.9.2), keeps the passwords in an encrypted file and needs none. See [Moving from version 0.9.2](#moving-from-version-092) before updating.
 
 ![The main window](PasswordKeeper-help/docs/img/vault.png)
 
@@ -43,7 +43,7 @@ You need the app on each device, and one server for all of its users.
 With [Docker](https://www.docker.com):
 
 ```sh
-git clone --branch app-v1.0.0 https://github.com/VPKSoft/PasswordKeeper.git
+git clone --branch app-v1.1.0 https://github.com/VPKSoft/PasswordKeeper.git
 cd PasswordKeeper/server
 ./setup.sh --docker      # Linux and macOS
 ./setup.ps1 -Docker      # Windows
@@ -57,7 +57,7 @@ At first only the same computer can connect to it. The [instructions of the serv
 | --- | --- | --- |
 | Windows | `PasswordKeeper_X.Y.Z_x64-setup.exe` | Run the file. Windows may warn about an unknown app. If the installation fails, install [WebView2](https://developer.microsoft.com/en-us/microsoft-edge/webview2/#download-section) first |
 | Linux | `PasswordKeeper_X.Y.Z_amd64.AppImage` | Allow running it with `chmod +x`, and run it |
-| macOS (Apple silicon) | `PasswordKeeper_aarch64.app.tar.gz` | Extract `PasswordKeeper.app`, run `xattr -cr PasswordKeeper.app` in the terminal, and open the app. Nobody has tried version 1.0.0 on macOS yet |
+| macOS (Apple silicon) | `PasswordKeeper_aarch64.app.tar.gz` | Extract `PasswordKeeper.app`, run `xattr -cr PasswordKeeper.app` in the terminal, and open the app. Nobody has tried it on macOS yet |
 
 ### Moving from version 0.9.2
 

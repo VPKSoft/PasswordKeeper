@@ -44,7 +44,7 @@ const HOST_FILE: &str = if cfg!(windows) {
 const DEVELOPMENT_ID: &str = "mkoahdbfjbfgndmomalnkenlgabdiehp";
 
 /// The IDs that the Chrome Web Store and Edge Add-ons have given. Add them here when the extension has been sent there.
-const STORE_IDS: &[&str] = &[];
+const STORE_IDS: &[&str] = &["ogofnobcgamijlnolghaljnoafoaejlc"];
 
 /// The ID in the Firefox manifest of the extension. Mozilla signs it, so nobody else can use the same one.
 const FIREFOX_ID: &str = "password-keeper@vpksoft.github.io";
@@ -435,7 +435,13 @@ mod tests {
                 Chromium => ("allowed_origins", "allowed_extensions"),
                 Firefox => ("allowed_extensions", "allowed_origins"),
             };
-            assert_eq!(manifest[allowed].as_array().unwrap().len(), 1);
+            let expected: Vec<_> = match family {
+                Chromium => extension_ids()
+                    .map(|id| format!("chrome-extension://{id}/"))
+                    .collect(),
+                Firefox => vec![FIREFOX_ID.to_owned()],
+            };
+            assert_eq!(manifest[allowed], json!(expected));
             assert!(manifest[other].is_null());
         }
 
