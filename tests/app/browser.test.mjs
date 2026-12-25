@@ -444,7 +444,8 @@ step("a page gets a new passkey only after it has been saved in the app", async 
             return [
                 credential instanceof PublicKeyCredential,
                 response instanceof AuthenticatorAttestationResponse,
-                credential.rawId instanceof ArrayBuffer,
+                // In Firefox this function has an ArrayBuffer of its own
+                credential.rawId instanceof window.ArrayBuffer,
                 response.getPublicKeyAlgorithm(),
                 response.getPublicKey().byteLength > 0,
             ];
