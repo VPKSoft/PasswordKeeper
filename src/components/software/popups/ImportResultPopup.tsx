@@ -35,6 +35,10 @@ type ImportResultPopupProps = {
     fileName: string | undefined;
     /** The result, or `undefined` while importing. */
     result: ImportResult | undefined;
+    /** The name of the password manager that the file is from, or `undefined` for a file of this app. */
+    format?: string;
+    /** The names of the entries and files that had something that can't be imported. */
+    leftOut?: string[];
     /** Occurs when the popup is closed. */
     onClose: () => void;
 };
@@ -44,10 +48,10 @@ type ImportResultPopupProps = {
  * @param param0 The component props: {@link ImportResultPopupProps}.
  * @returns A component.
  */
-const ImportResultPopup = ({ fileName, result, onClose }: ImportResultPopupProps) => {
+const ImportResultPopup = ({ fileName, result, format, leftOut = [], onClose }: ImportResultPopupProps) => {
     const lv = useLocalize("vault");
     const lu = useLocalize("ui");
-    const isComplete = result?.tooLarge.length === 0 && result.different.length === 0;
+    const isComplete = result?.tooLarge.length === 0 && result.different.length === 0 && leftOut.length === 0;
 
     return (
         <Modal
@@ -71,6 +75,7 @@ const ImportResultPopup = ({ fileName, result, onClose }: ImportResultPopupProps
                             message={lv(isComplete ? "importSucceeded" : "importIncomplete")}
                             description={
                                 <>
+                                    {format && <div>{lv("importFormat", undefined, { format }, false)}</div>}
                                     <div>{lv("importSaved", undefined, { count: result.saved })}</div>
                                     {result.existing > 0 && (
                                         <div>{lv("importExisting", undefined, { count: result.existing })}</div>
@@ -92,7 +97,14 @@ const ImportResultPopup = ({ fileName, result, onClose }: ImportResultPopupProps
                                 description={result.different.join(", ")}
                             />
                         )}
-                        <div>{lv("importFileKept")}</div>
+                        {leftOut.length > 0 && (
+                            <Alert type="warning" message={lv("importLeftOut")} description={leftOut.join(", ")} />
+                        )}
+                        {format ? (
+                            <Alert type="warning" showIcon message={lv("importDeleteFile")} />
+                        ) : (
+                            <div>{lv("importFileKept")}</div>
+                        )}
                     </>
                 ) : (
                     <Space>

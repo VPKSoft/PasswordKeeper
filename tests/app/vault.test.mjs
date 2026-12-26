@@ -24,6 +24,7 @@ SOFTWARE.
 // The passwords of one user, from the first start of the app to closing it.
 
 import assert from "node:assert/strict";
+import { writeFileSync } from "node:fs";
 import { createUsers } from "./support/app.mjs";
 import { outputFile } from "./support/paths.mjs";
 import { sleep, waitFor } from "./support/processes.mjs";
@@ -279,6 +280,52 @@ step("the older file formats can be imported", async () => {
     const { entries } = await app.call("server_vault_contents");
     const { tags } = entries.map(({ content }) => JSON.parse(content)).find(({ name }) => name === "from unversioned");
     assert.equal(tags, "Unversioned folder|tag");
+});
+
+step("the files of other password managers can be imported", async () => {
+    const string = (key, value) => `<String><Key>${key}</Key><Value>${value}</Value></String>`;
+    const files = {
+        "chrome.csv": {
+            text: 'name,url,username,password,note\r\nFrom Chrome,https://example.com/,maria,"a ""b"", c",\r\n',
+            format: "Chrome / Edge",
+        },
+        "keepass.xml": {
+            text: `<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<KeePassFile><Root><Group><Name>Database</Name><Group><Name>From KeePass</Name>
+<Entry>${string("Title", "KeePass &amp; entry")}${string("Password", "x &lt;y&gt;")}
+<Binary><Key>a.txt</Key><Value Ref="0" /></Binary></Entry></Group></Group></Root></KeePassFile>`,
+            format: "KeePass",
+            leftOut: "KeePass & entry",
+        },
+    };
+    for (const [name, { text, format, leftOut }] of Object.entries(files)) {
+        const fileName = outputFile(name);
+        writeFileSync(fileName, text);
+        for (const count of ["Entries saved: 1", "Entries that already were there: 1"]) {
+            await app.chooseFile("Import a file", fileName);
+            await app.waitForText(
+                leftOut ? "Some of the file could not be imported" : "Everything in the file is now on the server"
+            );
+            const result = await app.text(".ant-modal");
+            for (const expected of [count, `File format: ${format}`, "The file isn't encrypted", leftOut ?? ""]) {
+                assert.ok(result.includes(expected), expected);
+            }
+            await app.click("Ok");
+            await app.waitForNoPopup();
+        }
+    }
+    const { entries } = await app.call("server_vault_contents");
+    const contents = entries.map(({ content }) => JSON.parse(content));
+    const { password: chromePassword, sites } = contents.find(({ name }) => name === "From Chrome");
+    assert.deepEqual([chromePassword, sites], ['a "b", c', [{ address: "example.com" }]]);
+    assert.equal(contents.find(({ name }) => name === "KeePass & entry").password, "x <y>");
+    assert.ok((await app.list()).includes("From KeePass"));
+
+    const encryptedFile = outputFile("encrypted.json");
+    writeFileSync(encryptedFile, JSON.stringify({ encrypted: true, data: "2.abc" }));
+    await app.chooseFile("Import a file", encryptedFile);
+    await app.waitForText("The file is encrypted");
+    await app.waitForNoPopup();
 });
 
 step("adding an entry", async () => {

@@ -31,6 +31,7 @@ import { styled } from "styled-components";
 import { useLocalize } from "../../../I18n";
 import { FileQueryMode } from "../../../types/Enums";
 import { selectFileToOpen, selectFileToSave } from "../../../utilities/app/Files";
+import { exportExtensions } from "../../../utilities/importers/ReadExport";
 import type { CommonProps } from "../../Types";
 
 /**
@@ -66,7 +67,7 @@ const FileQueryTextBox = ({
     // save or open file dialog.
     const selectFileClick = React.useCallback(() => {
         if (mode === FileQueryMode.Open) {
-            void selectFileToOpen(la("passwordKeeperDataFile", "PasswordKeeper data file")).then(f => {
+            void selectFileToOpen(la("importedFile"), ["pkd", ...exportExtensions]).then(f => {
                 if (f !== null) {
                     onValueChanged(f);
                 }

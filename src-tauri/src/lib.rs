@@ -40,6 +40,7 @@ mod auth2fa;
 mod browser;
 mod config;
 mod encryption;
+mod export_file;
 mod fonts;
 mod server;
 mod system_lock;
@@ -108,6 +109,7 @@ pub async fn run() {
         .invoke_handler(tauri::generate_handler![
             save_file,
             load_file,
+            export_file::load_export_file,
             load_settings,
             get_font_families_data,
             save_settings,

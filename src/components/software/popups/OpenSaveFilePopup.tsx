@@ -22,12 +22,13 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 */
 
-import { Button, type InputRef, Modal } from "antd";
+import { Alert, Button, type InputRef, Modal } from "antd";
 import classNames from "classnames";
 import * as React from "react";
 import { styled } from "styled-components";
 import { useLocalize } from "../../../I18n";
 import { FileQueryMode } from "../../../types/Enums";
+import { isExportFile } from "../../../utilities/importers/ReadExport";
 import type { CommonProps } from "../../Types";
 import { darkModeMenuBackground, lightModeMenuBackground } from "../../app/AntdConstants";
 import { StyledPasswordTextBox } from "../../reusable/inputs/PasswordTextBox";
@@ -47,7 +48,7 @@ type OpenSaveFilePopupProps = {
      * A callback when the popup is closed.
      * @param {boolean} userAccepted A value indicating whether the user accepted the popup.
      * @param {string} [fileName] The file name to save the file as or open the file from.
-     * @param {string} [passWord] The password to use when saving the file as or opening the file.
+     * @param {string} [passWord] The password to use when saving the file as or opening the file. Empty for the file of another password manager.
      * @returns {void}
      */
     onClose: (userAccepted: boolean, fileName?: string, password?: string) => void;
@@ -76,6 +77,8 @@ const OpenSaveFilePopup = ({
     const lv = useLocalize("vault");
 
     const title = mode === FileQueryMode.Open ? lv("importFile") : lv("exportFile");
+    // The files of other password managers have no password
+    const isExport = mode === FileQueryMode.Open && isExportFile(fileName ?? "");
 
     // If the file name is set focus to the password text box.
     React.useEffect(() => {
@@ -111,8 +114,8 @@ const OpenSaveFilePopup = ({
             return password !== "" && password === password2 && (fileName ?? "") !== "";
         }
 
-        return password !== "" && (fileName ?? "") !== "";
-    }, [fileName, mode, password, password2]);
+        return (password !== "" || isExport) && (fileName ?? "") !== "";
+    }, [fileName, isExport, mode, password, password2]);
 
     // Accept or cancel the popup on key down when the focus is in one of the text boxes and
     // either Escape or Return is pressed.
@@ -121,16 +124,16 @@ const OpenSaveFilePopup = ({
             if (e.key === "Escape") {
                 onCloseCallback(false);
             } else if (e.key === "Enter" && canAccept) {
-                onCloseCallback(true, fileName, password);
+                onCloseCallback(true, fileName, isExport ? "" : password);
             }
         },
-        [canAccept, fileName, onCloseCallback, password]
+        [canAccept, fileName, isExport, onCloseCallback, password]
     );
 
     // The OK button was clicked.
     const onOkClick = React.useCallback(() => {
-        onCloseCallback(true, fileName, password);
-    }, [fileName, onCloseCallback, password]);
+        onCloseCallback(true, fileName, isExport ? "" : password);
+    }, [fileName, isExport, onCloseCallback, password]);
 
     // The Cancel button was clicked.
     const onCancelClick = React.useCallback(() => {
@@ -174,24 +177,26 @@ const OpenSaveFilePopup = ({
                                 </div>
                             </td>
                         </tr>
-                        <tr>
-                            <td>
-                                <div>{le("password")}</div>
-                            </td>
-                            <td>
-                                <div>
-                                    <StyledPasswordTextBox //
-                                        value={password}
-                                        onValueChanged={onPassword1Changed}
-                                        showGeneratePassword={false}
-                                        showCopyButton={true}
-                                        initialShowPassword={false}
-                                        onKeyDown={onKeyDown}
-                                        inputRef={inputRef}
-                                    />
-                                </div>
-                            </td>
-                        </tr>
+                        {!isExport && (
+                            <tr>
+                                <td>
+                                    <div>{le("password")}</div>
+                                </td>
+                                <td>
+                                    <div>
+                                        <StyledPasswordTextBox //
+                                            value={password}
+                                            onValueChanged={onPassword1Changed}
+                                            showGeneratePassword={false}
+                                            showCopyButton={true}
+                                            initialShowPassword={false}
+                                            onKeyDown={onKeyDown}
+                                            inputRef={inputRef}
+                                        />
+                                    </div>
+                                </td>
+                            </tr>
+                        )}
                         {mode === FileQueryMode.Save && (
                             <tr>
                                 <td>
@@ -212,6 +217,13 @@ const OpenSaveFilePopup = ({
                         )}
                     </tbody>
                 </table>
+                {mode === FileQueryMode.Open && (
+                    <Alert
+                        type={isExport ? "warning" : "info"}
+                        showIcon
+                        message={lv(isExport ? "exportNotEncrypted" : "importHint")}
+                    />
+                )}
                 <div className="Popup-ButtonRow">
                     <Button //
                         onClick={onOkClick}
@@ -237,6 +249,7 @@ const StyledOpenSaveFilePopup = styled(OpenSaveFilePopup)`
     background-color: ${props => (props.darkMode ? darkModeMenuBackground : lightModeMenuBackground)};
     .Popup-ButtonRow {
         display: flex;
+        margin-top: 12px;
         width: 100%;
         flex-direction: row;
         justify-content: flex-end;

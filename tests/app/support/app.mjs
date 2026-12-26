@@ -313,7 +313,10 @@ const createApp = (child, page, dispose) => {
             }, fileName);
             await app.clickOn(`${popup} .FileQueryTextbox-button`);
             await wait("the file name", name => appTest.find(".FileQueryTextbox-textBox")?.value === name, fileName);
-            await app.type(`${popup} input[type=password]`, filePassword);
+            // The files of other password managers have no password
+            if (filePassword !== undefined) {
+                await app.type(`${popup} input[type=password]`, filePassword);
+            }
             if (item === "Export to a file") {
                 await app.type(`${popup} input[type=password]`, filePassword, 1);
             }
