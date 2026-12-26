@@ -75,6 +75,8 @@ type BrowserPasskey = {
     passkey: Passkey;
     /** The identifier of the login with the same site and user name, if there is one. */
     entryId: string | null;
+    /** When the page stops waiting, in milliseconds since 1970. */
+    endsAt: number;
 };
 
 /** Something the browser extension has done. */

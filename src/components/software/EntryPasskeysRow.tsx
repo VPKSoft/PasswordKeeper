@@ -51,6 +51,8 @@ type EntryPasskeysRowProps = {
  */
 const EntryPasskeysRow = ({ entry, readOnly, locale, onRemoved }: EntryPasskeysRowProps) => {
     const le = useLocalize("entries");
+    // The newest one first, as the site may not know the older ones any more
+    const passkeys = getPasskeys(entry).sort((a, b) => b.createdAt - a.createdAt || b.index - a.index);
 
     return (
         <tr className="EntryPasskeys">
@@ -60,11 +62,12 @@ const EntryPasskeysRow = ({ entry, readOnly, locale, onRemoved }: EntryPasskeysR
                 </Tooltip>
             </td>
             <td>
-                {getPasskeys(entry).map(({ index, id, rpId, userName, createdAt }) => (
+                {passkeys.map(({ index, id, rpId, userName, createdAt }) => (
                     <div key={id} className="EntryPasskeys-passkey">
                         <span>
                             {userName ? `${rpId} (${userName})` : rpId}
-                            {createdAt > 0 && `, ${new Date(createdAt).toLocaleDateString(locale)}`}
+                            {createdAt > 0 &&
+                                `, ${new Date(createdAt).toLocaleString(locale, { dateStyle: "short", timeStyle: "short" })}`}
                         </span>
                         {!readOnly && (
                             <Tooltip title={le("removePasskeyHint")}>

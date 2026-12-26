@@ -62,6 +62,8 @@ Avainkoodilla (passkey) kirjaudut ilman salasanaa. PasswordKeeper säilyttää s
 2. Napsauta sivun painiketta, joka lisää avainkoodin. Laajennuksen ikkuna avautuu.
 3. Valitse **Jatka sovelluksessa**, tarkista merkintä sovelluksessa ja valitse **Ok**. Sivu saa avainkoodin vasta, kun se on tallennettu.
 
+Sivusto päättää, kuinka kauan se odottaa, ja aikaa voi olla vain minuutti. Sovellus näyttää jäljellä olevan ajan. Jos aika loppuu, avainkoodia ei tallenneta, ja voit aloittaa sivulla alusta.
+
 **Näin kirjaudut:**
 
 1. Avaa sivu, jolla kirjaudut, ja napsauta laajennusta.
@@ -72,6 +74,7 @@ Napsauta Firefoxissa laajennusta uudelleen aina, kun sivu vaihtuu. Chromessa ja 
 Jos haluat käyttää puhelimessa tai suojausavaimessa olevaa avainkoodia, valitse ikkunassa **Käytä toista avainkoodia tai laitetta**.
 
 - Kaikki, jotka näkevät jaetun kansion, voivat kirjautua siinä olevilla avainkoodeilla.
+- Jos merkinnässä on useita saman käyttäjän avainkoodeja, uusin on ensimmäisenä. Ennen kuin poistat vanhemman, tarkista, että voit kirjautua uusimmalla.
 - Kun poistat avainkoodin merkinnästä, poista se myös sivuston asetuksista. Jos se on ainoa tapasi kirjautua, lisää ensin toinen.
 - Avainkoodien ehdotukset käyttäjänimikentässä sekä toisen sivun sisällä olevan sivun avainkoodit tulevat vain selaimesta.
 

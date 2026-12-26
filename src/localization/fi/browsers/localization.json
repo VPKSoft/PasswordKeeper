@@ -16,5 +16,7 @@
     "codeGiven": "{{browser}} sai kertakäyttökoodin sivustolle {{site}}.",
     "passkeyGiven": "{{browser}} kirjautui sivustolle {{site}} avainkoodilla.",
     "passkeyNotWaited": "Sivu ei enää odota avainkoodia, joten sitä ei tallennettu. Luo se sivulla uudelleen.",
-    "passkeyNotReceived": "Avainkoodi tallennettiin, mutta sivu ei saanut sitä. Poista se tiedoista ja luo se sivulla uudelleen."
+    "passkeyNotReceived": "Avainkoodi tallennettiin, mutta sivu ei saanut sitä. Poista se tiedoista ja luo se sivulla uudelleen.",
+    "passkeyWaits": "Sivu odottaa avainkoodia vielä {{time}}. Se saa avainkoodin, kun tallennat tiedot.",
+    "passkeyWaitEnded": "Sivu ei enää odota avainkoodia, joten sitä ei tallenneta. Peruuta ja luo se sivulla uudelleen."
 }

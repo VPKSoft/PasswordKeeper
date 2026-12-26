@@ -42,6 +42,7 @@ import { StyledPasswordList } from "./components/reusable/PasswordList";
 import { SearchMode, type SearchTextBoxValue } from "./components/reusable/inputs/SearchTextBox";
 import { StyledEntryEditor } from "./components/software/EntryEditor";
 import { StyledLockScreen } from "./components/software/LockScreen";
+import type { WaitedPasskey } from "./components/software/PasskeyWaitNotice";
 import { StyledStartView } from "./components/software/StartView";
 import { VaultNotice } from "./components/software/VaultNotice";
 import { StyledAboutPopup } from "./components/software/popups/AboutPopup";
@@ -179,6 +180,7 @@ const App = ({ className }: AppProps) => {
     const [hasBrowserPasskey, setHasBrowserPasskey] = React.useState(false);
     // The passkey in the editor. The page waits until it has been saved.
     const editedPasskeyRef = React.useRef<string>(undefined);
+    const [waitedPasskey, setWaitedPasskey] = React.useState<WaitedPasskey>();
     const onBrowserEvent = React.useCallback(
         (event: BrowserEvent) => {
             if (event.type === "given") {
@@ -702,9 +704,10 @@ const App = ({ className }: AppProps) => {
         if (!created) {
             return;
         }
-        const { name, site, passkey, entryId } = created;
+        const { name, site, passkey, entryId, endsAt } = created;
         // Locking the vault ends the waiting of the page, so only closing the editor must tell it
         editedPasskeyRef.current = passkey.id;
+        setWaitedPasskey({ id: passkey.id, endsAt });
         const existing = dataSource.find(f => f.parentId !== -1 && f.vault?.id === entryId);
         if (existing && canModify(existing)) {
             setEditEntry(addPasskey(existing, passkey));
@@ -718,6 +721,13 @@ const App = ({ className }: AppProps) => {
             }
         }
     }, [dataSource, editNewEntry]);
+
+    // The same entry can be opened later without the page waiting for anything.
+    React.useEffect(() => {
+        if (!entryEditVisible) {
+            setWaitedPasskey(undefined);
+        }
+    }, [entryEditVisible]);
 
     // What the user is already editing must not be lost, so the login or the passkey from the browser waits.
     React.useEffect(() => {
@@ -1025,6 +1035,7 @@ const App = ({ className }: AppProps) => {
                     locale={settings?.locale ?? "en"}
                     darkMode={previewDarkMode ?? settings.dark_mode ?? false}
                     showSites={hasBrowsers}
+                    waitedPasskey={waitedPasskey}
                 />
                 <StyledOpenSaveFilePopup //
                     visible={vaultFileMode !== undefined}

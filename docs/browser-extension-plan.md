@@ -105,9 +105,9 @@ The cost is that the app must be installed, running and unlocked. Closing the ap
 | `code` with an entry and the address | The current one-time code, never the 2FA key |
 | `save` with an address and a login | Received. The user finishes saving in the app |
 
-| `findPasskeys` with an address, and what the page accepts | Names, user names, and whether each is in a shared folder |
+| `findPasskeys` with an address, and what the page accepts | Names, user names, when each was created, and whether each is in a shared folder |
 | `usePasskey` with an entry, a passkey, the address and a random value of the page | The signed answer for the page |
-| `createPasskey` with an address and what the page tells of the user | The public key, after the user has saved the passkey in the app |
+| `createPasskey` with an address, what the page tells of the user, and how long the page waits | The public key, after the user has saved the passkey in the app |
 
 There is no message that lists the whole vault. The protocol has its own version, because the stores update the extension at a different time than the app.
 
@@ -173,6 +173,7 @@ Browsers have no way for a password manager to offer passkeys. `webAuthenticatio
 | What the page can do | It can change or call the replaced functions, but gets only what it could ask for with the original ones. Choosing happens in the window, whose buttons work only after a moment, so that a click meant for the page doesn't hit them |
 | Verifying the user | The answer tells that the user was verified, as opening the vault needs the master password. The password isn't asked again for each passkey |
 | Limits | 10 passkeys in a minute for a browser, and a notice in the app each time one is used |
+| Time | The site chooses how long it waits, and the extension keeps it between 10 seconds and 5 minutes. The app stops waiting 2 seconds earlier. A passkey isn't saved after that, as the site would no longer accept it |
 | When in doubt | The original function is called: no suitable passkey, a security key is wanted, the app isn't running, or the site isn't allowed |
 
 **What doesn't work:** a page that asks before the extension has been opened, or has kept the original function. The suggestions in text fields, frames, and passkeys shared between different domains are also left to the browser. In Firefox the access ends when the page changes, so the extension must be opened again.
