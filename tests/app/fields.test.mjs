@@ -105,6 +105,12 @@ step("the editor scrolls only its fields, and its buttons stay visible", async (
         ];
     }, editor);
     assert.deepEqual([fields, outside, buttons], [true, [], [true, true]]);
+    // The scroll bars have the color of the theme
+    const style = await app.run(name => {
+        const read = (part, property) => getComputedStyle(appTest.find(name), part).getPropertyValue(property);
+        return [read("::-webkit-scrollbar", "width"), read(null, "--scrollbar-thumb")];
+    }, editor);
+    assert.deepEqual(style, ["8px", "#91caff"]);
     await app.click("Cancel");
     await app.waitForNoPopup();
 });

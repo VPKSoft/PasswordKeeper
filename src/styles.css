@@ -20,3 +20,36 @@ h1 {
   min-height: 0;
   overflow-y: auto;
 }
+
+/* The scroll bars have the primary color of the theme. AntdThemeContext sets the variables when the theme changes. The
+   style is the same as in HexFF */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  border-radius: 4px;
+  background: var(--scrollbar-thumb, #91caff);
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--scrollbar-thumb-hover, #1677ff);
+}
+
+/* These settings of antd would turn off the styles above */
+body .ant-table-wrapper .ant-table {
+  scrollbar-color: auto;
+  scrollbar-width: auto;
+}
+
+/* The lists of antd, such as the entries and the choices of a field, draw their own scroll bar */
+:root {
+  --rc-virtual-list-scrollbar-bg: var(--scrollbar-thumb, #91caff);
+}
+.rc-virtual-list-scrollbar-thumb:hover,
+[class*="-list-scrollbar-thumb"]:hover {
+  --rc-virtual-list-scrollbar-bg: var(--scrollbar-thumb-hover, #1677ff);
+}
