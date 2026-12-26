@@ -68,10 +68,13 @@ import { addPasskey, getPasskeys } from "./misc/EntryTypes";
 import { DialogButtons, DialogResult, FileQueryMode, ModifyType, PopupType } from "./types/Enums";
 import type { DataEntry, FileOptions } from "./types/PasswordEntry";
 import { type BrowserEvent, browserCommands } from "./utilities/app/Browsers";
+import { loadExportFile } from "./utilities/app/ExportFiles";
 import { generateTags, loadFile, saveFile } from "./utilities/app/Files";
 import { type OpenedEntry, type ServerError, type ServerStatus, toServerError } from "./utilities/app/Server";
 import { useSettings } from "./utilities/app/Settings";
 import type { ImportResult } from "./utilities/app/Vault";
+import { ExportError } from "./utilities/importers/Draft";
+import { isExportFile } from "./utilities/importers/ReadExport";
 const appWindow = getCurrentWebviewWindow();
 
 /** The key in the local storage for showing the fields without a value. */
@@ -130,7 +133,7 @@ const App = ({ className }: AppProps) => {
     const [oldEntriesVisible, setOldEntriesVisible] = React.useState(false);
     const [historyEntry, setHistoryEntry] = React.useState<DataEntry>();
     const [vaultFileMode, setVaultFileMode] = React.useState<FileQueryMode>();
-    const [importedFile, setImportedFile] = React.useState<string>();
+    const [importedFile, setImportedFile] = React.useState<{ fileName: string; format?: string; leftOut?: string[] }>();
     const [importResult, setImportResult] = React.useState<ImportResult>();
 
     // Whether to show the fields without a value. This is only about the view, so it is not saved with the vault.
@@ -468,24 +471,49 @@ const App = ({ className }: AppProps) => {
 
     const onOldEntriesClose = React.useCallback(() => setOldEntriesVisible(false), []);
 
+    // Reads a file to import, and tells if it can't be read.
+    const readImportedFile = React.useCallback(
+        async (fileName: string, password: string) => {
+            try {
+                if (isExportFile(fileName)) {
+                    const { entries, format, leftOut } = await loadExportFile(fileName);
+                    return { entries, format, leftOut, dataOptions: undefined };
+                }
+                const file = await loadFile(password, fileName);
+                if (file.ok) {
+                    return { entries: file.fileData, dataOptions: file.dataOptions };
+                }
+                notification("error", lm("fileOpenFail", undefined, { msg: file.errorMessage }), 5);
+            } catch (error) {
+                if (error instanceof ExportError) {
+                    notification("error", lv(`export_${error.code}`), 12);
+                } else {
+                    const msg = error instanceof Error ? error.message : String(error);
+                    notification("error", lm("fileOpenFail", undefined, { msg }), 5);
+                }
+            }
+            return undefined;
+        },
+        [lm, lv, notification]
+    );
+
     // Copies a file to the vault.
     const importFile = React.useCallback(
         async (fileName: string, password: string) => {
-            const file = await loadFile(password, fileName);
-            if (!file.ok) {
-                notification("error", lm("fileOpenFail", undefined, { msg: file.errorMessage }), 5);
+            const file = await readImportedFile(fileName, password);
+            if (!file) {
                 return;
             }
             setImportResult(undefined);
-            setImportedFile(fileName);
+            setImportedFile({ fileName, format: file.format, leftOut: file.leftOut });
             try {
-                setImportResult(await vault.importFile(file.fileData, file.dataOptions));
+                setImportResult(await vault.importFile(file.entries, file.dataOptions));
             } catch (error) {
                 setImportedFile(undefined);
                 notifyServerError(error);
             }
         },
-        [lm, notification, notifyServerError, vault.importFile]
+        [notifyServerError, readImportedFile, vault.importFile]
     );
 
     // Saves the vault to a file.
@@ -509,9 +537,9 @@ const App = ({ className }: AppProps) => {
 
     // The file to import or to export to was chosen.
     const onVaultFileClose = React.useCallback(
-        (userAccepted: boolean, fileName?: string, password?: string) => {
+        (userAccepted: boolean, fileName?: string, password = "") => {
             setVaultFileMode(undefined);
-            if (userAccepted && fileName && password) {
+            if (userAccepted && fileName && (password || isExportFile(fileName))) {
                 void (vaultFileMode === FileQueryMode.Open ? importFile : exportFile)(fileName, password);
             }
         },
@@ -1086,8 +1114,10 @@ const App = ({ className }: AppProps) => {
                     onClose={onOldEntriesClose}
                 />
                 <ImportResultPopup //
-                    fileName={importedFile}
+                    fileName={importedFile?.fileName}
                     result={importResult}
+                    format={importedFile?.format}
+                    leftOut={importedFile?.leftOut}
                     onClose={onImportResultClose}
                 />
                 <StyledConfirmPopup //

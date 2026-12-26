@@ -66,16 +66,16 @@ const failed: FileResult = { ok: false, fileData: [], fileName: "" };
 
 /**
  * Displays an open file dialog and returns the user selected file.
- * @param extensionName The name of the file extension to display to the user via the open file dialog.
- * @param extension The file extension used in the open file dialog.
+ * @param extensionName The name of the kind of files to display to the user via the open file dialog.
+ * @param extensions The file extensions used in the open file dialog.
  * @returns The user selected file name as string or null if the dialog was canceled.
  */
-const selectFileToOpen = async (extensionName: string, extension = "pkd") => {
+const selectFileToOpen = async (extensionName: string, extensions = ["pkd"]) => {
     const filePath = await open({
         filters: [
             {
                 name: extensionName,
-                extensions: [extension],
+                extensions,
             },
         ],
     });

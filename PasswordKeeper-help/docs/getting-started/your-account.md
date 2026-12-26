@@ -20,7 +20,7 @@ You create the account once, and then use it on all of your devices. The app sta
 
    ![The recovery key and the account key](../img/keys.png)
 
-You are now signed in. Continue by [adding passwords](../using/entries.md) or [importing them from a file](moving-from-files.md).
+You are now signed in. Continue by [adding passwords](../using/entries.md) or [importing them from another password manager](other-password-managers.md) or [a file of an earlier version](moving-from-files.md).
 
 If the app says that the invitation is wrong, used or too old, ask the admin for a new one.
 

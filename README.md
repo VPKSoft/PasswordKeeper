@@ -32,6 +32,7 @@ Everyone needs a password manager, so a good one should be available to everyone
 - A password generator, search and tags
 - Locking by itself when not used, and clearing copied passwords from the clipboard
 - Import and export of encrypted `.pkd` files, also from version 0.9.2
+- Import from Bitwarden, 1Password, LastPass, KeePass, KeePassXC, Dashlane, NordPass, Proton Pass, Chrome, Edge, Firefox and Apple Passwords, coming in version 1.3.0
 - Dark mode, and the user interface in English and Finnish
 
 ## Install

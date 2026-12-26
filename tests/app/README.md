@@ -14,7 +14,7 @@ On GitHub, start the workflow **App tests** by hand from the Actions tab. When a
 
 | File | What it tests |
 | --- | --- |
-| `vault.test.mjs` | Signing in, importing, exporting, editing, locking and signing out |
+| `vault.test.mjs` | Signing in, importing, also from other password managers, exporting, editing, locking and signing out |
 | `codes.test.mjs` | One-time codes |
 | `fields.test.mjs` | The types of the entries, the fields added by the user, and hiding the empty ones |
 | `notes.test.mjs` | Notes that try to do harm |

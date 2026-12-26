@@ -20,7 +20,7 @@ Luot tilin kerran ja käytät sitä sen jälkeen kaikilla laitteillasi. Sovelluk
 
    ![Palautusavain ja tiliavain](../img/keys.png)
 
-Olet nyt kirjautunut sisään. Jatka [lisäämällä salasanoja](../using/entries.md) tai [tuomalla ne tiedostosta](moving-from-files.md).
+Olet nyt kirjautunut sisään. Jatka [lisäämällä salasanoja](../using/entries.md) tai [tuomalla ne toisesta salasanojen hallintaohjelmasta](other-password-managers.md) tai [aiemman version tiedostosta](moving-from-files.md).
 
 Jos sovellus ilmoittaa, että kutsu on väärä, käytetty tai liian vanha, pyydä pääkäyttäjältä uusi.
 

@@ -2,7 +2,7 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-PasswordKeeper is a cross-platform desktop password manager: a Tauri 2 app with a Rust backend (`src-tauri/`) and a React 19 / TypeScript / Ant Design frontend (`src/`), built with Vite. The passwords are on a server (`server/`, ASP.NET Core and PostgreSQL), encrypted by the app. Encrypted `.pkd` files are only imported and exported. The released versions up to 0.9.2 work only with files.
+PasswordKeeper is a cross-platform desktop password manager: a Tauri 2 app with a Rust backend (`src-tauri/`) and a React 19 / TypeScript / Ant Design frontend (`src/`), built with Vite. The passwords are on a server (`server/`, ASP.NET Core and PostgreSQL), encrypted by the app. Encrypted `.pkd` files are only imported and exported, and the files of other password managers only imported. The released versions up to 0.9.2 work only with files.
 
 ## Commands
 
@@ -29,7 +29,7 @@ Tests of the whole app with a real server, only on Windows, except that the test
 - Everything, including building the server and the test copy of the app: `npm run test-app`. Needs the test database of the server (`./setup.ps1 -Test`), and can't run at the same time as the tests of the server, as both empty it
 - One scenario without building again: `npm run test-app -- --no-build sharing`
 
-- What the frontend and the Rust code must read alike: `npm run test-unit`
+- What the frontend and the Rust code must read alike, and reading the files of other password managers: `npm run test-unit`
 
 Browser extension, in `extension/` with its own `package.json` (details in `extension/README.md`): `npm run build` type-checks and builds it.
 
@@ -79,6 +79,11 @@ Apart from those, only the file encryption, the one-time codes and the libraries
 - Passkeys: the private key never leaves the app, `Page::passkey_site` decides which site a page may use, and a page gets a new passkey only after the entry has been saved. The functions in `PasskeyPage.ts` that run in a page can't use anything outside of themselves.
 - Read entries for it with `read_entries`, never with `server_vault_contents`, which tells each change only once.
 - `build.rs` builds the host program into the app, which writes it to its data folder when the user turns the feature on.
+
+**Importing from other password managers.** `src-tauri/src/export_file.rs` reads the text of the file, also from a ZIP, and `src/utilities/importers` turns it into entries, which `useVault` imports like those of a `.pkd` file. `ReadExport.ts` finds the format by the contents, never by the name.
+- The importers run also in Node for `tests/unit/Importers.test.mjs`, so they import values with the `.ts` extension and use nothing of Tauri or the DOM.
+- Nothing may be lost silently: what has no field of its own becomes a custom field, and an entry with something that can't be imported is marked with `isIncomplete`.
+- The same file must always give the same entries, as importing again skips those that are equal.
 
 **Data model** (`src/types/PasswordEntry.ts`, `src/misc/DataUtils.ts`, `src/utilities/app/Files.ts`):
 - Entries and categories are both `DataEntry` items in one flat array. Categories have `parentId === -1`; entries point at their category's `id`.
