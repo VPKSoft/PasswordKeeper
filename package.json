@@ -32,7 +32,7 @@
 		"classnames": "^2.5.1",
 		"dompurify": "^3.2.5",
 		"gauth-decode": "^0.2.0",
-		"html-react-parser": "^5.2.3",
+		"html-react-parser": "^6.1.14",
 		"html5-qrcode": "^2.3.8",
 		"i18next": "^26.7.2",
 		"jodit-react": "^5.2.19",
