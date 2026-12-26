@@ -25,6 +25,7 @@ SOFTWARE.
 import { Alert } from "antd";
 import * as React from "react";
 import { useLocalize } from "../../I18n";
+import { useAntdToken } from "../../context/AntdThemeContext";
 import { browserCommands } from "../../utilities/app/Browsers";
 
 /** A new passkey that a page waits for. */
@@ -55,6 +56,7 @@ const PasskeyWaitNotice = ({ passkey: { id, endsAt } }: PasskeyWaitNoticeProps) 
     const [now, setNow] = React.useState(Date.now);
 
     const lb = useLocalize("browsers");
+    const { token } = useAntdToken();
 
     // The page can stop waiting also earlier, such as when the user closes it.
     React.useEffect(() => {
@@ -74,13 +76,30 @@ const PasskeyWaitNotice = ({ passkey: { id, endsAt } }: PasskeyWaitNoticeProps) 
 
     const time = toTime(Math.max(Math.ceil((endsAt - now) / 1000), 0));
 
+    const [before, after] = lb("passkeyWaits", undefined, { time }).split(time);
+    // The color is behind the time, as a text of that color would be hard to read in the light mode
+    const timeStyle: React.CSSProperties = {
+        background: token.colorWarning,
+        borderRadius: token.borderRadiusSM,
+        color: "#000",
+        fontSize: token.fontSizeLG,
+        fontVariantNumeric: "tabular-nums",
+        padding: "0 6px",
+    };
+
     // A screen reader shouldn't read the time every second
     return isWaited ? (
         <Alert
             className="PasskeyWaitNotice"
             type="info"
             role="note"
-            message={lb("passkeyWaits", undefined, { time })}
+            message={
+                <>
+                    {before}
+                    <strong style={timeStyle}>{time}</strong>
+                    {after}
+                </>
+            }
         />
     ) : (
         <Alert className="PasskeyWaitNotice" type="warning" showIcon message={lb("passkeyWaitEnded")} />
