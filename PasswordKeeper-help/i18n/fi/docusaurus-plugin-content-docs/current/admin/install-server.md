@@ -27,7 +27,7 @@ Yhteydet ovat aina salattuja.
 2. Hae version koodi ja siirry sen `server`-kansioon:
 
    ```sh
-   git clone --branch app-v1.2.0 https://github.com/VPKSoft/PasswordKeeper.git
+   git clone --branch app-v1.2.1 https://github.com/VPKSoft/PasswordKeeper.git
    cd PasswordKeeper/server
    ```
 
