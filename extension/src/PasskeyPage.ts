@@ -27,6 +27,8 @@ type PasskeyRequest = {
     challenge: string;
     /** The site of the passkey, if the page tells it. */
     rpId?: string;
+    /** How long the page waits, in milliseconds, if it tells that. */
+    timeout?: number;
 } & (
     | { action: "create"; userId: string; userName: string; excluded: string[] }
     /** An empty list allows all of the passkeys of the site. */
@@ -45,7 +47,12 @@ type PasskeyAnswer =
     | { type: "failed"; error: "NotAllowedError" | "InvalidStateError" };
 
 /** What the window of the extension gets from the page. */
-type AskedPasskey = { origin: string; request: PasskeyRequest };
+type AskedPasskey = {
+    origin: string;
+    request: PasskeyRequest;
+    /** When the page stops waiting, in milliseconds since 1970. */
+    endsAt: number;
+};
 
 /**
  * Runs in the page, separated from its scripts, and passes the requests of the page to the window of the extension. The
@@ -61,7 +68,7 @@ const passRequests = (expected: string) => {
     }
     page.passwordKeeperPasskeys = true;
     /** The request that waits for the user. There is only one at a time, like in the browser itself. */
-    let waiting: { id: string; request: PasskeyRequest; port?: chrome.runtime.Port } | undefined;
+    let waiting: { id: string; request: PasskeyRequest; endsAt: number; port?: chrome.runtime.Port } | undefined;
     let hasAsked = false;
 
     const answer = (id: string, value: PasskeyAnswer) =>
@@ -87,7 +94,19 @@ const passRequests = (expected: string) => {
             return;
         }
         hasAsked = true;
-        waiting = { id: asked.id, request: asked.request };
+        // The site no longer accepts the passkey after its time. The limits are those of Chrome and the app
+        const wanted = asked.request.timeout;
+        const time = Number.isFinite(wanted) ? Math.min(Math.max(wanted, 10_000), 300_000) : 300_000;
+        const started = { id: asked.id, request: asked.request, endsAt: Date.now() + time };
+        waiting = started;
+        setTimeout(() => {
+            if (waiting === started) {
+                // The window closes when the connection does
+                waiting.port?.disconnect();
+                waiting = undefined;
+                answer(started.id, { type: "failed", error: "NotAllowedError" });
+            }
+        }, time);
         // This fails if the extension has been updated or removed meanwhile
         const leaveToBrowser = () => {
             waiting = undefined;
@@ -118,7 +137,8 @@ const passRequests = (expected: string) => {
         port.onMessage.addListener(finish);
         // The user closed the window
         port.onDisconnect.addListener(() => finish({ type: "failed", error: "NotAllowedError" }));
-        port.postMessage({ origin: window.origin, request: current.request } satisfies AskedPasskey);
+        const { request, endsAt } = current;
+        port.postMessage({ origin: window.origin, request, endsAt } satisfies AskedPasskey);
     });
 };
 
@@ -256,6 +276,7 @@ const replacePasskeyFunctions = (expected: string) => {
                         action: "create",
                         challenge: toText(key.challenge),
                         rpId: key.rp.id,
+                        timeout: key.timeout,
                         userId: toText(key.user.id),
                         userName: String(key.user.name),
                         excluded: toIds(key.excludeCredentials),
@@ -293,6 +314,7 @@ const replacePasskeyFunctions = (expected: string) => {
                         action: "get",
                         challenge: toText(key.challenge),
                         rpId: key.rpId,
+                        timeout: key.timeout,
                         allowed: toIds(key.allowCredentials),
                     },
                     options.signal

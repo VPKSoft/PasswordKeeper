@@ -82,7 +82,7 @@ const passkeyPage = `
         const toBytes = text => Uint8Array.from(text, character => character.charCodeAt(0));
         const fromText = text => toBytes(atob(text.replaceAll("-", "+").replaceAll("_", "/")));
         const toList = ids => ids.map(id => ({ type: "public-key", id: fromText(id) }));
-        const ask = (action, id, ids = [], more = {}) => {
+        const ask = (action, id, ids = [], { timeout, ...more } = {}) => {
             const publicKey = {
                 create: {
                     challenge: toBytes("challenge 1"),
@@ -94,7 +94,7 @@ const passkeyPage = `
                 },
                 get: { challenge: toBytes("challenge 2"), rpId: id, allowCredentials: toList(ids) },
             }[action];
-            navigator.credentials[action]({ publicKey, ...more }).then(
+            navigator.credentials[action]({ publicKey: { ...publicKey, timeout }, ...more }).then(
                 credential => {
                     window.credential = credential;
                     window.result = { json: credential.toJSON() };
@@ -423,9 +423,20 @@ step("a page gets a new passkey only after it has been saved in the app", async 
     assert.deepEqual(await getPasskeyResult(), { error: "NotAllowedError" });
     await waitForNoWindow();
 
+    // The site gives too little time for the user
+    await askPasskey("create", "example.com", [], { timeout: 10_000 });
+    await clickInWindow("Continue in the app", "Save a passkey");
+    await app.waitForText("The page waits for the passkey for 0:0");
+    await app.waitForText("The page no longer waits for the passkey");
+    assert.deepEqual(await getPasskeyResult(), { error: "NotAllowedError" });
+    await waitForNoWindow();
+    await app.click("Ok");
+    await app.waitForText("so it wasn't saved");
+    await app.waitForNoPopup();
+
     await askPasskey("create", "example.com");
     await clickInWindow("Continue in the app", "Save a passkey");
-    await app.wait("the editor", () => appTest.find(".Popup-entryEditor .EntryPasskeys-passkey"));
+    await app.waitForText("The page waits for the passkey for 4:");
     await app.click("Ok");
     await app.waitForNoPopup();
     const { json, error } = await getPasskeyResult();
@@ -476,6 +487,44 @@ step("signing in with a passkey", async () => {
     await clickInWindow("Continue in the app", "Save a passkey");
     assert.deepEqual(await getPasskeyResult(), { error: "InvalidStateError" });
     await waitForNoWindow();
+});
+
+step("telling apart two passkeys of the same user", async () => {
+    await openForPasskey();
+    await askPasskey("create", "example.com");
+    await clickInWindow("Continue in the app", "Save a passkey");
+    await app.waitForText("The page waits for the passkey");
+    await app.click("Ok");
+    await app.waitForNoPopup();
+    const { json } = await getPasskeyResult();
+    await waitForNoWindow();
+
+    await askPasskey("get", "example.com");
+    // Both have the time, and the newest one is the first
+    const opened = await browser.findWindow();
+    assert.equal((await opened.text()).match(/maria, .*\d:\d\d/g)?.length, 2, await opened.text());
+    await clickInWindow("Maria", "Choose the passkey");
+    assert.equal((await getPasskeyResult()).json.id, json.id);
+    await waitForNoWindow();
+
+    await app.select("Maria");
+    await app.menu("Items", "Edit");
+    const row = ".Popup-entryEditor .EntryPasskeys-passkey";
+    const texts = await app.run(name => appTest.findAll(name).map(({ innerText }) => innerText), row);
+    assert.ok(
+        texts.length === 2 && texts.every(text => /^example\.com \(maria\), .*\d:\d\d/.test(text)),
+        String(texts)
+    );
+    // The page doesn't wait for these any more
+    assert.equal(await app.run(() => appTest.find(".PasskeyWaitNotice") === undefined), true);
+    await app.clickOn(`${row} button`);
+    await app.click("Ok");
+    await app.waitForNoPopup();
+    const contents = (await app.call("server_vault_contents")).entries.map(({ content }) => JSON.parse(content));
+    assert.deepEqual(
+        contents.flatMap(({ passkeys = [] }) => passkeys.map(({ id }) => id)),
+        [passkey.id]
+    );
 });
 
 step("the browser is asked when the app has no suitable passkey", async () => {

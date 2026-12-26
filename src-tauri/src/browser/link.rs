@@ -40,6 +40,7 @@ use serde::{Deserialize, Serialize};
 use server_client::{ReadEntry, State};
 use site_match::Page;
 use std::{
+    cmp::Reverse,
     collections::{HashMap, VecDeque},
     future::Future,
     io,
@@ -181,6 +182,8 @@ enum Request {
         challenge: String,
         /// The passkeys that the user already has. Another one isn't created for the same account.
         excluded: Vec<String>,
+        /// How long the page still waits, in milliseconds. The site chooses it.
+        wait_time: Option<u64>,
     },
 }
 
@@ -264,6 +267,8 @@ struct FoundPasskey {
     name: String,
     user_name: String,
     is_shared: bool,
+    /// Tells apart those of the same user.
+    created_at: u64,
 }
 
 #[derive(Serialize)]
@@ -325,6 +330,8 @@ pub struct SavedPasskey {
     pub passkey: Passkey,
     /// The login with the same site and user name, if there is exactly one.
     pub entry_id: Option<String>,
+    /// When the page stops waiting, in milliseconds since 1970.
+    pub ends_at: u64,
 }
 
 struct WaitingPasskey {
@@ -602,6 +609,7 @@ impl<V: Vault> Link<V> {
                 user_name,
                 challenge,
                 excluded,
+                wait_time,
             } => {
                 let (page, site) = passkey_page(&address, rp_id)?;
                 self.check_limit(key, Limited::Passkeys)?;
@@ -615,7 +623,9 @@ impl<V: Vault> Link<V> {
                     now(),
                 )
                 .ok_or("invalid_message")?;
-                self.save_passkey(&page, passkey, &created).await
+                let wait_time = wait_time.map_or(WAITING_TIME, Duration::from_millis);
+                self.save_passkey(&page, passkey, &created, wait_time.min(WAITING_TIME))
+                    .await
             }
             _ => Err("invalid_message"),
         }
@@ -846,9 +856,14 @@ impl<V: Vault> Link<V> {
                 name: to_listed(&login.name),
                 user_name: to_listed(&passkey.user_name),
                 is_shared: login.is_shared,
+                created_at: passkey.created_at,
             }));
         }
-        passkeys.sort_by_cached_key(|found| (found.name.to_lowercase(), found.user_name.clone()));
+        // The newest one first, as the site may not know the older ones any more
+        passkeys.sort_by_cached_key(|found| {
+            let newest = Reverse(found.created_at);
+            (found.name.to_lowercase(), found.user_name.clone(), newest)
+        });
         passkeys.truncate(MAX_LISTED);
         to_answer(&FindPasskeysAnswer { passkeys })
     }
@@ -891,7 +906,13 @@ impl<V: Vault> Link<V> {
     }
 
     /// Gives a new passkey to the page only after the user has saved it.
-    async fn save_passkey(&self, page: &Page, passkey: Passkey, created: &Created) -> Answer {
+    async fn save_passkey(
+        &self,
+        page: &Page,
+        passkey: Passkey,
+        created: &Created,
+        wait_time: Duration,
+    ) -> Answer {
         let user_id = self.vault.status().user_id;
         let logins = self.read_logins(page, None).await?;
         let mut same = logins
@@ -909,12 +930,13 @@ impl<V: Vault> Link<V> {
                 site: page.site(),
                 passkey,
                 entry_id,
+                ends_at: now() + wait_time.as_millis() as u64,
             }),
             user_id,
             answer,
         });
         self.vault.notify(Event::Passkey);
-        match timeout(WAITING_TIME, answered).await {
+        match timeout(wait_time, answered).await {
             Ok(Ok(true)) => to_answer(created),
             _ if self.vault.status().state != State::Unlocked => Err("locked"),
             _ => Err("passkey_refused"),

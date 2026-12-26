@@ -70,6 +70,8 @@ type FoundPasskey = {
     name: string;
     userName: string;
     isShared: boolean;
+    /** When it was created, in milliseconds since 1970, or zero if that isn't known. */
+    createdAt: number;
 };
 
 /** The values to fill in. */
@@ -185,9 +187,12 @@ class AppLink {
     signInWithPasskey = (address: string, { rpId, challenge }: PasskeyRequest, { id, passkeyId }: FoundPasskey) =>
         this.ask<PasskeyResponse>({ type: "usePasskey", address, rpId, id, passkeyId, challenge });
 
-    /** Creates a passkey. The answer comes when the user has saved it in the app. */
-    createPasskey = (address: string, { action, ...values }: PasskeyRequest & { action: "create" }) =>
-        this.ask<PasskeyResponse>({ ...values, type: "createPasskey", address }, savingTime);
+    /** Creates a passkey. The answer comes when the user has saved it in the app, which must happen in the given time. */
+    createPasskey = (
+        address: string,
+        { action, timeout, ...values }: PasskeyRequest & { action: "create" },
+        waitTime: number
+    ) => this.ask<PasskeyResponse>({ ...values, type: "createPasskey", address, waitTime }, savingTime);
 }
 
 export { AppLink, LinkError, toCode };

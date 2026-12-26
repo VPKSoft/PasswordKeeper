@@ -603,6 +603,7 @@ async fn a_passkey_is_given_only_after_saving() {
 
     // It is saved in an entry that has no sites, as the passkey itself tells its site
     let id = saved.passkey.id.clone();
+    let created_at = saved.passkey.created_at;
     let entry = json!({ "name": "New", "passkeys": [saved.passkey] });
     let mut card = entry.clone();
     card["type"] = "card".into();
@@ -614,7 +615,7 @@ async fn a_passkey_is_given_only_after_saving() {
         .unwrap()
         .extend([("new", entry), ("card2", card)]);
     let found = json!({ "passkeys": [
-        { "id": "new", "passkeyId": id, "name": "New", "userName": "maria", "isShared": false },
+        { "id": "new", "passkeyId": id, "name": "New", "userName": "maria", "isShared": false, "createdAt": created_at },
     ] });
     let none = json!({ "passkeys": [] });
     for (request, expected) in [
@@ -722,8 +723,22 @@ async fn a_passkey_that_is_not_saved_is_not_given() {
     .await;
     assert_eq!(answer, error("locked"));
     setup.set_state(State::Unlocked);
+    let started = Instant::now();
     let (answer, ()) = ask_and(&setup, &mut browser, request(), |_| ()).await;
     assert_eq!(answer, error("passkey_refused"));
+    assert!(started.elapsed() >= WAITING_TIME);
+
+    // The site gives less time, but can't make the app wait longer than usual
+    for (wait_time, expected) in [(50_000, 50), (u64::MAX, WAITING_TIME.as_secs())] {
+        let mut request = request();
+        request["waitTime"] = json!(wait_time);
+        let started = Instant::now();
+        let (answer, saved) = ask_and(&setup, &mut browser, request, |saved| saved).await;
+        assert_eq!(answer, error("passkey_refused"));
+        assert_eq!(started.elapsed().as_secs(), expected);
+        assert!(saved.ends_at.abs_diff(now() + expected * 1000) < 10_000);
+        assert!(!setup.link.answer_passkey(&saved.passkey.id, true));
+    }
 
     // The page stops waiting
     let message = frame(request().to_string().as_bytes()).unwrap();

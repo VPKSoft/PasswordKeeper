@@ -62,6 +62,8 @@ A passkey signs you in without a password. PasswordKeeper keeps it in the login,
 2. Click the button of the page that adds a passkey. A window of the extension opens.
 3. Click **Continue in the app**, check the entry in the app and click **Ok**. The page gets the passkey only after it has been saved.
 
+The site chooses how long it waits, and it can be only a minute. The app shows the time left. If it runs out, the passkey isn't saved, and you can start again on the page.
+
 **To sign in:**
 
 1. Open the page where you sign in, and click the extension.
@@ -72,6 +74,7 @@ In Firefox, click the extension again each time the page changes. In Chrome and 
 To use a passkey that is on your phone or a security key, click **Use another passkey or device** in the window.
 
 - Anyone who can see a shared folder can sign in with the passkeys in it.
+- If an entry has several passkeys for the same user, the newest one is the first. Before you remove an older one, check that you can sign in with the newest.
 - When you remove a passkey from an entry, remove it also in the settings of the site. If it is your only way to sign in, add another one first.
 - Suggestions of passkeys in the user name field, and passkeys in a page inside another page, come only from the browser.
 

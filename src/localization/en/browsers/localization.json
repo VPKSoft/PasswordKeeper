@@ -16,5 +16,7 @@
     "codeGiven": "{{browser}} got a one-time code for {{site}}.",
     "passkeyGiven": "{{browser}} signed in to {{site}} with a passkey.",
     "passkeyNotWaited": "The page no longer waits for the passkey, so it wasn't saved. Create it again on the page.",
-    "passkeyNotReceived": "The passkey was saved, but the page didn't get it. Remove it from the entry, and create it again on the page."
+    "passkeyNotReceived": "The passkey was saved, but the page didn't get it. Remove it from the entry, and create it again on the page.",
+    "passkeyWaits": "The page waits for the passkey for {{time}} more. It gets the passkey when you save the entry.",
+    "passkeyWaitEnded": "The page no longer waits for the passkey, so it won't be saved. Cancel, and create it again on the page."
 }

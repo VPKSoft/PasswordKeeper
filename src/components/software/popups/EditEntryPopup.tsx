@@ -28,12 +28,13 @@ import * as React from "react";
 import { styled } from "styled-components";
 import { type Locales, useLocalize } from "../../../I18n";
 import { canWrite } from "../../../misc/DataUtils";
-import { changeType, entryTypes, getEntryType } from "../../../misc/EntryTypes";
+import { changeType, entryTypes, getEntryType, getPasskeys } from "../../../misc/EntryTypes";
 import { ModifyType } from "../../../types/Enums";
 import type { DataEntry } from "../../../types/PasswordEntry";
 import type { CommonProps } from "../../Types";
 import { darkModeMenuBackground, lightModeMenuBackground } from "../../app/AntdConstants";
 import { StyledEntryEditor } from "../EntryEditor";
+import { PasskeyWaitNotice, type WaitedPasskey } from "../PasskeyWaitNotice";
 
 /**
  * The props for the {@link EditEntryPopup} component.
@@ -63,6 +64,8 @@ type EditEntryPopupProps = {
     darkMode: boolean;
     /** A value indicating whether to display the sites where the browser extension can fill in a login. */
     showSites?: boolean;
+    /** The new passkey in the entry that a page waits for. */
+    waitedPasskey?: WaitedPasskey;
     /** Occurs when the popup has been closed. */
     onClose: (userAccepted: boolean, entry?: DataEntry | undefined) => void;
 } & CommonProps;
@@ -86,6 +89,7 @@ const EditEntryPopup = ({
     locale,
     darkMode,
     showSites,
+    waitedPasskey,
     onClose,
 }: EditEntryPopupProps) => {
     const [entryInternal, setEntryInternal] = React.useState<DataEntry | undefined>();
@@ -193,6 +197,10 @@ const EditEntryPopup = ({
                         <span>{lv("movedHint")}</span>
                     )}
                 </div>
+                {/* The user can also remove the passkey here */}
+                {waitedPasskey && getPasskeys(entryInternal).some(({ id }) => id === waitedPasskey.id) && (
+                    <PasskeyWaitNotice key={waitedPasskey.id} passkey={waitedPasskey} />
+                )}
                 <StyledEntryEditor //
                     className="Popup-entryEditor"
                     entry={entryInternal}
@@ -239,6 +247,9 @@ const StyledEditEntryPopup = styled(EditEntryPopup)`
         .EntryNotesEditor-TextArea {
             min-height: 140px;
         }
+    }
+    .PasskeyWaitNotice {
+        margin-bottom: 6px;
     }
     .Popup-directory {
         display: flex;

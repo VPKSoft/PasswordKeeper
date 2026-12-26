@@ -30,6 +30,9 @@ import { errorText, text } from "./Texts";
 /** The buttons work only after this, so that a page can't make the user click them by accident. */
 const buttonDelay = 600;
 
+/** The app stops waiting this much before the page does, so that a passkey saved at the last moment still gets there. */
+const answerDelay = 2000;
+
 /** The app isn't in use or is too old, so the browser asks for the passkey as if the extension wasn't there. */
 const missingApp = [
     "no_connection",
@@ -57,10 +60,19 @@ type Asking = {
     port: chrome.runtime.Port;
     tabId: number;
     origin: string;
+    /** When the page stops waiting. */
+    endsAt: number;
 };
 
 /** Gets the origin of a tab. The browser tells it only when the user has opened the extension on the page. */
 const getOrigin = async (tabId: number) => URL.parse((await chrome.tabs.get(tabId)).url ?? "")?.origin;
+
+/** Tells if the names aren't enough for choosing the passkey. */
+const hasSimilar = (passkeys: FoundPasskey[], { name, userName, createdAt }: FoundPasskey) =>
+    createdAt > 0 && passkeys.filter(other => other.name === name && other.userName === userName).length > 1;
+
+const toTime = (time: number) =>
+    new Date(time).toLocaleString(chrome.i18n.getUILanguage(), { dateStyle: "short", timeStyle: "short" });
 
 /**
  * The window that opens when a page asks for a passkey. It is separate from the page, which can't change or cover it.
@@ -101,9 +113,9 @@ const PasskeyWindow = () => {
         // The page was closed, or it doesn't wait any more
         port.onDisconnect.addListener(() => window.close());
 
-        const start = async ({ origin, request }: AskedPasskey) => {
+        const start = async ({ origin, request, endsAt }: AskedPasskey) => {
             const link = new AppLink();
-            askingRef.current = { link, port, tabId, origin };
+            askingRef.current = { link, port, tabId, origin, endsAt };
             if ((await getOrigin(tabId)) !== origin) {
                 answer({ type: "useBrowser" });
                 return;
@@ -158,7 +170,9 @@ const PasskeyWindow = () => {
 
     const onCreate = (request: PasskeyRequest & { action: "create" }) => {
         setView({ name: "saving" });
-        void run(({ link, origin }) => link.createPasskey(origin, request));
+        void run(({ link, origin, endsAt }) =>
+            link.createPasskey(origin, request, Math.max(endsAt - Date.now() - answerDelay, 0))
+        );
     };
 
     const getOtherButton = (name = "useOtherPasskey") => (
@@ -202,6 +216,7 @@ const PasskeyWindow = () => {
                                     <small>
                                         {passkey.userName}
                                         {passkey.isShared && ` (${text("shared")})`}
+                                        {hasSimilar(view.passkeys, passkey) && `, ${toTime(passkey.createdAt)}`}
                                     </small>
                                 </button>
                             </li>
