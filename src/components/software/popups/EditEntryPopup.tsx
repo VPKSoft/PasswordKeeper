@@ -70,6 +70,9 @@ type EditEntryPopupProps = {
     onClose: (userAccepted: boolean, entry?: DataEntry | undefined) => void;
 } & CommonProps;
 
+/** Only the fields scroll, so that the buttons are always visible. */
+const bodyStyle: React.CSSProperties = { display: "flex", flexDirection: "column", overflow: "hidden" };
+
 /**
  * A popup component to edit an existing entry or add a new entry.
  * @param param0 The component props: {@link EditEntryPopupProps}.
@@ -167,6 +170,7 @@ const EditEntryPopup = ({
             footer={null}
             onCancel={onCancelClick}
             afterOpenChange={afterOpenChange}
+            styles={{ body: bodyStyle }}
         >
             <div className={classNames(EditEntryPopup.name, className)}>
                 <div className="Popup-directory">
@@ -239,11 +243,16 @@ const EditEntryPopup = ({
 const StyledEditEntryPopup = styled(EditEntryPopup)`
     display: flex;
     flex-direction: column;
-    height: 100%;
+    min-height: 0;
     background-color: ${props => (props.darkMode ? darkModeMenuBackground : lightModeMenuBackground)};
     .Popup-entryEditor {
-        height: 100%;
-        min-height: 0px;
+        min-height: 0;
+        overflow-y: auto;
+        /* Room for the focus borders of the fields */
+        padding: 2px;
+        > * {
+            flex-shrink: 0;
+        }
         .EntryNotesEditor-TextArea {
             min-height: 140px;
         }
@@ -266,6 +275,7 @@ const StyledEditEntryPopup = styled(EditEntryPopup)`
         width: 100%;
         flex-direction: row;
         justify-content: flex-end;
+        margin-top: 6px;
     }
 `;
 

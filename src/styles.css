@@ -9,3 +9,14 @@
 h1 {
   text-align: center;
 }
+
+/* A popup is never higher than the window, and only its own content scrolls */
+.ant-modal .ant-modal-content {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100vh - 32px);
+}
+.ant-modal .ant-modal-body {
+  min-height: 0;
+  overflow-y: auto;
+}
