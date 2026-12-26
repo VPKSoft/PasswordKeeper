@@ -4,7 +4,7 @@ sidebar_position: 4
 
 # Import from another password manager
 
-Importing from other password managers needs version 1.3.0 of the app, which hasn't been released yet.
+Importing from other password managers needs version 1.3.0 or later of the app. It was made from the descriptions of the file formats, and hasn't been tried with files exported from the real programs yet. Please [tell us](https://github.com/VPKSoft/PasswordKeeper/issues) if something doesn't come right, but never send your exported file or anything secret from it.
 
 1. Export your passwords from the other password manager to a file. See the table below for the format to choose.
 2. Sign in to PasswordKeeper and select **File > Import a file**.

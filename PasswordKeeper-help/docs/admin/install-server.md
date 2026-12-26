@@ -27,7 +27,7 @@ The connections are always encrypted.
 2. Get the code of the version, and go to its `server` folder:
 
    ```sh
-   git clone --branch app-v1.2.1 https://github.com/VPKSoft/PasswordKeeper.git
+   git clone --branch app-v1.3.0 https://github.com/VPKSoft/PasswordKeeper.git
    cd PasswordKeeper/server
    ```
 
