@@ -32,7 +32,7 @@ Everyone needs a password manager, so a good one should be available to everyone
 - A password generator, search and tags
 - Locking by itself when not used, and clearing copied passwords from the clipboard
 - Import and export of encrypted `.pkd` files, also from version 0.9.2
-- Import from Bitwarden, 1Password, LastPass, KeePass, KeePassXC, Dashlane, NordPass, Proton Pass, Chrome, Edge, Firefox and Apple Passwords, coming in version 1.3.0
+- Import from Bitwarden, 1Password, LastPass, KeePass, KeePassXC, Dashlane, NordPass, Proton Pass, Chrome, Edge, Firefox and Apple Passwords
 - Dark mode, and the user interface in English and Finnish
 
 ## Install
@@ -44,7 +44,7 @@ You need the app on each device, and one server for all of its users.
 With [Docker](https://www.docker.com):
 
 ```sh
-git clone --branch app-v1.2.1 https://github.com/VPKSoft/PasswordKeeper.git
+git clone --branch app-v1.3.0 https://github.com/VPKSoft/PasswordKeeper.git
 cd PasswordKeeper/server
 ./setup.sh --docker      # Linux and macOS
 ./setup.ps1 -Docker      # Windows

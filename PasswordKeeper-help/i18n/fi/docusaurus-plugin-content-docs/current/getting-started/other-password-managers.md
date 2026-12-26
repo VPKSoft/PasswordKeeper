@@ -4,7 +4,7 @@ sidebar_position: 4
 
 # Tuonti toisesta salasanojen hallintaohjelmasta
 
-Tuonti muista salasanojen hallintaohjelmista tarvitsee sovelluksen version 1.3.0, jota ei ole vielä julkaistu.
+Tuonti muista salasanojen hallintaohjelmista tarvitsee sovelluksen version 1.3.0 tai uudemman. Se on tehty tiedostomuotojen kuvausten perusteella, eikä sitä ole vielä kokeiltu oikeista ohjelmista viedyillä tiedostoilla. [Kerro meille](https://github.com/VPKSoft/PasswordKeeper/issues), jos jokin ei tule oikein, mutta älä koskaan lähetä vietyä tiedostoa tai mitään salaista siitä.
 
 1. Vie salasanasi toisesta ohjelmasta tiedostoon. Alla oleva taulukko kertoo, minkä muodon valitset.
 2. Kirjaudu PasswordKeeperiin ja valitse **Tiedosto > Tuo tiedosto**.
