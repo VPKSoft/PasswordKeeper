@@ -50,7 +50,7 @@ Jos sinulla on jo kirjautumistieto samalle sivustolle ja käyttäjänimelle, sov
 
 :::note
 
-Avainkoodit tarvitsevat sovelluksen ja laajennuksen version 1.2.0, jota ei ole vielä julkaistu.
+Avainkoodit tarvitsevat sekä sovelluksesta että laajennuksesta version 1.2.0 tai uudemman.
 
 :::
 

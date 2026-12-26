@@ -43,7 +43,7 @@ You need the app on each device, and one server for all of its users.
 With [Docker](https://www.docker.com):
 
 ```sh
-git clone --branch app-v1.1.0 https://github.com/VPKSoft/PasswordKeeper.git
+git clone --branch app-v1.2.0 https://github.com/VPKSoft/PasswordKeeper.git
 cd PasswordKeeper/server
 ./setup.sh --docker      # Linux and macOS
 ./setup.ps1 -Docker      # Windows

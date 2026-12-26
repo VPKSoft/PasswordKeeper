@@ -24,7 +24,7 @@ The extension saves only the key. The rest is forgotten when the extension close
 
 The extension can read a page only after you have opened the extension on it. In Chrome and Edge this lasts while you stay on the same site, and the extension uses it only to make the passkey buttons of the next pages work.
 
-*Passkeys come in version 1.2.0, which hasn't been released yet.*
+*Passkeys need version 1.2.0 or later.*
 
 The app saves your logins, encrypted, on the server you have chosen. See [How your passwords are protected](security.md).
 
