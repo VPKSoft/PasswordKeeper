@@ -39,7 +39,9 @@ export const connect = async dataFolder => {
         async () => {
             const [port] = readFileSync(portFile, "utf8").split("\n");
             const pages = await (await fetch(`http://127.0.0.1:${port}/json`)).json();
-            return pages.find(({ type, url }) => type === "page" && url.startsWith("http://tauri.localhost"));
+            return pages.find(
+                ({ type, url }) => type === "page" && URL.parse(url)?.origin === "http://tauri.localhost"
+            );
         },
         60_000
     );
