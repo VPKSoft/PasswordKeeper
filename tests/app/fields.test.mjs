@@ -85,6 +85,30 @@ const save = async () => {
     await app.waitForNoPopup();
 };
 
+step("the editor scrolls only its fields, and its buttons stay visible", async () => {
+    await app.select("Old login");
+    await app.menu("Items", "Edit");
+    for (let i = 0; i < 6; i++) {
+        await app.click("Add field");
+    }
+    const [fields, outside, buttons] = await app.run(name => {
+        const canScroll = element => element.scrollHeight > element.clientHeight + 1;
+        const parents = [];
+        for (let element = appTest.find(name).parentElement; element; element = element.parentElement) {
+            parents.push(element);
+        }
+        const ok = [...document.querySelectorAll(".ant-modal .Popup-ButtonRow button")];
+        return [
+            canScroll(appTest.find(name)),
+            parents.filter(canScroll).map(({ className }) => className),
+            ok.map(button => button.getBoundingClientRect().bottom <= innerHeight),
+        ];
+    }, editor);
+    assert.deepEqual([fields, outside, buttons], [true, [], [true, true]]);
+    await app.click("Cancel");
+    await app.waitForNoPopup();
+});
+
 step("a new entry is a login until another type is chosen", async () => {
     await app.select("Fields");
     await app.menu("Items", "Add item");
