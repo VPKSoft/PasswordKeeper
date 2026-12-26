@@ -50,7 +50,7 @@ If you already have a login with the same site and user name, the app opens it w
 
 :::note
 
-Passkeys need version 1.2.0 of the app and the extension, which hasn't been released yet.
+Passkeys need version 1.2.0 or later of both the app and the extension.
 
 :::
 

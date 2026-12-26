@@ -24,7 +24,7 @@ Laajennus tallentaa vain avaimen. Muut tiedot unohdetaan, kun laajennus sulkeutu
 
 Laajennus voi lukea sivua vasta, kun olet avannut laajennuksen sillä sivulla. Chromessa ja Edgessä tämä kestää niin kauan kuin pysyt samalla sivustolla, ja laajennus käyttää sitä vain siihen, että seuraavien sivujen avainkoodipainikkeet toimivat.
 
-*Avainkoodit tulevat versiossa 1.2.0, jota ei ole vielä julkaistu.*
+*Avainkoodit tarvitsevat version 1.2.0 tai uudemman.*
 
 Sovellus tallentaa kirjautumistietosi salattuina valitsemallesi palvelimelle. Katso [Miten salasanasi on suojattu](security.md).
 

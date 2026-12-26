@@ -28,7 +28,7 @@ The extension gets logins from the running desktop app, not from the server. The
 
 One extension codebase covers Chrome, Edge and other Chromium browsers, and Firefox 140 or later.
 
-**Not in the first version:** payment cards, addresses and the user's own fields, suggestions inside web pages, filling without a click, Safari and phones. [Passkeys](#passkeys) come in version 1.2.0. Firefox for Android [doesn't offer native messaging](https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/API/runtime/connectNative) to ordinary extensions.
+**Not in the first version:** payment cards, addresses and the user's own fields, suggestions inside web pages, filling without a click, Safari and phones. [Passkeys](#passkeys) were added in version 1.2.0. Firefox for Android [doesn't offer native messaging](https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/API/runtime/connectNative) to ordinary extensions.
 
 ## Decisions
 
