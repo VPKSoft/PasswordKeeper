@@ -4,8 +4,6 @@ sidebar_position: 7
 
 # Selainlaajennuksen tietosuojakäytäntö
 
-*Laajennus ei ole vielä selainten kaupoissa.*
-
 PasswordKeeperin selainlaajennus täyttää kirjautumistiedot, jotka olet tallentanut PasswordKeeper-sovellukseen. Tällä sivulla kerrotaan, mitä se tekee tiedoillasi.
 
 **Mitään ei lähetetä PasswordKeeperin tekijöille eikä kenellekään muulle.** Laajennuksessa ei ole analytiikkaa eikä mainoksia, eikä se ota yhteyttä internetiin. Se on yhteydessä vain samalla tietokoneella olevaan PasswordKeeper-sovellukseen.

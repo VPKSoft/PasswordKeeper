@@ -2,7 +2,7 @@
 
 Fills in logins from the running PasswordKeeper app. The design and its security rules are in the [plan](../docs/browser-extension-plan.md), and the instructions for users in the [help](../PasswordKeeper-help/docs/using/browsers.md).
 
-**The extension isn't in the stores yet.** The app has **Tools > Browsers** since version 1.1.0, so that the reviewers of the stores can try the extension.
+The extension is in the [Chrome Web Store](https://chromewebstore.google.com/detail/passwordkeeper/ogofnobcgamijlnolghaljnoafoaejlc) since version 1.2.0. It has been sent to Firefox Add-ons, but isn't there yet. The app has **Tools > Browsers** since version 1.1.0.
 
 ## Try it
 
@@ -41,15 +41,17 @@ The tests are in [`tests/app/browser.test.mjs`](../tests/app/browser.test.mjs).
 These need the maintainer:
 
 - [x] Create the developer account of the Chrome Web Store and upload a draft. It gave the ID that is in `STORE_IDS` in [install.rs](../src-tauri/src/browser/install.rs).
-- [ ] Create the developer accounts of Firefox Add-ons and Edge Add-ons.
+- [x] Create the developer account of Firefox Add-ons.
+- [ ] Create the developer account of Edge Add-ons, if the extension is sent there. Edge can also install it from the Chrome Web Store.
 - [x] Try the extension on Linux. The workflow **App tests** does it with Chrome and Firefox, but not with those installed as a Snap or a Flatpak.
 - [ ] Try the extension on macOS. The maintainer has no Mac, so version 1.1.0 is released without it.
 - [ ] Take the packages of the released version from the workflow **Extension**, or build them from the tag with `npm run build -- --store`. Zip the contents of `dist/chromium` and `dist/firefox`, not the folders themselves.
-- [ ] Publish the privacy policy in the [help](../PasswordKeeper-help/docs/privacy-policy.md) before giving its address to the stores.
+- [x] Publish the privacy policy in the [help](../PasswordKeeper-help/docs/privacy-policy.md) before giving its address to the stores.
 - [ ] Send the packages, with the texts below. Mozilla also needs the source code: give a link to the tag, and tell that `npm ci` and `npm run build -- --store` in this folder with Node 24 make the same files.
 - [ ] Turn on verified uploads in the Chrome Web Store.
 - [ ] If the extension is sent to Edge Add-ons, add the ID it gives to `STORE_IDS` and release the app again.
-- [ ] When the stores have accepted the extension, add the links to the help, and remove the notes about it not being there from the help and the privacy policy.
+- [x] When the Chrome Web Store has accepted the extension, add the link to the help, and remove the note from the privacy policy.
+- [ ] When Firefox Add-ons has accepted the extension, add the link to the help, and remove the note about it not being there.
 
 ### Texts for the stores
 
