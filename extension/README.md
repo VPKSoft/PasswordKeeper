@@ -2,7 +2,7 @@
 
 Fills in logins from the running PasswordKeeper app. The design and its security rules are in the [plan](../docs/browser-extension-plan.md), and the instructions for users in the [help](../PasswordKeeper-help/docs/using/browsers.md).
 
-The extension is in the [Chrome Web Store](https://chromewebstore.google.com/detail/passwordkeeper/ogofnobcgamijlnolghaljnoafoaejlc) since version 1.2.0. It has been sent to Firefox Add-ons, but isn't there yet. The app has **Tools > Browsers** since version 1.1.0.
+The extension is in the [Chrome Web Store](https://chromewebstore.google.com/detail/passwordkeeper/ogofnobcgamijlnolghaljnoafoaejlc) and in [Firefox Add-ons](https://addons.mozilla.org/firefox/addon/passwordkeeper/) since version 1.2.0. The app has **Tools > Browsers** since version 1.1.0.
 
 ## Try it
 
@@ -51,7 +51,7 @@ These need the maintainer:
 - [ ] Turn on verified uploads in the Chrome Web Store.
 - [ ] If the extension is sent to Edge Add-ons, add the ID it gives to `STORE_IDS` and release the app again.
 - [x] When the Chrome Web Store has accepted the extension, add the link to the help, and remove the note from the privacy policy.
-- [ ] When Firefox Add-ons has accepted the extension, add the link to the help, and remove the note about it not being there.
+- [x] When Firefox Add-ons has accepted the extension, add the link to the help, and remove the note about it not being there.
 
 ### Texts for the stores
 

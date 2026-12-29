@@ -6,7 +6,7 @@ sidebar_position: 4
 
 :::note
 
-The extension isn't in the store of Firefox yet. It needs version 1.1.0 or later of the app: earlier ones don't have **Browsers** in the **Tools** menu. Nobody has tried it on macOS, or on Linux with a browser installed as a Snap or a Flatpak.
+The extension needs version 1.1.0 or later of the app: earlier ones don't have **Browsers** in the **Tools** menu. Nobody has tried it on macOS, or on Linux with a browser installed as a Snap or a Flatpak.
 
 :::
 
@@ -14,7 +14,9 @@ The extension fills in the user name, the password and the one-time code on web 
 
 ## Connect a browser
 
-1. Install the extension from the [Chrome Web Store](https://chromewebstore.google.com/detail/passwordkeeper/ogofnobcgamijlnolghaljnoafoaejlc). Edge and other browsers based on Chromium can also use it: if the browser asks, allow extensions from other stores.
+1. Install the extension:
+   - **Chrome, Edge and other browsers based on Chromium:** from the [Chrome Web Store](https://chromewebstore.google.com/detail/passwordkeeper/ogofnobcgamijlnolghaljnoafoaejlc). If the browser asks, allow extensions from other stores.
+   - **Firefox:** from [Firefox Add-ons](https://addons.mozilla.org/firefox/addon/passwordkeeper/).
 2. In the app, select **Tools > Browsers** and turn on **Allow the browser extension to connect**.
 3. Click the extension in the browser, and then **Connect**.
 4. The app shows a code. If the extension shows the same one, click **Accept** in the app.

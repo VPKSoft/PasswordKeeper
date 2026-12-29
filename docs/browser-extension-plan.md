@@ -10,7 +10,7 @@ Status: **phases 1 to 3 are built and tested on Windows with Chrome, Edge and Fi
 | 2. Filling | Done |
 | 3. Codes and saving | Done |
 | 4. macOS and Linux | Linux is tested with Chrome and Firefox. Nothing has been tried with a real browser on macOS, or with a browser installed as a Snap or Flatpak |
-| 5. Release | The help, the privacy policy, the texts and the packages for the stores are ready. The extension is in the Chrome Web Store since version 1.2.0, and has been sent to Firefox Add-ons. Its acceptance there and a review by a security expert are left. The steps are in the [README of the extension](../extension/README.md#before-sending-it-to-the-stores) |
+| 5. Release | The help, the privacy policy, the texts and the packages for the stores are ready. The extension is in the Chrome Web Store and Firefox Add-ons since version 1.2.0. A review by a security expert is left. The steps are in the [README of the extension](../extension/README.md#before-sending-it-to-the-stores) |
 
 **Changed while building:**
 
