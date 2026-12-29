@@ -6,7 +6,7 @@ sidebar_position: 4
 
 :::note
 
-Laajennus ei ole vielä Firefoxin kaupassa. Se tarvitsee sovelluksen version 1.1.0 tai uudemman: aiemmissa ei ole **Työkalut**-valikossa kohtaa **Selaimet**. Kukaan ei ole kokeillut sitä macOS:llä eikä Linuxissa Snap- tai Flatpak-pakettina asennetussa selaimessa.
+Laajennus tarvitsee sovelluksen version 1.1.0 tai uudemman: aiemmissa ei ole **Työkalut**-valikossa kohtaa **Selaimet**. Kukaan ei ole kokeillut sitä macOS:llä eikä Linuxissa Snap- tai Flatpak-pakettina asennetussa selaimessa.
 
 :::
 
@@ -14,7 +14,9 @@ Laajennus täyttää käyttäjänimen, salasanan ja kertakäyttökoodin verkkosi
 
 ## Yhdistä selain {#connect-a-browser}
 
-1. Asenna laajennus [Chrome Web Storesta](https://chromewebstore.google.com/detail/passwordkeeper/ogofnobcgamijlnolghaljnoafoaejlc). Sitä voi käyttää myös Edgessä ja muissa Chromiumiin perustuvissa selaimissa: jos selain kysyy, salli laajennukset muista kaupoista.
+1. Asenna laajennus:
+   - **Chrome, Edge ja muut Chromiumiin perustuvat selaimet:** [Chrome Web Storesta](https://chromewebstore.google.com/detail/passwordkeeper/ogofnobcgamijlnolghaljnoafoaejlc). Jos selain kysyy, salli laajennukset muista kaupoista.
+   - **Firefox:** [Firefoxin lisäosakaupasta](https://addons.mozilla.org/firefox/addon/passwordkeeper/).
 2. Valitse sovelluksessa **Työkalut > Selaimet** ja ota käyttöön **Salli selainlaajennuksen yhdistää**.
 3. Napsauta laajennusta selaimessa ja valitse **Yhdistä**.
 4. Sovellus näyttää koodin. Jos laajennus näyttää saman koodin, valitse sovelluksessa **Hyväksy**.
